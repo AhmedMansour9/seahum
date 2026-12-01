@@ -9597,6 +9597,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"copy_the_code" => "انسخ الكود",
 	"copied" => "اتنسخ",
 	"on_orders_from" => "على الطلبات من",
+	"on_app_orders_from" => "على طلبات التطبيق من",
 	"valid_until" => "ساري لحد",
 	"fresh_today" => "طازة النهارده",
 	"your_order_is_on_the_way" => "طلبك في الطريق",

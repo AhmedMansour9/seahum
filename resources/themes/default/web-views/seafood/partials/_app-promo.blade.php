@@ -46,7 +46,7 @@
                             ·
                         @endif
                         @if($appPromoOffer['minimum_purchase'] > 0)
-                            {{ translate('on_orders_from') }} <bdi>{{ $appPromoOffer['minimum_purchase_value'] }} {{ $appPromoOffer['currency_symbol'] }}</bdi>
+                            {{ translate('on_app_orders_from') }} <bdi>{{ $appPromoOffer['minimum_purchase_value'] }} {{ $appPromoOffer['currency_symbol'] }}</bdi>
                         @endif
                         @if($appPromoCoupon)
                             · {{ translate('valid_until') }} <bdi dir="ltr">{{ $appPromoCoupon->expire_date->format('d/m/Y') }}</bdi>
