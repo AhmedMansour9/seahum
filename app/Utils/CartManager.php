@@ -549,7 +549,9 @@ class CartManager
             }
 
             if ($product['product_type'] == 'physical' && $shippingType == 'order_wise') {
-                if ($request['shipping_method_exist'] && $request['shipping_method_id'] && count($sellerShippingList) > 0) {
+                // Buy now goes straight to checkout with the first shipping method, as the cart does, when none was picked.
+                $buyNowShippingMethodId = $request['shipping_method_id'] ?: $sellerShippingList?->first()?->id;
+                if ($buyNowShippingMethodId && count($sellerShippingList ?? []) > 0) {
                     $cart->update(['is_checked' => 1]);
                     $cartGroupIds = Cart::where(['customer_id' => ($user == 'offline' ? $guestId : $user['id']), 'is_guest' => ($user == 'offline' ? 1 : 0)])
                         ->pluck('cart_group_id');
@@ -561,12 +563,12 @@ class CartManager
                     if (!isset($shipping)) {
                         $shipping = new CartShipping();
                     }
-                    $getShippingCost = ShippingMethod::find($request['shipping_method_id']);
+                    $getShippingCost = ShippingMethod::find($buyNowShippingMethodId);
                     if (!$getShippingCost) {
                         return ['status' => 0, 'message' => translate('Selected_shipping_method_not_found')];
                     }
                     $shipping['cart_group_id'] = $cart['cart_group_id'];
-                    $shipping['shipping_method_id'] = $request['shipping_method_id'];
+                    $shipping['shipping_method_id'] = $buyNowShippingMethodId;
                     $shipping['shipping_cost'] = $getShippingCost->cost ?? 0;
                     $shipping->save();
 

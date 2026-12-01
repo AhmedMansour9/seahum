@@ -26,6 +26,14 @@ class StorefrontNameLabelAndExitGiftTest extends TestCase
         $this->assertSame('الاسم', (include base_path('resources/lang/eg/new-messages.php'))['Name']);
     }
 
+    public function test_buy_now_uses_the_first_shipping_method_when_none_was_picked(): void
+    {
+        $cartManager = file_get_contents(app_path('Utils/CartManager.php'));
+
+        $this->assertStringContainsString("\$buyNowShippingMethodId = \$request['shipping_method_id'] ?: \$sellerShippingList?->first()?->id;", $cartManager);
+        $this->assertStringContainsString("\$shipping['shipping_method_id'] = \$buyNowShippingMethodId;", $cartManager);
+    }
+
     public function test_lucky_wheel_popup_opens_on_leaving_including_checkout(): void
     {
         $popup = file_get_contents(resource_path('themes/default/web-views/seafood/partials/_lucky-wheel-popup.blade.php'));
