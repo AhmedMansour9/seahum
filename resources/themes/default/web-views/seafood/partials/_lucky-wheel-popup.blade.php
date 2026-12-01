@@ -48,58 +48,33 @@
         (function () {
             const popup = document.getElementById('sf-lw-popup');
             const dismissKey = popup.dataset.dismissKey;
-            {{-- Shown at most once a day on arrival and once a day when leaving; spinning stops both. --}}
-            const exitKey = dismissKey + ':exit';
-            const isRemembered = (key) => { try { return window.localStorage.getItem(key) === '1'; } catch (error) { return false; } };
-            const remember = (key) => { try { window.localStorage.setItem(key, '1'); } catch (error) {} };
-            let leaveAfterClose = false;
+            {{-- Opens once a day on arrival (not on checkout) and on every page the customer leaves. --}}
+            const isRemembered = () => { try { return window.localStorage.getItem(dismissKey) === '1'; } catch (error) { return false; } };
+            const remember = () => { try { window.localStorage.setItem(dismissKey, '1'); } catch (error) {} };
 
-            const openPopup = () => { popup.hidden = false; document.body.style.overflow = 'hidden'; };
-            const closePopup = () => {
-                remember(dismissKey);
-                popup.hidden = true;
-                document.body.style.overflow = '';
-                if (leaveAfterClose) {
-                    leaveAfterClose = false;
-                    history.back();
-                }
-            };
-            const openOnExit = () => {
-                if (!popup.hidden || isRemembered(exitKey)) {
+            const openPopup = () => {
+                if (!popup.hidden) {
                     return false;
                 }
-                remember(exitKey);
-                openPopup();
+                popup.hidden = false;
+                document.body.style.overflow = 'hidden';
                 return true;
+            };
+            const exitIntent = window.seafoodOnExitIntent(openPopup, { isCheckoutPage: popup.dataset.autoOpen !== '1' });
+            const closePopup = () => {
+                remember();
+                popup.hidden = true;
+                document.body.style.overflow = '';
+                exitIntent.afterClose();
             };
 
             popup.querySelectorAll('[data-lw-popup-close]').forEach((button) => button.addEventListener('click', closePopup));
-            popup.querySelector('[data-lw-popup-go]').addEventListener('click', () => { remember(dismissKey); remember(exitKey); });
+            popup.querySelector('[data-lw-popup-go]').addEventListener('click', remember);
             popup.addEventListener('click', (event) => { if (event.target === popup) { closePopup(); } });
             document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !popup.hidden) { closePopup(); } });
 
-            if (popup.dataset.autoOpen === '1' && !isRemembered(dismissKey)) {
-                setTimeout(() => { if (popup.hidden) { openPopup(); } }, 1200);
-            }
-
-            if (isRemembered(exitKey)) {
-                return;
-            }
-            {{-- Desktop: the pointer leaves through the top of the window, toward the tabs or the close button. --}}
-            document.addEventListener('mouseout', (event) => {
-                if (!event.relatedTarget && event.clientY <= 0) {
-                    openOnExit();
-                }
-            });
-            {{-- Phones: the first back press opens the popup instead of leaving; closing it then goes back. --}}
-            if (window.matchMedia('(hover: none)').matches && window.history.pushState) {
-                history.replaceState(Object.assign({}, history.state, { sfLuckyWheelExitBase: true }), '');
-                history.pushState({ sfLuckyWheelExitGuard: true }, '');
-                window.addEventListener('popstate', (event) => {
-                    if (event.state && event.state.sfLuckyWheelExitBase && openOnExit()) {
-                        leaveAfterClose = true;
-                    }
-                });
+            if (popup.dataset.autoOpen === '1' && !isRemembered()) {
+                setTimeout(openPopup, 1200);
             }
         })();
     </script>

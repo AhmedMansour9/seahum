@@ -4,11 +4,13 @@
         && $mobileFirstOrderGiftService->isPhoneVisitor(request: request())
         && !Request::routeIs('lucky-wheel', 'checkout-complete', 'checkout-complete-wallet', 'order-placed', 'order-placed-success')
         && !(auth('customer')->check() && $mobileFirstOrderGiftService->hasCustomerOrdered(customerId: auth('customer')->id()));
+    $isGiftCheckoutPage = Request::routeIs('checkout-details', 'checkout-payment', 'checkout-review');
 @endphp
 
 @if($showMobileFirstOrderGift)
     <div class="sf-gift-popup" id="sf-gift-popup" role="dialog" aria-modal="true" aria-labelledby="sf-gift-popup-title" hidden
-         data-dismiss-key="sf-mobile-first-order-gift:{{ now()->toDateString() }}">
+         data-dismiss-key="sf-mobile-first-order-gift:{{ now()->toDateString() }}"
+         data-checkout-page="{{ $isGiftCheckoutPage ? 1 : 0 }}">
         <div class="sf-gift-popup-dialog">
             <button type="button" class="sf-gift-popup-close" data-gift-popup-close aria-label="{{ translate('close') }}">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"></path></svg>
@@ -19,7 +21,7 @@
             <h2 class="sf-gift-popup-title" id="sf-gift-popup-title">{{ translate('a_gift_with_your_first_order') }}</h2>
             <p class="sf-gift-popup-text">{{ translate('order_now_and_win_a_free_salmon_pack_50g') }}</p>
             <div class="sf-gift-popup-actions">
-                <button type="button" class="sf-gift-popup-cta" data-gift-popup-close>{{ translate('shop_now') }}</button>
+                <button type="button" class="sf-gift-popup-cta" data-gift-popup-stay>{{ translate('shop_now') }}</button>
             </div>
         </div>
     </div>
@@ -42,25 +44,38 @@
         (function () {
             const popup = document.getElementById('sf-gift-popup');
             const dismissKey = popup.dataset.dismissKey;
+            const isCheckoutPage = popup.dataset.checkoutPage === '1';
             {{-- The lucky wheel offer comes first for customers who can spin; one popup at a time. --}}
             if (document.getElementById('sf-lw-popup')) {
                 return;
             }
-            try {
-                if (window.localStorage.getItem(dismissKey) === '1') {
-                    return;
-                }
-            } catch (error) {}
+            {{-- Opens once a day on arrival (not on checkout) and on every page the customer leaves. --}}
+            const isRemembered = () => { try { return window.localStorage.getItem(dismissKey) === '1'; } catch (error) { return false; } };
 
-            const closePopup = () => {
+            const openPopup = () => {
+                if (!popup.hidden) {
+                    return false;
+                }
+                popup.hidden = false;
+                document.body.style.overflow = 'hidden';
+                return true;
+            };
+            const exitIntent = window.seafoodOnExitIntent(openPopup, { isCheckoutPage: isCheckoutPage });
+            const closePopup = (isStaying = false) => {
                 try { window.localStorage.setItem(dismissKey, '1'); } catch (error) {}
                 popup.hidden = true;
                 document.body.style.overflow = '';
+                exitIntent.afterClose({ isStaying: isStaying });
             };
-            popup.querySelectorAll('[data-gift-popup-close]').forEach((button) => button.addEventListener('click', closePopup));
+            popup.querySelectorAll('[data-gift-popup-close]').forEach((button) => button.addEventListener('click', () => closePopup()));
+            {{-- "Shop now" keeps the customer here, even when the popup opened because they were leaving. --}}
+            popup.querySelector('[data-gift-popup-stay]').addEventListener('click', () => closePopup(true));
             popup.addEventListener('click', (event) => { if (event.target === popup) { closePopup(); } });
             document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !popup.hidden) { closePopup(); } });
-            setTimeout(() => { popup.hidden = false; document.body.style.overflow = 'hidden'; }, 1500);
+
+            if (!isCheckoutPage && !isRemembered()) {
+                setTimeout(openPopup, 1500);
+            }
         })();
     </script>
 @endif
