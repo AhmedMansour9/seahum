@@ -2936,4 +2936,6 @@ ____________________________________________________on_search_engines_and_see_th
 	"order_free_gift_source_mobile_first_order" => "First order from a phone",
 	"a_gift_with_your_first_order" => "A gift with your first order",
 	"order_now_from_your_phone_and_get_for_free" => "Order now from your phone and get, for free,",
+	"flash_offers" => "Flash deals",
+	"ends_in" => "Ends in",
 ];
