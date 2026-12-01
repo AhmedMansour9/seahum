@@ -2937,4 +2937,9 @@ ____________________________________________________on_search_engines_and_see_th
 	"a_gift_with_your_first_order" => "A gift with your first order",
 	"order_now_and_win_a_free_salmon_pack_50g" => "Order now and win a free 50 g salmon pack",
 	"todays_offers" => "Today's offers",
+	"wait_your_order_is_not_complete_yet" => "Wait! Your order isn't complete yet",
+	"complete_your_order_now_and_get_a_free_salmon_pack_50g" => "Complete your order now and get a free 50 g salmon pack with your first order",
+	"one_step_left_and_your_order_is_on_its_way" => "Just one step left and your order is on its way",
+	"complete_the_order" => "Complete the order",
+	"no_thanks" => "No, thanks",
 ];

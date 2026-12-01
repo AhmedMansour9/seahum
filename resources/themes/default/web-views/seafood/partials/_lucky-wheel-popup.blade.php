@@ -1,8 +1,7 @@
 @php
     $isLuckyWheelPopupPage = isset(VIEW_FILE_NAMES['lucky_wheel']) && auth('customer')->check()
-        && !Request::routeIs('lucky-wheel', 'checkout-complete', 'checkout-complete-wallet', 'order-placed', 'order-placed-success');
-    // Checkout pages show it only when the customer is leaving, never on top of the form.
-    $isLuckyWheelCheckoutPage = Request::routeIs('checkout-details', 'checkout-payment', 'checkout-review');
+        && !Request::routeIs('lucky-wheel', 'shop-cart', 'checkout-details', 'checkout-payment', 'checkout-review', 'checkout-complete', 'checkout-complete-wallet', 'order-placed', 'order-placed-success');
+    // Not on cart or checkout: spinning would take the customer away from finishing the order.
     $luckyWheelService = $isLuckyWheelPopupPage ? app(\App\Services\LuckyWheelService::class) : null;
     $canSpinLuckyWheel = $luckyWheelService && $luckyWheelService->isEnabled()
         && $luckyWheelService->getCustomerStatus(customerId: auth('customer')->id())['can_spin'];
@@ -10,8 +9,7 @@
 
 @if($canSpinLuckyWheel)
     <div class="sf-lw-popup" id="sf-lw-popup" role="dialog" aria-modal="true" aria-labelledby="sf-lw-popup-title" hidden
-         data-dismiss-key="sf-lucky-wheel-popup:{{ auth('customer')->id() }}:{{ $luckyWheelService->getBusinessNow()->toDateString() }}"
-         data-auto-open="{{ $isLuckyWheelCheckoutPage ? 0 : 1 }}">
+         data-dismiss-key="sf-lucky-wheel-popup:{{ auth('customer')->id() }}:{{ $luckyWheelService->getBusinessNow()->toDateString() }}">
         <div class="sf-lw-popup-dialog">
             <button type="button" class="sf-lw-popup-close" data-lw-popup-close aria-label="{{ translate('close') }}">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"></path></svg>
@@ -48,7 +46,7 @@
         (function () {
             const popup = document.getElementById('sf-lw-popup');
             const dismissKey = popup.dataset.dismissKey;
-            {{-- Opens once a day on arrival (not on checkout) and on every page the customer leaves. --}}
+            {{-- Opens once a day on arrival and on every page the customer leaves. --}}
             const isRemembered = () => { try { return window.localStorage.getItem(dismissKey) === '1'; } catch (error) { return false; } };
             const remember = () => { try { window.localStorage.setItem(dismissKey, '1'); } catch (error) {} };
 
@@ -60,7 +58,7 @@
                 document.body.style.overflow = 'hidden';
                 return true;
             };
-            const exitIntent = window.seafoodOnExitIntent(openPopup, { isCheckoutPage: popup.dataset.autoOpen !== '1' });
+            const exitIntent = window.seafoodOnExitIntent(openPopup);
             const closePopup = () => {
                 remember();
                 popup.hidden = true;
@@ -73,7 +71,7 @@
             popup.addEventListener('click', (event) => { if (event.target === popup) { closePopup(); } });
             document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !popup.hidden) { closePopup(); } });
 
-            if (popup.dataset.autoOpen === '1' && !isRemembered()) {
+            if (!isRemembered()) {
                 setTimeout(openPopup, 1200);
             }
         })();
