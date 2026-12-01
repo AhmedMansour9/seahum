@@ -17,10 +17,10 @@
                     </span>
                 </span>
                 <span class="sf-mobile-app-text">
-                    {{-- The store icons already say "app"; the caption carries the minimum order the code needs. --}}
+                    {{-- The caption says the code works on app orders only, and the minimum order it needs. --}}
                     <span class="sf-mobile-app-caption">
                         @if($mobileBarPromoOffer['minimum_purchase'] > 0)
-                            {{ translate('on_orders_from') }} <bdi>{{ $mobileBarPromoOffer['minimum_purchase_value'] }} {{ $mobileBarPromoOffer['currency_symbol'] }}</bdi>
+                            {{ translate('on_app_orders_from') }} <bdi>{{ $mobileBarPromoOffer['minimum_purchase_value'] }} {{ $mobileBarPromoOffer['currency_symbol'] }}</bdi>
                         @else
                             {{ translate('get_the_app') }}
                         @endif

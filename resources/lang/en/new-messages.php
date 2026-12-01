@@ -2869,6 +2869,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"copy_the_code" => "Copy the code",
 	"copied" => "Copied",
 	"on_orders_from" => "On orders from",
+	"on_app_orders_from" => "On app orders from",
 	"valid_until" => "Valid until",
 	"fresh_today" => "Fresh today",
 	"your_order_is_on_the_way" => "Your order is on the way",
