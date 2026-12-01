@@ -340,6 +340,7 @@
                                 </tbody>
                             </table>
                             @include('admin-views.order.partials._lucky-wheel-gifts', ['luckyWheelGifts' => $order->luckyWheelGifts])
+                            @include('admin-views.order.partials._free-gifts', ['freeGifts' => $order->freeGifts])
 
 
                             @foreach($order->details as $key=>$detail)

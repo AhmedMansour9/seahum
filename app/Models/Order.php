@@ -210,6 +210,11 @@ class Order extends Model
         return $this->hasMany(OrderDetail::class)->orderBy('seller_id', 'ASC');
     }
 
+    public function freeGifts(): HasMany
+    {
+        return $this->hasMany(OrderFreeGift::class, 'order_id')->orderBy('id');
+    }
+
     public function luckyWheelGifts(): HasMany
     {
         return $this->hasMany(LuckyWheelWonGift::class, 'order_id')->orderBy('id');

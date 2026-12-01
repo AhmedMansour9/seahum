@@ -1,6 +1,8 @@
 @php
     $isLuckyWheelPopupPage = isset(VIEW_FILE_NAMES['lucky_wheel']) && auth('customer')->check()
-        && !Request::routeIs('lucky-wheel', 'checkout-details', 'checkout-payment', 'checkout-review', 'checkout-complete', 'checkout-complete-wallet', 'order-placed', 'order-placed-success');
+        && !Request::routeIs('lucky-wheel', 'checkout-complete', 'checkout-complete-wallet', 'order-placed', 'order-placed-success');
+    // Checkout pages show it only when the customer is leaving, never on top of the form.
+    $isLuckyWheelCheckoutPage = Request::routeIs('checkout-details', 'checkout-payment', 'checkout-review');
     $luckyWheelService = $isLuckyWheelPopupPage ? app(\App\Services\LuckyWheelService::class) : null;
     $canSpinLuckyWheel = $luckyWheelService && $luckyWheelService->isEnabled()
         && $luckyWheelService->getCustomerStatus(customerId: auth('customer')->id())['can_spin'];
@@ -8,7 +10,8 @@
 
 @if($canSpinLuckyWheel)
     <div class="sf-lw-popup" id="sf-lw-popup" role="dialog" aria-modal="true" aria-labelledby="sf-lw-popup-title" hidden
-         data-dismiss-key="sf-lucky-wheel-popup:{{ auth('customer')->id() }}:{{ $luckyWheelService->getBusinessNow()->toDateString() }}">
+         data-dismiss-key="sf-lucky-wheel-popup:{{ auth('customer')->id() }}:{{ $luckyWheelService->getBusinessNow()->toDateString() }}"
+         data-auto-open="{{ $isLuckyWheelCheckoutPage ? 0 : 1 }}">
         <div class="sf-lw-popup-dialog">
             <button type="button" class="sf-lw-popup-close" data-lw-popup-close aria-label="{{ translate('close') }}">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"></path></svg>
@@ -45,18 +48,59 @@
         (function () {
             const popup = document.getElementById('sf-lw-popup');
             const dismissKey = popup.dataset.dismissKey;
-            const readDismissed = () => { try { return window.localStorage.getItem(dismissKey) === '1'; } catch (error) { return false; } };
-            const rememberDismissed = () => { try { window.localStorage.setItem(dismissKey, '1'); } catch (error) {} };
-            const closePopup = () => { rememberDismissed(); popup.hidden = true; document.body.style.overflow = ''; };
+            {{-- Shown at most once a day on arrival and once a day when leaving; spinning stops both. --}}
+            const exitKey = dismissKey + ':exit';
+            const isRemembered = (key) => { try { return window.localStorage.getItem(key) === '1'; } catch (error) { return false; } };
+            const remember = (key) => { try { window.localStorage.setItem(key, '1'); } catch (error) {} };
+            let leaveAfterClose = false;
 
-            if (readDismissed()) {
-                return;
-            }
+            const openPopup = () => { popup.hidden = false; document.body.style.overflow = 'hidden'; };
+            const closePopup = () => {
+                remember(dismissKey);
+                popup.hidden = true;
+                document.body.style.overflow = '';
+                if (leaveAfterClose) {
+                    leaveAfterClose = false;
+                    history.back();
+                }
+            };
+            const openOnExit = () => {
+                if (!popup.hidden || isRemembered(exitKey)) {
+                    return false;
+                }
+                remember(exitKey);
+                openPopup();
+                return true;
+            };
+
             popup.querySelectorAll('[data-lw-popup-close]').forEach((button) => button.addEventListener('click', closePopup));
-            popup.querySelector('[data-lw-popup-go]').addEventListener('click', rememberDismissed);
+            popup.querySelector('[data-lw-popup-go]').addEventListener('click', () => { remember(dismissKey); remember(exitKey); });
             popup.addEventListener('click', (event) => { if (event.target === popup) { closePopup(); } });
             document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !popup.hidden) { closePopup(); } });
-            setTimeout(() => { popup.hidden = false; document.body.style.overflow = 'hidden'; }, 1200);
+
+            if (popup.dataset.autoOpen === '1' && !isRemembered(dismissKey)) {
+                setTimeout(() => { if (popup.hidden) { openPopup(); } }, 1200);
+            }
+
+            if (isRemembered(exitKey)) {
+                return;
+            }
+            {{-- Desktop: the pointer leaves through the top of the window, toward the tabs or the close button. --}}
+            document.addEventListener('mouseout', (event) => {
+                if (!event.relatedTarget && event.clientY <= 0) {
+                    openOnExit();
+                }
+            });
+            {{-- Phones: the first back press opens the popup instead of leaving; closing it then goes back. --}}
+            if (window.matchMedia('(hover: none)').matches && window.history.pushState) {
+                history.replaceState(Object.assign({}, history.state, { sfLuckyWheelExitBase: true }), '');
+                history.pushState({ sfLuckyWheelExitGuard: true }, '');
+                window.addEventListener('popstate', (event) => {
+                    if (event.state && event.state.sfLuckyWheelExitBase && openOnExit()) {
+                        leaveAfterClose = true;
+                    }
+                });
+            }
         })();
     </script>
 @endif

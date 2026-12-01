@@ -9659,4 +9659,12 @@ ____________________________________________________on_search_engines_and_see_th
 	"payment_status_is_confirmed_by_admin" => "حالة الدفع بيأكدها الأدمن",
 	"transfer_screenshot" => "صورة التحويل",
 	"please_upload_the_transfer_screenshot" => "ارفع صورة التحويل",
+	"free_gifts" => "هدايا مجانية",
+	"order_free_gift_source_mobile_first_order" => "أول طلب من الموبايل",
+	"a_gift_with_your_first_order" => "هدية مع أول طلب",
+	"order_now_from_your_phone_and_get_for_free" => "اطلب دلوقتي من موبايلك وخد مجانًا",
+	"flash_offers" => "عروض الفلاش",
+	"ends_in" => "ينتهي خلال",
+	"offer_ends_on" => "Offer ends on",
+	"time_left" => "Time left",
 ];

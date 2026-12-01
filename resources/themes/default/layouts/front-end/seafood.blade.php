@@ -132,6 +132,7 @@
 {!! Toastr::message() !!}
 
 @include('web-views.seafood.partials._lucky-wheel-popup')
+@include('web-views.seafood.partials._mobile-first-order-gift-popup')
 
 @stack('script')
 </body>

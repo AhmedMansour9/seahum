@@ -62,7 +62,7 @@
                                                     <div class="row">
                                                         <div class="col-sm-6">
                                                             <div class="form-group">
-                                                                <label>{{ translate('contact_person_name')}}
+                                                                <label>{{ translate('Name')}}
                                                                     <span class="text-danger">*</span>
                                                                 </label>
                                                                 <input type="text" class="form-control" name="contact_person_name" {{$shippingAddresses->count()==0?'required':''}} id="name">
@@ -290,7 +290,7 @@
                                                         <div class="row">
                                                             <div class="col-sm-6">
                                                                 <div class="form-group">
-                                                                    <label>{{ translate('contact_person_name')}}<span class="text-danger">*</span></label>
+                                                                    <label>{{ translate('Name')}}<span class="text-danger">*</span></label>
                                                                     <input type="text" class="form-control"
                                                                            name="billing_contact_person_name" id="billing_contact_person_name"  {{$billingAddresses->count()==0?'required':''}}>
                                                                 </div>
