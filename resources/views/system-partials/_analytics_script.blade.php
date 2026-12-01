@@ -23,11 +23,13 @@
                     'https://connect.facebook.net/en_US/fbevents.js');
                 fbq('init', '{!! $analyticScript['script_id'] !!}');
                 fbq('init', '828669986309020');
+                fbq('init', '1411729073678732');
                 fbq('track', 'PageView');
             </script>
             <noscript>
                 <img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id={!! $analyticScript['script_id'] !!}&ev=PageView&noscript=1"/>
                 <img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=828669986309020&ev=PageView&noscript=1"/>
+                <img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1411729073678732&ev=PageView&noscript=1"/>
             </noscript>
             <!-- End Meta Pixel -->
         @endif
