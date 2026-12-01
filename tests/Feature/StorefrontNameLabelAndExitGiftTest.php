@@ -34,14 +34,36 @@ class StorefrontNameLabelAndExitGiftTest extends TestCase
         $this->assertStringContainsString("\$shipping['shipping_method_id'] = \$buyNowShippingMethodId;", $cartManager);
     }
 
-    public function test_lucky_wheel_popup_opens_on_leaving_including_checkout(): void
+    public function test_lucky_wheel_popup_opens_on_leaving_but_never_on_cart_or_checkout(): void
     {
         $popup = file_get_contents(resource_path('themes/default/web-views/seafood/partials/_lucky-wheel-popup.blade.php'));
 
-        $this->assertStringContainsString("\$isLuckyWheelCheckoutPage = Request::routeIs('checkout-details', 'checkout-payment', 'checkout-review');", $popup);
-        $this->assertStringNotContainsString("'checkout-details', 'checkout-payment', 'checkout-review', 'checkout-complete'", $popup, 'Checkout pages are no longer excluded.');
-        $this->assertStringContainsString('data-auto-open="{{ $isLuckyWheelCheckoutPage ? 0 : 1 }}"', $popup, 'Checkout never opens it on arrival.');
-        $this->assertStringContainsString("document.addEventListener('mouseout'", $popup);
-        $this->assertStringContainsString("window.addEventListener('popstate'", $popup);
+        $this->assertStringContainsString("!Request::routeIs('lucky-wheel', 'shop-cart', 'checkout-details', 'checkout-payment', 'checkout-review',", $popup, 'Spinning would take the customer away from finishing the order.');
+        $this->assertStringContainsString('window.seafoodOnExitIntent(openPopup', $popup);
+        $this->assertStringNotContainsString(':exit', $popup, 'Leaving is not limited to once a day any more.');
+    }
+
+    public function test_both_popups_open_every_time_the_customer_leaves_the_site_or_checkout(): void
+    {
+        $exitIntent = file_get_contents(resource_path('themes/default/web-views/seafood/partials/_exit-intent-script.blade.php'));
+        $giftPopup = file_get_contents(resource_path('themes/default/web-views/seafood/partials/_mobile-first-order-gift-popup.blade.php'));
+        $layout = file_get_contents(resource_path('themes/default/layouts/front-end/seafood.blade.php'));
+
+        $this->assertStringContainsString("document.addEventListener('mouseout'", $exitIntent);
+        $this->assertStringContainsString("window.addEventListener('popstate'", $exitIntent);
+        $this->assertStringContainsString('const backLeavesThePage = isCheckoutPage || !cameFromThisSite;', $exitIntent, 'Back between site pages does not open it.');
+        $this->assertStringNotContainsString('localStorage', $exitIntent, 'No daily limit when leaving.');
+
+        $this->assertStringContainsString('window.seafoodOnExitIntent(openPopup, { isCheckoutPage: isOrderPage })', $giftPopup);
+        $this->assertStringContainsString("\$isOrderPage = Request::routeIs('shop-cart', 'checkout-details', 'checkout-payment', 'checkout-review');", $giftPopup);
+        $this->assertStringContainsString("translate('wait_your_order_is_not_complete_yet')", $giftPopup, 'Cart and checkout ask the customer to finish the order.');
+        $this->assertStringContainsString("translate('complete_the_order')", $giftPopup);
+        $this->assertStringContainsString("popup.querySelector('[data-gift-popup-stay]').addEventListener('click', () => closePopup(true));", $giftPopup, 'Shop now keeps the customer on the page.');
+
+        $this->assertLessThan(
+            strpos($layout, "@include('web-views.seafood.partials._lucky-wheel-popup')"),
+            strpos($layout, "@include('web-views.seafood.partials._exit-intent-script')"),
+            'The helper is defined before the popups use it.',
+        );
     }
 }

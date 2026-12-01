@@ -9666,4 +9666,8 @@ ____________________________________________________on_search_engines_and_see_th
 	"todays_offers" => "عروض اليوم",
 	"offer_ends_on" => "Offer ends on",
 	"time_left" => "Time left",
+	"wait_your_order_is_not_complete_yet" => "استنى! طلبك لسه مكملش",
+	"complete_your_order_now_and_get_a_free_salmon_pack_50g" => "كمّل طلبك دلوقتي وخد باكت سلمون مجانًا 50 جم هدية مع أول طلب",
+	"one_step_left_and_your_order_is_on_its_way" => "فاضل خطوة واحدة وطلبك يكون في الطريق ليك",
+	"complete_the_order" => "كمّل الطلب",
 ];
