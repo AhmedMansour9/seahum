@@ -5,11 +5,12 @@ namespace Tests\Feature;
 use Tests\TestCase;
 
 /**
- * An active flash deal shows on the home page in the best sellers spot; best sellers come back when it ends.
+ * An active flash deal shows on the home page as "Today's offers" in the best sellers spot, with all
+ * its products and three-line titles; best sellers come back when no deal is running.
  */
 class StorefrontFlashDealHomeTest extends TestCase
 {
-    public function test_home_shows_the_active_flash_deal_instead_of_best_sellers(): void
+    public function test_home_shows_all_flash_deal_products_as_todays_offers(): void
     {
         $home = file_get_contents(resource_path('themes/default/web-views/seafood/home.blade.php'));
 
@@ -19,11 +20,21 @@ class StorefrontFlashDealHomeTest extends TestCase
         $this->assertNotFalse($bestSellersPosition, 'Best sellers stay as the fallback.');
         $this->assertLessThan($bestSellersPosition, $flashDealPosition);
 
-        $this->assertStringContainsString("route('flash-deals', ['id' => \$activeFlashDeal['id']])", $home);
-        $this->assertStringContainsString("\\Carbon\\Carbon::parse(\$activeFlashDeal['end_date'])->endOfDay()", $home, 'The countdown runs to the end of the last deal day.');
+        $section = substr($home, $flashDealPosition, $bestSellersPosition - $flashDealPosition);
+        $this->assertStringContainsString("translate('todays_offers')", $section);
+        $this->assertStringContainsString('@foreach($activeFlashDealProducts as $product)', $section, 'Every deal product is shown.');
+        $this->assertStringContainsString("'titleLines' => 3", $section);
+        $this->assertStringNotContainsString("\$activeFlashDeal['title']", $section);
+        $this->assertStringNotContainsString('countdown', $section);
+
+        $this->assertStringContainsString(
+            "getPriorityWiseFlashDealsProductsQuery(userId: \$userId, dataLimit: 'all')",
+            file_get_contents(app_path('Http/Controllers/Web/HomeController.php')),
+        );
+        $this->assertStringContainsString('.sf-product-title-3 { min-height: 4.5em; -webkit-line-clamp: 3; }', file_get_contents(resource_path('themes/default/web-views/seafood/partials/_styles.blade.php')));
 
         foreach (['en', 'eg'] as $locale) {
-            $this->assertArrayHasKey('flash_offers', include base_path("resources/lang/{$locale}/new-messages.php"));
+            $this->assertArrayHasKey('todays_offers', include base_path("resources/lang/{$locale}/new-messages.php"));
         }
     }
 }

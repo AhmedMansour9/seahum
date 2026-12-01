@@ -167,32 +167,11 @@
         @if($activeFlashDealProducts->count() > 0)
             {{-- An active flash deal takes the best sellers spot; best sellers come back when it ends. --}}
             <section id="products" class="sf-gutter" style="max-width: 1240px; margin: 0 auto; padding: clamp(44px, 7vw, 86px) 20px 0;">
-                <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 30px;">
-                    <div style="min-width: 0;">
-                        <span style="font-size: 13.5px; font-weight: 700; color: var(--sh-sea-700); letter-spacing: .6px;">{{ translate('flash_offers') }}</span>
-                        <h2 style="font-family: var(--sh-font-display); font-weight: 800; font-size: clamp(26px, 3.4vw, 38px); margin: 8px 0 0; color: var(--sh-navy); overflow-wrap: anywhere;">{{ $activeFlashDeal['title'] ?: translate('flash_offers') }}</h2>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
-                        <div class="sf-flash-countdown" data-end-date="{{ \Carbon\Carbon::parse($activeFlashDeal['end_date'])->endOfDay()->format('Y-m-d H:i:s') }}" style="display: flex; gap: 8px;" aria-label="{{ translate('ends_in') }}">
-                            @foreach(['hours' => translate('hour'), 'minutes' => translate('minute'), 'seconds' => translate('second')] as $unit => $label)
-                                <div style="min-width: 58px; background: var(--sh-navy); border-radius: 12px; padding: 7px 6px; text-align: center;">
-                                    <div data-countdown-unit="{{ $unit }}" style="font-family: var(--sh-font-display); font-size: 19px; font-weight: 800; color: #FFFFFF; direction: ltr;">00</div>
-                                    <div style="font-size: 11px; color: var(--sh-on-dark-2);">{{ $label }}</div>
-                                </div>
-                            @endforeach
-                        </div>
-                        <a class="sf-see-more" href="{{ route('flash-deals', ['id' => $activeFlashDeal['id']]) }}">
-                            {{ translate('view_all') }}
-                            <span class="sf-see-more-icon">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"></path><path d="m12 19-7-7 7-7"></path></svg>
-                            </span>
-                        </a>
-                    </div>
-                </div>
+                <h2 style="font-family: var(--sh-font-display); font-weight: 800; font-size: clamp(26px, 3.4vw, 38px); margin: 0 0 30px; color: var(--sh-navy);">{{ translate('todays_offers') }}</h2>
 
                 <div class="sf-product-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 20px;">
-                    @foreach($activeFlashDealProducts->take(4) as $product)
-                        @include('web-views.seafood.partials._product-card', ['product' => $product, 'cartItemKey' => $cartItemKeysByProduct[$product['id']] ?? null, 'cartItemQuantity' => $cartItemQuantitiesByProduct[$product['id']] ?? null])
+                    @foreach($activeFlashDealProducts as $product)
+                        @include('web-views.seafood.partials._product-card', ['product' => $product, 'titleLines' => 3, 'cartItemKey' => $cartItemKeysByProduct[$product['id']] ?? null, 'cartItemQuantity' => $cartItemQuantitiesByProduct[$product['id']] ?? null])
                     @endforeach
                 </div>
             </section>
@@ -460,7 +439,7 @@
 
         renderSeafoodShopGrid();
 
-        document.querySelectorAll('#seafood-countdown, .sf-flash-countdown').forEach((countdownElement) => {
+        document.querySelectorAll('#seafood-countdown').forEach((countdownElement) => {
             const endTime = new Date(countdownElement.dataset.endDate.replace(/-/g, '/')).getTime();
             const padValue = (value) => String(value).padStart(2, '0');
 

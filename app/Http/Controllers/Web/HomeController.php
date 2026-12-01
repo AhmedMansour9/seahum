@@ -77,7 +77,7 @@ class HomeController extends Controller
 
         $categories = CategoryManager::getCategoriesWithCountingAndPriorityWiseSorting(dataForm: 'home_page');
         $userId = Auth::guard('customer')->user() ? Auth::guard('customer')->id() : 0;
-        $flashDeal = ProductManager::getPriorityWiseFlashDealsProductsQuery(userId: $userId);
+        $flashDeal = ProductManager::getPriorityWiseFlashDealsProductsQuery(userId: $userId, dataLimit: 'all');
         $current_date = date('Y-m-d H:i:s');
 
         $bestSellProduct = $bestSellProduct->count() == 0 ? $latestProductsList : $bestSellProduct;

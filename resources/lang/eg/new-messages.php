@@ -9663,8 +9663,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"order_free_gift_source_mobile_first_order" => "أول طلب من الموبايل",
 	"a_gift_with_your_first_order" => "هدية مع أول طلب",
 	"order_now_and_win_a_free_salmon_pack_50g" => "اطلب دلوقتي واكسب باكت سلمون مجانًا 50 جم",
-	"flash_offers" => "عروض الفلاش",
-	"ends_in" => "ينتهي خلال",
+	"todays_offers" => "عروض اليوم",
 	"offer_ends_on" => "Offer ends on",
 	"time_left" => "Time left",
 ];

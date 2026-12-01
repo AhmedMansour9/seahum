@@ -2936,6 +2936,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"order_free_gift_source_mobile_first_order" => "First order from a phone",
 	"a_gift_with_your_first_order" => "A gift with your first order",
 	"order_now_and_win_a_free_salmon_pack_50g" => "Order now and win a free 50 g salmon pack",
-	"flash_offers" => "Flash deals",
-	"ends_in" => "Ends in",
+	"todays_offers" => "Today's offers",
 ];
