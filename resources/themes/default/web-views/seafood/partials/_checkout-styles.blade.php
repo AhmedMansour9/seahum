@@ -89,6 +89,31 @@
         .sf-choice-text { font-size: 13px; line-height: 1.7; color: var(--sh-muted); overflow-wrap: anywhere; }
         .sf-choice-media { width: 32px; height: 32px; flex-shrink: 0; object-fit: contain; }
         .sf-offline-method.is-active { background: var(--sh-sea-50); border-color: var(--sh-sea); color: var(--sh-navy); }
+        .sf-transfer-form { display: flex; flex-direction: column; gap: 16px; margin-top: 4px; }
+        .sf-offline-form > div:first-of-type:not([hidden]) + .sf-transfer-form { margin-top: 16px; }
+        .sf-transfer-amount { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border-radius: 14px; background: var(--sh-sea-50); color: var(--sh-sea-700); font-weight: 700; }
+        .sf-transfer-amount strong { font-family: var(--sh-font-display); font-size: 21px; font-weight: 800; color: var(--sh-navy); }
+        .sf-transfer-details { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1.5px solid var(--sh-line); border-radius: 16px; }
+        .sf-transfer-details-title { font-family: var(--sh-font-display); font-size: 14.5px; font-weight: 700; color: var(--sh-navy); }
+        .sf-transfer-detail { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--sh-mist); }
+        .sf-transfer-detail-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .sf-transfer-detail-label { font-size: 12.5px; color: var(--sh-muted); }
+        .sf-transfer-detail-value { font-family: var(--sh-font-display); font-size: 17px; font-weight: 800; color: var(--sh-navy); overflow-wrap: anywhere; }
+        .sf-copy-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1.5px solid var(--sh-sea); border-radius: 10px; background: #FFFFFF; color: var(--sh-sea-700); font-family: var(--sh-font-display); font-size: 13.5px; font-weight: 700; cursor: pointer; transition: background .2s, color .2s; }
+        .sf-copy-btn:hover, .sf-copy-btn.is-copied { background: var(--sh-sea); color: #FFFFFF; }
+        .sf-transfer-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px 14px; }
+        .sf-transfer-proof { display: flex; flex-direction: column; }
+        .sf-transfer-proof-drop { display: grid; place-items: center; min-height: 128px; padding: 12px; border: 1.5px dashed var(--sh-sea); border-radius: 16px; background: var(--sh-mist); color: var(--sh-sea-700); text-align: center; cursor: pointer; overflow: hidden; transition: border-color .2s, box-shadow .2s; }
+        .sf-transfer-proof-drop:hover { background: var(--sh-sea-50); }
+        .sf-transfer-proof-drop.is-invalid { border-color: var(--sh-tuna); box-shadow: 0 0 0 3px rgba(var(--sh-tuna-rgb), .14); }
+        .sf-transfer-proof input:focus-visible + .sf-transfer-proof-drop, .sf-transfer-proof-drop:focus-within { box-shadow: 0 0 0 3px rgba(var(--sh-sea-rgb), .35); }
+        .sf-transfer-proof-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+        .sf-transfer-proof-preview { max-width: 100%; max-height: 220px; border-radius: 10px; object-fit: contain; }
+        .sf-transfer-proof-preview[hidden], .sf-transfer-proof-empty[hidden] { display: none; }
+        .sf-transfer-note { min-height: 84px; resize: vertical; }
+        .sf-transfer-actions { display: flex; align-items: center; gap: 12px; }
+        .sf-transfer-actions .sf-btn-sm { min-height: 52px; flex: 0 0 auto; }
+        .sf-transfer-actions .sf-transfer-submit { flex: 1 1 auto; width: auto; }
         .sf-location-picker { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1.5px solid var(--sh-line); border-radius: 16px; background: var(--sh-mist); transition: border-color .2s, box-shadow .2s; }
         .sf-location-picker.is-invalid { border-color: var(--sh-tuna); box-shadow: 0 0 0 3px rgba(var(--sh-tuna-rgb), .14); }
         .sf-location-picker-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }

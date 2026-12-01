@@ -97,8 +97,8 @@
                         <input type="radio" name="sf_payment_method" value="pay_offline" @checked($isFirstChoice)>
                         <span class="sf-choice-dot" aria-hidden="true"></span>
                         <span class="sf-choice-body">
-                            <span class="sf-choice-title">{{ translate('pay_offline') }}</span>
-                            <span class="sf-choice-text">{{ translate('for_offline_payment_options,_please_follow_the_steps_below') }}</span>
+                            <span class="sf-choice-title">{{ translate('pay_online') }}</span>
+                            <span class="sf-choice-text">{{ translate('transfer_the_amount_and_upload_the_transfer_screenshot') }}</span>
                         </span>
                     </label>
                 </li>
@@ -161,21 +161,22 @@
     <div class="sf-modal" id="sf-offline-payment-modal" role="dialog" aria-modal="true" aria-labelledby="sf-offline-payment-title" hidden>
         <div class="sf-modal-dialog">
             <div class="sf-modal-head">
-                <h2 class="sf-modal-title" id="sf-offline-payment-title">{{ translate('pay_offline') }}</h2>
+                <h2 class="sf-modal-title" id="sf-offline-payment-title">{{ translate('pay_online') }}</h2>
                 <button type="button" class="sf-icon-btn" data-sf-modal-close aria-label="{{ translate('close') }}">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"></path></svg>
                 </button>
             </div>
-            <form action="{{ route('offline-payment-checkout-complete') }}" method="post" class="sf-modal-body sf-offline-form">
+            <form action="{{ route('offline-payment-checkout-complete') }}" method="post" enctype="multipart/form-data" class="sf-modal-body sf-offline-form">
                 @csrf
-                <p class="sf-field-hint" style="margin-top: 0;">{{ translate('pay_your_bill_using_any_of_the_payment_method_below_and_input_the_required_information_in_the_form') }}</p>
-                <label class="sf-form-label" for="pay_offline_method">{{ translate('select_Payment_Method') }}</label>
-                <select class="sf-filter-field" id="pay_offline_method" name="payment_by" required>
-                    @foreach($offline_payment_methods as $offlinePaymentMethod)
-                        <option value="{{ $offlinePaymentMethod->id }}">{{ $offlinePaymentMethod->method_name }}</option>
-                    @endforeach
-                </select>
-                <div id="payment_method_field" style="margin-top: 16px;"></div>
+                <div @if(count($offline_payment_methods) < 2) hidden @endif>
+                    <label class="sf-form-label" for="pay_offline_method">{{ translate('select_Payment_Method') }}</label>
+                    <select class="sf-filter-field" id="pay_offline_method" name="payment_by" required>
+                        @foreach($offline_payment_methods as $offlinePaymentMethod)
+                            <option value="{{ $offlinePaymentMethod->id }}">{{ $offlinePaymentMethod->method_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div id="payment_method_field" class="sf-transfer-form"></div>
             </form>
         </div>
     </div>

@@ -293,7 +293,7 @@
     function openSeafoodOfflinePayment(methodId) {
         $('#pay_offline_method').val(methodId);
         $.get({
-            url: $('#route-pay-offline-method-list').data('url') + '?method_id=' + encodeURIComponent(methodId),
+            url: $('#route-pay-offline-method-list').data('url') + '?view=seafood_checkout&method_id=' + encodeURIComponent(methodId),
             success: function (response) {
                 $('#payment_method_field').html(response.methodHtml);
                 openSeafoodModal('sf-offline-payment-modal');
@@ -312,6 +312,56 @@
 
     $(document).on('change', '#pay_offline_method', function () {
         openSeafoodOfflinePayment(this.value);
+    });
+
+    /* Online transfer popup: copy the number, preview the screenshot, and stop the order without a required screenshot. */
+    $(document).on('click', '.sf-copy-btn', function () {
+        const button = $(this);
+        const text = String(button.data('copy-text'));
+        const showCopied = () => {
+            const label = button.find('.sf-copy-btn-label');
+            const originalLabel = label.data('original') ?? label.text();
+            label.data('original', originalLabel).text(button.data('copied-label'));
+            button.addClass('is-copied');
+            setTimeout(() => { label.text(originalLabel); button.removeClass('is-copied'); }, 1800);
+        };
+        /* Older browsers, and some in-app browsers that refuse the clipboard API, copy through a hidden field. */
+        const copyThroughField = () => {
+            const helper = $('<textarea readonly>').val(text).css({position: 'fixed', top: 0, opacity: 0}).appendTo(button.closest('.sf-modal-dialog').length ? button.closest('.sf-modal-dialog') : 'body');
+            helper[0].select();
+            helper[0].setSelectionRange(0, text.length);
+            document.execCommand('copy');
+            helper.remove();
+            showCopied();
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(showCopied, copyThroughField);
+            return;
+        }
+        copyThroughField();
+    });
+
+    $(document).on('change', '#sf-offline-payment-proof', function () {
+        const file = this.files && this.files[0];
+        const drop = $('.sf-transfer-proof-drop');
+        drop.removeClass('is-invalid');
+        if (!file) {
+            return;
+        }
+        const preview = drop.find('.sf-transfer-proof-preview');
+        preview.attr('src', URL.createObjectURL(file)).prop('hidden', false);
+        drop.find('.sf-transfer-proof-empty').prop('hidden', true);
+    });
+
+    $(document).on('submit', '.sf-offline-form', function (event) {
+        const proofInput = document.getElementById('sf-offline-payment-proof');
+        if (proofInput && proofInput.dataset.required === '1' && !proofInput.files.length) {
+            event.preventDefault();
+            $('.sf-transfer-proof-drop').addClass('is-invalid')[0].scrollIntoView({behavior: 'smooth', block: 'center'});
+            toastr.error($(proofInput).data('required-message'));
+            return;
+        }
+        $(this).find('.sf-transfer-submit').prop('disabled', true);
     });
 
     function submitSeafoodSelectedPayment() {
