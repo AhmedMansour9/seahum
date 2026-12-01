@@ -14,6 +14,7 @@ use App\Models\Review;
 use App\Models\RobotsMetaContent;
 use App\Models\Seller;
 use App\Services\AppPromoService;
+use App\Services\HomePageCacheService;
 use App\Traits\CacheManagerTrait;
 use App\Traits\EmailTemplateTrait;
 use App\Traits\InHouseTrait;
@@ -21,6 +22,7 @@ use App\Utils\CategoryManager;
 use App\Utils\Helpers;
 use App\Utils\ProductManager;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -49,9 +51,10 @@ class HomeController extends Controller
         private readonly DealOfTheDay $dealOfTheDay,
         private readonly Banner $banner,
         private readonly AppPromoService $appPromoService,
+        private readonly HomePageCacheService $homePageCacheService,
     ) {}
 
-    public function index(): View
+    public function index(): View|Response
     {
         $themeName = theme_root_path();
 
@@ -61,7 +64,19 @@ class HomeController extends Controller
         };
     }
 
-    public function default_theme(): View
+    public function default_theme(): View|Response
+    {
+        if ($this->homePageCacheService->canServeFromCache(request: request())) {
+            return response($this->homePageCacheService->remember(
+                request: request(),
+                renderPage: fn (): string => $this->renderDefaultThemeHomePage()->render(),
+            ));
+        }
+
+        return $this->renderDefaultThemeHomePage();
+    }
+
+    private function renderDefaultThemeHomePage(): View
     {
         $brands = $this->cachePriorityWiseBrandList();
         $homeCategories = $this->cacheHomeCategoriesList();
