@@ -37,6 +37,7 @@ use App\Http\Controllers\Web\ProductListController;
 use App\Http\Controllers\Web\ReviewController;
 use App\Http\Controllers\Web\Shop\ShopFollowerController;
 use App\Http\Controllers\Web\ShopViewController;
+use App\Http\Controllers\Web\MetaCatalogFeedController;
 use App\Http\Controllers\Web\SitemapController;
 use App\Http\Controllers\Web\UserLoyaltyController;
 use App\Http\Controllers\Web\UserProfileController;
@@ -72,6 +73,7 @@ Route::controller(WebController::class)->group(function () {
 });
 
 Route::get('sitemap.xml', [SitemapController::class, 'index'])->name('sitemap.xml');
+Route::get('meta-catalog-feed.csv', [MetaCatalogFeedController::class, 'index'])->name('meta-catalog-feed');
 
 Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestCheck']], function () {
     Route::group(['prefix' => 'product-compare', 'as' => 'product-compare.'], function () {
