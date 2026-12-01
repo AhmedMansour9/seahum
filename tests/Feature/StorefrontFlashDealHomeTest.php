@@ -37,4 +37,12 @@ class StorefrontFlashDealHomeTest extends TestCase
             $this->assertArrayHasKey('todays_offers', include base_path("resources/lang/{$locale}/new-messages.php"));
         }
     }
+
+    public function test_flash_deal_page_shows_three_line_titles_on_load_and_when_filtering(): void
+    {
+        $grid = file_get_contents(resource_path('themes/default/web-views/seafood/partials/_product-grid.blade.php'));
+
+        $this->assertStringContainsString("@php(\$titleLines = \$titleLines ?? (Request::routeIs('flash-deals') ? 3 : 2))", $grid);
+        $this->assertStringContainsString("'titleLines' => \$titleLines,", $grid);
+    }
 }

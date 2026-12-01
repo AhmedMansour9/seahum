@@ -1,4 +1,6 @@
 @php($cartItemKeysByProduct = \App\Utils\CartManager::getCartListQuery()->pluck('id', 'product_id'))
+{{-- Flash deal products show their full names (three lines), on first load and when filtering. --}}
+@php($titleLines = $titleLines ?? (Request::routeIs('flash-deals') ? 3 : 2))
 @php($hasActiveFilters = collect(['product_name', 'min_price', 'max_price', 'brand_id', 'product_type'])->contains(fn ($filterKey) => filled(request($filterKey))))
 
 <span hidden data-listing-total="{{ method_exists($products, 'total') ? $products->total() : count($products) }}"></span>
@@ -13,6 +15,7 @@
                     'cartItemKey' => $cartItemKeysByProduct[$listedProduct['id']] ?? null,
                     'cartItemQuantity' => $cartItemQuantitiesByProduct[$listedProduct['id']] ?? null,
                     'showRating' => true,
+                    'titleLines' => $titleLines,
                 ])
             @endif
         @endforeach
