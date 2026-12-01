@@ -42,7 +42,7 @@
             </div>
 
             <div>
-                <label class="sf-form-label" for="person_name">{{ translate('contact_person_name') }}<span class="sf-required">*</span></label>
+                <label class="sf-form-label" for="person_name">{{ translate('Name') }}<span class="sf-required">*</span></label>
                 <input class="sf-filter-field" type="text" id="person_name" name="name" value="{{ $shippingAddress->contact_person_name }}" required>
             </div>
 

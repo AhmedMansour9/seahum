@@ -61,7 +61,7 @@
 
 <div class="sf-form-grid">
     <div>
-        <label class="sf-form-label" for="{{ $fieldIds['name'] }}">{{ translate('contact_person_name') }} <span class="sf-required">*</span></label>
+        <label class="sf-form-label" for="{{ $fieldIds['name'] }}">{{ translate('Name') }} <span class="sf-required">*</span></label>
         <input type="text" class="sf-filter-field" name="{{ $fieldNames['name'] }}" id="{{ $fieldIds['name'] }}" autocomplete="name" @required($isFirstAddress)>
     </div>
     <div>

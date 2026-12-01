@@ -118,10 +118,10 @@
 
                     <div>
                         <label class="sf-form-label" for="name">
-                            {{ translate('contact_person_name') }}<span class="sf-required">*</span>
+                            {{ translate('Name') }}<span class="sf-required">*</span>
                         </label>
                         <input class="sf-filter-field" type="text" id="name" name="name"
-                               placeholder="{{ translate('contact_person_name') }}" required>
+                               placeholder="{{ translate('Name') }}" required>
                     </div>
 
                     <div>
