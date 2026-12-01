@@ -198,6 +198,25 @@
         </section>
     @endif
 
+    @if($order->freeGifts->isNotEmpty())
+        <section class="sf-panel" style="margin-top: 16px;">
+            <h2 class="sf-panel-title">{{ translate('free_gifts') }}</h2>
+            <ul class="sf-order-items">
+                @foreach($order->freeGifts as $freeGift)
+                    <li class="sf-order-item">
+                        <div class="sf-row-body">
+                            <h3 class="sf-row-title">{{ $freeGift->name }}</h3>
+                            <div class="sf-row-meta"><span>{{ translate('order_free_gift_source_'.$freeGift->source) }}</span></div>
+                        </div>
+                        <div class="sf-order-item-side">
+                            <span class="sf-badge sf-badge-success">{{ translate('free_gift') }}</span>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     <section class="sf-panel sf-order-totals">
         @include('web-views.seafood.partials._order-totals', ['order' => $order])
 

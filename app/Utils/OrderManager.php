@@ -11,6 +11,7 @@ use App\Models\OrderEditHistory;
 use App\Models\OrderStatusHistory;
 use App\Models\ShippingMethod;
 use App\Services\LuckyWheelService;
+use App\Services\MobileFirstOrderGiftService;
 use Carbon\Carbon;
 use App\Models\Cart;
 use App\Models\Category;
@@ -1477,6 +1478,7 @@ class OrderManager
         if (!$getCustomerInfo['is_guest'] && !empty($orderPlacedIds)) {
             app(LuckyWheelService::class)->attachPendingGiftToQualifyingOrders(customerId: $getCustomerInfo['customer_id'], orderIds: $orderPlacedIds);
         }
+        app(MobileFirstOrderGiftService::class)->attachToFirstPhoneOrder(orderIds: $orderPlacedIds, request: request());
 
         $user = Helpers::getCustomerInformation(($data['requestObj'] ?? request()->all()));
 
