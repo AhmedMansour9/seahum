@@ -5,6 +5,7 @@
 @php($cartItemKey = $cartItemKey ?? null)
 @php($cartItemQuantity = $cartItemQuantity ?? null)
 @php($showRating = $showRating ?? false)
+@php($titleLines = $titleLines ?? 2)
 @php($isWishlisted = $isWishlisted ?? isProductInWishList(productId: $product['id']))
 @php($wishlistRemovesCard = $wishlistRemovesCard ?? false)
 @php($unitPrice = (float) $product['unit_price'])
@@ -45,8 +46,8 @@
     </div>
 
     <div class="sf-product-body">
-        <h3 class="sf-product-title">
-            <a href="{{ $productUrl }}">{{ Str::limit($product['name'], 60) }}</a>
+        <h3 class="sf-product-title{{ $titleLines === 3 ? ' sf-product-title-3' : '' }}">
+            <a href="{{ $productUrl }}">{{ Str::limit($product['name'], $titleLines === 3 ? 100 : 60) }}</a>
         </h3>
 
         @if($showRating && $reviewsCount > 0)

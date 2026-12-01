@@ -611,6 +611,7 @@
         .sf-product-soldout { position: absolute; inset-inline: 10px; bottom: 10px; z-index: 1; padding: 8px; border-radius: 12px; background: rgba(var(--sh-navy-rgb), .86); color: #FFFFFF; text-align: center; font-family: var(--sh-font-display); font-size: 12.5px; font-weight: 700; }
         .sf-product-body { display: flex; flex-direction: column; flex: 1; gap: 8px; padding: 12px 6px 4px; }
         .sf-product-title { margin: 0; min-height: 3em; font-family: var(--sh-font-display); font-size: 15.5px; font-weight: 700; line-height: 1.5; color: var(--sh-navy); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .sf-product-title-3 { min-height: 4.5em; -webkit-line-clamp: 3; }
         .sf-product-title a { color: inherit; }
         .sf-product-title a:hover { color: var(--sh-sea-700); }
         .sf-product-rating { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #B47B12; }

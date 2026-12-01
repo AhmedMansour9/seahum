@@ -17,7 +17,7 @@
                 <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4" rx="1"></rect><path d="M5 12v8h14v-8M12 8v12M12 8S10.5 3.5 8 4.5 9.5 8 12 8Zm0 0s1.5-4.5 4-3.5S14.5 8 12 8Z"></path></svg>
             </span>
             <h2 class="sf-gift-popup-title" id="sf-gift-popup-title">{{ translate('a_gift_with_your_first_order') }}</h2>
-            <p class="sf-gift-popup-text">{{ translate('order_now_from_your_phone_and_get_for_free') }} <strong>{{ $mobileFirstOrderGiftService->getGiftName() }}</strong></p>
+            <p class="sf-gift-popup-text">{{ translate('order_now_and_win_a_free_salmon_pack_50g') }}</p>
             <div class="sf-gift-popup-actions">
                 <button type="button" class="sf-gift-popup-cta" data-gift-popup-close>{{ translate('shop_now') }}</button>
             </div>

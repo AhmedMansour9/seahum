@@ -9662,9 +9662,8 @@ ____________________________________________________on_search_engines_and_see_th
 	"free_gifts" => "هدايا مجانية",
 	"order_free_gift_source_mobile_first_order" => "أول طلب من الموبايل",
 	"a_gift_with_your_first_order" => "هدية مع أول طلب",
-	"order_now_from_your_phone_and_get_for_free" => "اطلب دلوقتي من موبايلك وخد مجانًا",
-	"flash_offers" => "عروض الفلاش",
-	"ends_in" => "ينتهي خلال",
+	"order_now_and_win_a_free_salmon_pack_50g" => "اطلب دلوقتي واكسب باكت سلمون مجانًا 50 جم",
+	"todays_offers" => "عروض اليوم",
 	"offer_ends_on" => "Offer ends on",
 	"time_left" => "Time left",
 ];
