@@ -28,6 +28,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Wishlist;
 use App\Services\LuckyWheelService;
+use App\Services\OrderPaymentProofService;
 use App\Services\ProductService;
 use App\Services\RecaptchaService;
 use App\Services\ShopService;
@@ -57,6 +58,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Validator;
 
 use function App\Utils\payment_gateways;
 
@@ -80,6 +82,7 @@ class WebController extends Controller
         private readonly RobotsMetaContentRepositoryInterface $robotsMetaContentRepo,
         private readonly ProductService $productService,
         private readonly ShopService $shopService,
+        private readonly OrderPaymentProofService $orderPaymentProofService,
     ) {}
 
     public function maintenance_mode(): View|RedirectResponse
@@ -753,6 +756,20 @@ class WebController extends Controller
         $offlinePaymentInfo = [];
         $method = OfflinePaymentMethod::where(['id' => $request['method_id'], 'status' => 1])->first();
 
+        $paymentProofValidator = Validator::make($request->all(), [
+            'payment_proof' => [$method?->requiresPaymentScreenshot() ? 'required' : 'nullable', 'image', 'mimes:jpg,jpeg,png,webp,heic', 'max:10240'],
+        ], [
+            'payment_proof.required' => translate('please_upload_the_transfer_screenshot'),
+        ]);
+        if ($paymentProofValidator->fails()) {
+            Toastr::error($paymentProofValidator->errors()->first());
+
+            return back();
+        }
+        $paymentProofImage = $request->hasFile('payment_proof')
+            ? $this->orderPaymentProofService->uploadImage(image: $request->file('payment_proof'))
+            : null;
+
         if (isset($method)) {
             $fields = array_column($method->method_informations, 'customer_input');
             $values = $request->all();
@@ -804,6 +821,21 @@ class WebController extends Controller
             'payment_note' => $request['payment_note'],
             'offline_payment_info' => $offlinePaymentInfo,
         ]);
+
+        if ($paymentProofImage) {
+            $customer = auth('customer')->user();
+            foreach ($orderIds as $orderId) {
+                $this->orderPaymentProofService->attachUploadedImage(
+                    orderId: $orderId,
+                    imageName: $paymentProofImage,
+                    uploadedByType: 'customer',
+                    uploadedById: $customer?->id,
+                    uploadedByName: $customer
+                        ? trim($customer->f_name . ' ' . $customer->l_name)
+                        : (ShippingAddress::find(session('address_id'))?->contact_person_name ?? translate('customer')),
+                );
+            }
+        }
 
         $isNewCustomerInSession = session('newCustomerRegister');
         session(['order_success_ids' => $orderIds, 'isNewCustomerInSession' => $isNewCustomerInSession]);
@@ -1734,8 +1766,12 @@ class WebController extends Controller
             $totalOfflineAmount = $request->edit_due_amount;
         }
 
+        $methodView = $request['view'] === 'seafood_checkout'
+            ? 'web-views.seafood.partials._offline-payment-method-fields'
+            : VIEW_FILE_NAMES['pay_offline_method_list_partials'];
+
         return response()->json([
-            'methodHtml' => view(VIEW_FILE_NAMES['pay_offline_method_list_partials'], compact('method', 'totalOfflineAmount'))->render(),
+            'methodHtml' => view($methodView, compact('method', 'totalOfflineAmount'))->render(),
         ]);
     }
 }

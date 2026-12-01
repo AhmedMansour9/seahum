@@ -2942,4 +2942,11 @@ ____________________________________________________on_search_engines_and_see_th
 	"one_step_left_and_your_order_is_on_its_way" => "Just one step left and your order is on its way",
 	"complete_the_order" => "Complete the order",
 	"no_thanks" => "No, thanks",
+	"pay_online" => "Online payment",
+	"transfer_the_amount_and_upload_the_transfer_screenshot" => "Transfer the amount (InstaPay or wallet) and upload the transfer screenshot",
+	"amount_to_transfer" => "Amount to transfer",
+	"transfer_to" => "Transfer to",
+	"upload_the_transfer_screenshot" => "Tap to upload the transfer screenshot",
+	"your_order_is_confirmed_after_we_check_the_transfer_screenshot" => "Your order is confirmed after we check the transfer screenshot",
+	"confirm_order" => "Confirm order",
 ];
