@@ -4,11 +4,11 @@ namespace Tests\Feature;
 
 use App\Events\OrderStatusEvent;
 use App\Models\Order;
-use App\Services\EasyOrdersWebhookService;
-use Illuminate\Support\Facades\Event;
 use App\Models\User;
 use App\Services\EasyOrdersCustomerLinkService;
+use App\Services\EasyOrdersWebhookService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -54,7 +54,7 @@ class EasyOrdersCustomerLinkTest extends TestCase
             $table->timestamps();
         });
 
-        $this->linkService = new EasyOrdersCustomerLinkService();
+        $this->linkService = new EasyOrdersCustomerLinkService;
     }
 
     private function createOrder(int $id, string $phone, string $source = 'easy_orders', ?int $customerId = null): void
@@ -94,10 +94,36 @@ class EasyOrdersCustomerLinkTest extends TestCase
 
         $this->assertSame(2, $linkedCount);
         $this->assertSame([1, 2], Order::where('customer_id', $customerId)->orderBy('id')->pluck('id')->all());
-        $this->assertSame(0, (int)DB::table('orders')->where('id', 1)->value('is_guest'));
+        $this->assertSame(0, (int) DB::table('orders')->where('id', 1)->value('is_guest'));
         $this->assertNull(DB::table('orders')->where('id', 3)->value('customer_id'));
         $this->assertNull(DB::table('orders')->where('id', 4)->value('customer_id'));
-        $this->assertSame(99, (int)DB::table('orders')->where('id', 5)->value('customer_id'));
+        $this->assertSame(99, (int) DB::table('orders')->where('id', 5)->value('customer_id'));
+    }
+
+    public function test_website_guest_orders_with_the_same_phone_are_linked_but_other_accounts_orders_are_not(): void
+    {
+        $customerId = DB::table('users')->insertGetId(['phone' => '01001234567']);
+        $guestId = 7;
+        DB::table('orders')->insert([
+            ['id' => 20, 'order_source' => 'website', 'customer_id' => $guestId, 'is_guest' => 1, 'shipping_address_data' => json_encode(['phone' => '+201001234567'])],
+            ['id' => 21, 'order_source' => 'website', 'customer_id' => 55, 'is_guest' => 0, 'shipping_address_data' => json_encode(['phone' => '01001234567'])],
+            ['id' => 22, 'order_source' => 'website', 'customer_id' => $guestId, 'is_guest' => 1, 'shipping_address_data' => json_encode(['phone' => '01009999999'])],
+        ]);
+
+        $linkedCount = $this->linkService->linkOrdersToCustomer(customer: User::find($customerId));
+
+        $this->assertSame(1, $linkedCount);
+        $this->assertSame($customerId, (int) DB::table('orders')->where('id', 20)->value('customer_id'));
+        $this->assertSame(0, (int) DB::table('orders')->where('id', 20)->value('is_guest'));
+        $this->assertSame(55, (int) DB::table('orders')->where('id', 21)->value('customer_id'));
+        $this->assertSame($guestId, (int) DB::table('orders')->where('id', 22)->value('customer_id'));
+    }
+
+    public function test_app_order_list_links_the_customers_guest_orders_first(): void
+    {
+        $controller = file_get_contents(app_path('Http/Controllers/RestAPI/v1/CustomerController.php'));
+
+        $this->assertMatchesRegularExpression('/function get_order_list\(.*?\{.*?linkOrdersToCustomer\(customer: \$request->user\(\)\);.*?Order::with/s', $controller);
     }
 
     public function test_customer_is_found_by_any_phone_format(): void
@@ -119,6 +145,6 @@ class EasyOrdersCustomerLinkTest extends TestCase
         $webhookService->updateAdminOrderStatus(orderId: 11, status: 'confirmed', adminId: 1);
 
         Event::assertDispatchedTimes(OrderStatusEvent::class, 1);
-        Event::assertDispatched(OrderStatusEvent::class, fn(OrderStatusEvent $event) => $event->key === 'confirmed' && $event->type === 'customer' && $event->order['id'] == 10);
+        Event::assertDispatched(OrderStatusEvent::class, fn (OrderStatusEvent $event) => $event->key === 'confirmed' && $event->type === 'customer' && $event->order['id'] == 10);
     }
 }

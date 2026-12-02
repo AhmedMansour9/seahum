@@ -502,6 +502,66 @@
         .sf-store-badge.is-coming-soon:hover { transform: none; border-color: rgba(255,255,255,.28); }
         .sf-store-badge-soon { position: absolute; top: -9px; inset-inline-end: -6px; padding: 2px 8px; border-radius: 999px; background: var(--sh-salmon); color: var(--sh-abyss); font-family: var(--sh-font-display); font-size: 10.5px; font-weight: 800; line-height: 1.5; white-space: nowrap; }
 
+        /* ---- After an order: follow it in the app ---- */
+        .sf-app-track-dialog { position: relative; max-width: 840px; display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+        .sf-app-track-dialog.is-without-app { max-width: 520px; grid-template-columns: minmax(0, 1fr); }
+        .sf-app-track-close { position: absolute; z-index: 3; top: 14px; inset-inline-end: 14px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--sh-line); background: #FFFFFF; color: var(--sh-navy); display: grid; place-items: center; cursor: pointer; transition: background .2s; }
+        .sf-app-track-close:hover { background: var(--sh-mist); }
+        .sf-app-track-visual { position: relative; isolation: isolate; overflow: hidden; display: grid; place-items: center; padding: 44px 24px; background: var(--sh-grad-deep); }
+        .sf-app-track-glow { position: absolute; z-index: -1; top: -120px; inset-inline-start: -120px; width: 360px; height: 360px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--sh-salmon-rgb), .35), transparent 68%); }
+        .sf-app-track-phone { position: relative; width: 200px; aspect-ratio: 9 / 18.5; padding: 9px; border-radius: 34px; background: linear-gradient(160deg, #1E3B57, #04121F); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.16), 0 40px 70px -30px rgba(0,0,0,.85); animation: sfAppTrackFloat 6s ease-in-out infinite; }
+        .sf-app-track-notch { position: absolute; z-index: 2; top: 15px; left: 50%; width: 60px; height: 15px; margin-left: -30px; border-radius: 999px; background: #04121F; }
+        .sf-app-track-screen { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 36px 14px 14px; border-radius: 26px; background: var(--sh-paper); overflow: hidden; }
+        .sf-app-track-screen-label { font-size: 10.5px; font-weight: 700; color: var(--sh-muted); }
+        .sf-app-track-screen-order { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 800; color: var(--sh-navy); overflow-wrap: anywhere; }
+        .sf-app-track-timeline { list-style: none; margin: 10px 0 0; padding: 12px 10px; display: flex; flex-direction: column; border-radius: 14px; background: #FFFFFF; box-shadow: 0 6px 16px -10px rgba(var(--sh-navy-rgb), .6); }
+        .sf-app-track-timeline li { position: relative; display: flex; align-items: center; gap: 9px; padding: 8px 0; font-family: var(--sh-font-display); font-size: 11.5px; font-weight: 700; line-height: 1.3; color: var(--sh-muted-2); }
+        .sf-app-track-timeline li::before { content: ""; position: absolute; top: 50%; inset-inline-start: 6px; width: 2px; height: 100%; background: var(--sh-line); }
+        .sf-app-track-timeline li:last-child::before { display: none; }
+        .sf-app-track-timeline li.is-done::before { background: var(--sh-sea); }
+        .sf-app-track-dot { position: relative; z-index: 1; flex-shrink: 0; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--sh-line); background: #FFFFFF; }
+        .sf-app-track-timeline li.is-done { color: var(--sh-navy); }
+        .sf-app-track-timeline li.is-done .sf-app-track-dot { border-color: var(--sh-sea); background: var(--sh-sea); }
+        .sf-app-track-timeline li.is-current { color: var(--sh-sea-700); }
+        .sf-app-track-timeline li.is-current .sf-app-track-dot { border-color: var(--sh-sea); animation: sfAppTrackPulse 1.8s ease-out infinite; }
+        .sf-app-track-bubble { position: absolute; bottom: 30px; inset-inline-end: 16px; display: inline-flex; align-items: center; gap: 7px; padding: 9px 13px; border-radius: 14px; background: #FFFFFF; color: var(--sh-navy); font-family: var(--sh-font-display); font-size: 12.5px; font-weight: 800; box-shadow: 0 16px 30px -16px rgba(0,0,0,.7); animation: sfAppTrackBubble 4s ease-in-out infinite; }
+        .sf-app-track-bubble svg { flex-shrink: 0; color: var(--sh-salmon); }
+        .sf-app-track-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 0; padding: clamp(26px, 4vw, 42px); }
+        .sf-app-track-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; background: var(--sh-sea-50); color: var(--sh-sea-700); font-family: var(--sh-font-display); font-size: 13px; font-weight: 700; }
+        .sf-app-track-title { margin: 0; padding-inline-end: 36px; font-family: var(--sh-font-display); font-size: clamp(22px, 3vw, 30px); font-weight: 900; line-height: 1.35; color: var(--sh-navy); text-wrap: balance; }
+        .sf-app-track-text { margin: 0; font-size: 14.5px; line-height: 1.85; color: var(--sh-muted); }
+        .sf-app-track-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; width: 100%; }
+        .sf-app-track-steps li { display: flex; align-items: flex-start; gap: 12px; font-size: 14.5px; font-weight: 600; line-height: 1.75; color: var(--sh-ink-2); overflow-wrap: anywhere; }
+        .sf-app-track-step-num { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--sh-sea); color: #FFFFFF; font-family: var(--sh-font-display); font-size: 13px; font-weight: 800; }
+        .sf-app-track-phone-chip { display: inline-block; margin-inline-start: 4px; padding: 0 9px; border-radius: 8px; background: rgba(var(--sh-salmon-rgb), .18); color: var(--sh-navy); font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: .5px; white-space: nowrap; }
+        .sf-app-track-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; width: 100%; padding-top: 16px; border-top: 1px solid var(--sh-line); font-size: 14px; }
+        .sf-app-track-later { min-height: 44px; padding: 0 18px; border: none; border-radius: 12px; background: var(--sh-mist); color: var(--sh-navy); font-family: var(--sh-font-display); font-size: 14px; font-weight: 700; cursor: pointer; transition: background .2s; }
+        .sf-app-track-later:hover { background: var(--sh-sea-50); }
+        @keyframes sfAppTrackFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+        @keyframes sfAppTrackPulse { 0% { box-shadow: 0 0 0 0 rgba(var(--sh-sea-rgb), .5); } 100% { box-shadow: 0 0 0 9px rgba(var(--sh-sea-rgb), 0); } }
+        @keyframes sfAppTrackBubble { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        @media (prefers-reduced-motion: reduce) { .sf-app-track-phone, .sf-app-track-bubble, .sf-app-track-timeline li.is-current .sf-app-track-dot { animation: none; } }
+        @media (max-width: 759px) {
+            .sf-app-track-modal { padding: 12px; }
+            .sf-app-track-dialog { grid-template-columns: minmax(0, 1fr); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
+            .sf-app-track-visual { height: 186px; padding: 22px 16px 0; place-items: start center; }
+            .sf-app-track-phone { width: 150px; border-radius: 28px; padding: 7px; }
+            .sf-app-track-screen { border-radius: 22px; padding: 28px 10px 10px; }
+            .sf-app-track-notch { top: 12px; width: 46px; height: 12px; margin-left: -23px; }
+            .sf-app-track-timeline { margin-top: 6px; padding: 8px; }
+            .sf-app-track-timeline li { padding: 6px 0; font-size: 10.5px; }
+            .sf-app-track-bubble { display: none; }
+            .sf-app-track-close { background: rgba(255,255,255,.92); }
+            .sf-app-track-copy { gap: 12px; padding: 20px 18px 18px; }
+            .sf-app-track-title { font-size: 21px; }
+            .sf-app-track-text, .sf-app-track-steps li { font-size: 14px; }
+            .sf-app-track-steps { gap: 8px; }
+            .sf-app-track-title { padding-inline-end: 0; }
+            .sf-app-track-copy .sf-store-badges { width: 100%; }
+            .sf-app-track-copy .sf-store-badge { flex: 1 1 140px; justify-content: center; padding-inline: 12px; }
+            .sf-app-track-copy .sf-store-badge-name { font-size: 15.5px; white-space: nowrap; }
+        }
+
         /* ---- App promo: download badges + welcome code ---- */
         .sf-app-promo-section { max-width: 1240px; margin: 0 auto; padding: clamp(44px, 7vw, 86px) 20px 0; }
         .sf-app-promo { position: relative; overflow: hidden; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; gap: clamp(24px, 4vw, 56px); padding: clamp(28px, 4.5vw, 60px); border-radius: 28px; background: var(--sh-grad-deep); color: #FFFFFF; }
