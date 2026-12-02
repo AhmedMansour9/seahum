@@ -261,8 +261,9 @@ Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestC
         });
     });
 
+    Route::permanentRedirect('vendor-shop/{slug}', '/')->name('vendor-shop');
+
     Route::controller(ShopViewController::class)->group(function () {
-        Route::get('vendor-shop/{slug}', 'seller_shop')->name('vendor-shop');
         Route::get('ajax-shop-vacation-check', 'ajax_shop_vacation_check')->name('ajax-shop-vacation-check');
     });
 
