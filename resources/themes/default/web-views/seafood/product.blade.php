@@ -57,6 +57,7 @@
 
         .sf-sticky-buy { display: none; position: fixed; inset-inline: 0; bottom: 0; z-index: 80; background: rgba(255,255,255,.97); backdrop-filter: blur(14px); border-top: 1px solid var(--sh-line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px -22px rgba(var(--sh-navy-rgb), .9); align-items: center; gap: 12px; }
         .sf-sticky-buy .sf-buy-primary { flex: 1; min-height: 48px; padding: 0 18px; font-size: 15px; }
+        .sf-product-app-offer { display: none; }
 
         @media (max-width: 979px) {
             .sf-product-layout { grid-template-columns: minmax(0, 1fr) !important; gap: 24px; }
@@ -64,6 +65,7 @@
 
         @media (max-width: 759px) {
             .sf-sticky-buy { display: flex; }
+            .sf-product-app-offer { display: block; padding: 12px 20px 0; }
             .sf-sticky-buy-spacer { height: calc(72px + env(safe-area-inset-bottom)); }
             .sf-buy-primary, .sf-buy-ghost { flex: 1 1 100%; }
             .sf-icon-action { flex: 0 0 auto; }
@@ -86,6 +88,10 @@
         @include('web-views.seafood.partials._topbar')
 
         @include('web-views.seafood.partials._header', ['activeNavKey' => 'products'])
+
+        <div class="sf-product-app-offer sf-gutter">
+            @include('web-views.seafood.partials._mobile-app-offer')
+        </div>
 
         <main>
             <section class="sf-gutter" style="max-width: 1240px; margin: 0 auto; padding: clamp(20px, 3vw, 32px) 20px clamp(44px, 7vw, 86px);">

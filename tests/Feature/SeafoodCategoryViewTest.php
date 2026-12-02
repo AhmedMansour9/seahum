@@ -49,6 +49,8 @@ class SeafoodCategoryViewTest extends TestCase
                 if ($page === 'product' && $partial === '_mobile-bar') {
                     $this->assertStringNotContainsString('web-views.seafood.partials._mobile-bar', $pageContents);
                     $this->assertStringContainsString('sf-sticky-buy', $pageContents);
+                    /* The app discount the bar carries elsewhere sits under the header instead. */
+                    $this->assertStringContainsString("@include('web-views.seafood.partials._mobile-app-offer')", $pageContents);
 
                     continue;
                 }
