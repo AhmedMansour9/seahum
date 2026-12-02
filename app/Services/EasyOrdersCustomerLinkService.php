@@ -7,8 +7,8 @@ use App\Models\Order;
 use App\Models\User;
 
 /**
- * Connects EasyOrders guest orders to the customer account that owns the same phone number,
- * so the customer sees and tracks them in the app.
+ * Connects EasyOrders orders and website guest orders to the customer account that owns the same
+ * phone number, so the customer sees and tracks them in the app.
  */
 class EasyOrdersCustomerLinkService
 {
@@ -19,7 +19,7 @@ class EasyOrdersCustomerLinkService
      */
     public function getPhoneVariants(?string $phone): array
     {
-        $digits = preg_replace('/\D/', '', (string)$phone);
+        $digits = preg_replace('/\D/', '', (string) $phone);
         if (strlen($digits) < self::SUBSCRIBER_NUMBER_LENGTH) {
             return [];
         }
@@ -28,10 +28,10 @@ class EasyOrdersCustomerLinkService
 
         return [
             $subscriberNumber,
-            '0' . $subscriberNumber,
-            '20' . $subscriberNumber,
-            '+20' . $subscriberNumber,
-            '0020' . $subscriberNumber,
+            '0'.$subscriberNumber,
+            '20'.$subscriberNumber,
+            '+20'.$subscriberNumber,
+            '0020'.$subscriberNumber,
         ];
     }
 
@@ -52,8 +52,10 @@ class EasyOrdersCustomerLinkService
             return 0;
         }
 
-        return Order::where('order_source', OrderSource::EasyOrders->value)
-            ->whereNull('customer_id')
+        return Order::where(function ($query) {
+            $query->where(fn ($easyOrdersQuery) => $easyOrdersQuery->where('order_source', OrderSource::EasyOrders->value)->whereNull('customer_id'))
+                ->orWhere(fn ($websiteGuestQuery) => $websiteGuestQuery->where('order_source', OrderSource::Website->value)->where('is_guest', 1));
+        })
             ->whereIn('shipping_address_data->phone', $phoneVariants)
             ->update(['customer_id' => $customer['id'], 'is_guest' => 0]);
     }

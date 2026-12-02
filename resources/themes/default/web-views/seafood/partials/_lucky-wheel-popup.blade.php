@@ -50,8 +50,9 @@
             const isRemembered = () => { try { return window.localStorage.getItem(dismissKey) === '1'; } catch (error) { return false; } };
             const remember = () => { try { window.localStorage.setItem(dismissKey, '1'); } catch (error) {} };
 
+            {{-- Never on top of the screen shown right after an order. --}}
             const openPopup = () => {
-                if (!popup.hidden) {
+                if (!popup.hidden || document.getElementById('sf-order-app-screen')) {
                     return false;
                 }
                 popup.hidden = false;

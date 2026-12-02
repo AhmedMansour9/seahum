@@ -65,6 +65,8 @@
         @include('web-views.seafood.partials._footer')
 
         @include('web-views.seafood.partials._mobile-bar')
+
+        @include('web-views.seafood.partials._order-success-app-screen', ['orderSuccessIds' => $order_ids ?? []])
     </div>
 @endsection
 

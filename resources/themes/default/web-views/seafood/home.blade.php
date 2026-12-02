@@ -397,6 +397,8 @@
         @include('web-views.seafood.partials._footer', ['isHomePage' => true])
 
         @include('web-views.seafood.partials._mobile-bar')
+
+        @include('web-views.seafood.partials._order-success-app-screen', ['orderSuccessIds' => $orderSuccessIds])
     </div>
 @endsection
 

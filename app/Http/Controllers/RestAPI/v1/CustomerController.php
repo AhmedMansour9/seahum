@@ -4,6 +4,7 @@ namespace App\Http\Controllers\RestAPI\v1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\LuckyWheel\LuckyWheelWonGiftResource;
+use App\Services\EasyOrdersCustomerLinkService;
 use App\Services\OrderService;
 use App\Http\Requests\API\v1\SupportTicketRequest;
 use App\Http\Requests\API\v1\UpdateProfileApiRequest;
@@ -388,13 +389,15 @@ class CustomerController extends Controller
         return response()->json(['message' => translate('No such data found!')], 404);
     }
 
-    public function get_order_list(Request $request): JsonResponse
+    public function get_order_list(Request $request, EasyOrdersCustomerLinkService $customerOrderLinkService): JsonResponse
     {
         $status = array(
             'ongoing' => ['out_for_delivery', 'processing', 'confirmed', 'pending'],
             'canceled' => ['canceled', 'failed', 'returned'],
             'delivered' => ['delivered'],
         );
+
+        $customerOrderLinkService->linkOrdersToCustomer(customer: $request->user());
 
         $orders = Order::with(['details.product', 'deliveryMan', 'seller.shop', 'deliveryManReview'])
             ->withSum('details as order_details_count', 'qty')

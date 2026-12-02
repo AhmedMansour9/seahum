@@ -66,8 +66,9 @@
             {{-- Opens once a day on arrival (not on cart or checkout) and on every page the customer leaves. --}}
             const isRemembered = () => { try { return window.localStorage.getItem(dismissKey) === '1'; } catch (error) { return false; } };
 
+            {{-- Never on top of the screen shown right after an order. --}}
             const openPopup = () => {
-                if (!popup.hidden) {
+                if (!popup.hidden || document.getElementById('sf-order-app-screen')) {
                     return false;
                 }
                 popup.hidden = false;
