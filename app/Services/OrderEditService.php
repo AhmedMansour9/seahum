@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Product;
 use App\Traits\ProductTrait;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -13,6 +14,21 @@ class OrderEditService
 
     use ProductTrait;
     use VatTaxManagement;
+
+    /**
+     * Relations loaded with the edited products that must not be copied into the order line: orderDetails
+     * holds every past order of the product (each with its own copy), so saving it made lines grow on every
+     * edit until MySQL refused them. Hidden relations are matched by their method name, not the snake_case key.
+     */
+    private const PRODUCT_SNAPSHOT_HIDDEN = ['orderDetails', 'orderDelivered', 'seoInfo', 'reviews', 'order_details', 'order_delivered', 'seo_info'];
+
+    /**
+     * The product as stored in order_details.product_details, without its order history.
+     */
+    public function getProductDetailsSnapshot(Product $product): Product
+    {
+        return $product->makeHidden(self::PRODUCT_SNAPSHOT_HIDDEN);
+    }
 
     public function getOrderEditSessionKey(string $orderId): string
     {
@@ -294,7 +310,7 @@ class OrderEditService
             'seller_is' => $order['seller_is'],
             'minimum_order_qty' => $product['minimum_order_qty'] ?? 1,
             'digital_file_after_sell' => $searchProductInDetails['digital_file_after_sell'] ?? null,
-            'product_details' => $product->makeHidden(['order_details', 'order_delivered', 'seo_info', 'reviews']),
+            'product_details' => $this->getProductDetailsSnapshot(product: $product),
             'active_product' => $product,
             'qty' => (int)($request['quantity'] ?? 1),
             'price' => $unitPrice,
@@ -576,7 +592,7 @@ class OrderEditService
                 'seller_id' => $order['seller_id'],
                 'seller_is' => $order['seller_is'],
                 'digital_file_after_sell' => $searchProductInDetails['digital_file_after_sell'] ?? null,
-                'product_details' => $product->makeHidden(['order_details', 'order_delivered', 'seo_info', 'reviews']),
+                'product_details' => $this->getProductDetailsSnapshot(product: $product),
                 'active_product' => $product,
                 'qty' => $productItem['quantity'] ?? 1,
                 'price' => $unitPrice,
