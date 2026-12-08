@@ -207,9 +207,11 @@ class UserProfileController extends Controller
         $request->validate([
             'name' => 'required',
             'phone' => 'required|max:20',
-            'city' => 'required',
+            'city' => 'nullable|max:191',
             'zip' => $zip_restrict_status ? 'required' : 'nullable|max:10',
             'address' => 'required',
+            'floor' => 'required|max:50',
+            'apartment' => 'nullable|max:50',
         ]);
         $request->merge(['country' => $this->getDefaultCountryName()]);
 
@@ -244,6 +246,8 @@ class UserProfileController extends Controller
             'contact_person_name' => $request['name'],
             'address_type' => Str::lower($request['address_type'] ?? ''),
             'address' => $request['address'],
+            'floor' => $request['floor'],
+            'apartment' => $request['apartment'],
             'city' => $request['city'],
             'zip' => $request['zip'],
             'country' => $request['country'],
@@ -295,9 +299,11 @@ class UserProfileController extends Controller
         $request->validate([
             'name' => 'required',
             'phone' => 'required|max:20',
-            'city' => 'required',
+            'city' => 'nullable|max:191',
             'zip' => $zip_restrict_status ? 'required' : 'nullable|max:10',
             'address' => 'required',
+            'floor' => 'required|max:50',
+            'apartment' => 'nullable|max:50',
         ]);
         $request->merge(['country' => $this->getDefaultCountryName()]);
 
@@ -331,6 +337,8 @@ class UserProfileController extends Controller
             'contact_person_name' => $request->name,
             'address_type' => Str::lower($request['address_type'] ?? ''),
             'address' => $request->address,
+            'floor' => $request->floor,
+            'apartment' => $request->apartment,
             'city' => $request->city,
             'zip' => $request->zip,
             'country' => $request->country,

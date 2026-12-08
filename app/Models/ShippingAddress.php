@@ -44,6 +44,8 @@ class ShippingAddress extends Model
         'email',
         'address_type',
         'address',
+        'floor',
+        'apartment',
         'city',
         'zip',
         'phone',

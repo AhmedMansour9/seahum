@@ -9694,4 +9694,8 @@ ____________________________________________________on_search_engines_and_see_th
 	"sign_up_with_the_same_phone_number_you_ordered_with" => "سجّل بنفس رقم الموبايل اللي طلبت بيه",
 	"you_will_find_your_order_waiting_in_my_orders" => "هتلاقي طلبك مستنيك في «طلباتي»",
 	"or_track_it_from_the_website" => "أو تابعه من الموقع",
+	"floor_number" => "الدور",
+	"apartment_number" => "الشقة",
+	"floor_number_example" => "مثلاً 3",
+	"apartment_number_example" => "مثلاً 12",
 ];

@@ -2961,4 +2961,10 @@ ____________________________________________________on_search_engines_and_see_th
 	"sign_up_with_the_same_phone_number_you_ordered_with" => "Sign up with the same phone number you ordered with",
 	"you_will_find_your_order_waiting_in_my_orders" => "Your order will be waiting for you in \"My orders\"",
 	"or_track_it_from_the_website" => "Or track it on the website",
+	"floor_number" => "Floor",
+	"apartment_number" => "Apartment",
+	"floor_number_example" => "e.g. 3",
+	"apartment_number_example" => "e.g. 12",
+	"successfully_added!" => "Successfully added!",
+	"update_successful" => "Update successful",
 ];

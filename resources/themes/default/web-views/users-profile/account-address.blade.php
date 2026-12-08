@@ -72,7 +72,7 @@
                     <span class="sf-meta-item">
                         <span class="sf-meta-label">{{ translate('address') }}</span>
                         <span class="sf-meta-value" style="font-weight: 400; font-family: var(--sh-font-body); line-height: 1.8; color: var(--sh-ink-2);">
-                            {{ $shippingAddress['address'] }}
+                            {{ getShippingAddressLine($shippingAddress) }}
                         </span>
                     </span>
                 </article>
@@ -133,11 +133,16 @@
                     </div>
 
                     <div>
-                        <label class="sf-form-label" for="address-city">
-                            {{ translate('city') }}<span class="sf-required">*</span>
+                        <label class="sf-form-label" for="address-floor">
+                            {{ translate('floor_number') }}<span class="sf-required">*</span>
                         </label>
-                        <input class="sf-filter-field" type="text" id="address-city" name="city"
-                               placeholder="{{ translate('city') }}" required>
+                        <input class="sf-filter-field" type="text" id="address-floor" name="floor" maxlength="50"
+                               placeholder="{{ translate('floor_number_example') }}" required>
+                    </div>
+                    <div>
+                        <label class="sf-form-label" for="address-apartment">{{ translate('apartment_number') }}</label>
+                        <input class="sf-filter-field" type="text" id="address-apartment" name="apartment" maxlength="50"
+                               placeholder="{{ translate('apartment_number_example') }}">
                     </div>
 
                     <div>

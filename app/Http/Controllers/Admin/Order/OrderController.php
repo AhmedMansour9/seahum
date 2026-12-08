@@ -672,7 +672,7 @@ class OrderController extends BaseController
 
     public function updateAddress(Request $request): RedirectResponse
     {
-        $request->validate(['location_link' => 'nullable|url|max:2000']);
+        $request->validate(['location_link' => 'nullable|url|max:2000', 'floor' => 'nullable|string|max:50', 'apartment' => 'nullable|string|max:50']);
         $order = $this->orderRepo->getFirstWhere(params: ['id' => $request['order_id']], relations: ['seller.shop', 'deliveryMan']);
         $shippingAddressData = json_decode(json_encode($order['shipping_address_data']), true);
         $billingAddressData = json_decode(json_encode($order['billing_address_data']), true);
@@ -689,6 +689,8 @@ class OrderController extends BaseController
         ];
 
         if ($request['address_type'] == 'shipping') {
+            $commonAddressData['floor'] = filled($request['floor']) ? trim($request['floor']) : null;
+            $commonAddressData['apartment'] = filled($request['apartment']) ? trim($request['apartment']) : null;
             $commonAddressData['location_link'] = filled($request['location_link']) ? trim($request['location_link']) : null;
             $shippingAddressData = array_merge($shippingAddressData, $commonAddressData);
         } elseif ($request['address_type'] == 'billing') {

@@ -27,6 +27,7 @@ class MapApiController extends Controller
             'X-Goog-FieldMask' => '*'
         ])->post('https://places.googleapis.com/v1/places:autocomplete', [
             'input' => $request->input('search_text'),
+            'languageCode' => $this->getMapLanguage(request: $request),
         ]);
 
         return response()->json($response->json());
@@ -95,7 +96,9 @@ class MapApiController extends Controller
             'Content-Type' => 'application/json',
             'X-Goog-Api-Key' => getWebConfig(name: 'map_api_key_server'),
             'X-Goog-FieldMask' => '*'
-        ])->get('https://places.googleapis.com/v1/places/' . $request['placeid']);
+        ])->get('https://places.googleapis.com/v1/places/' . $request['placeid'], [
+            'languageCode' => $this->getMapLanguage(request: $request),
+        ]);
 
         return response()->json($response->json());
     }
@@ -111,8 +114,20 @@ class MapApiController extends Controller
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
         }
 
-        $apiKey = getWebConfig(name: 'map_api_key_server');
-        $response = Http::get('https://maps.googleapis.com/maps/api/geocode/json?latlng=' . $request['lat'] . ',' . $request['lng'] . '&key=' . $apiKey);
+        $response = Http::get('https://maps.googleapis.com/maps/api/geocode/json', [
+            'latlng' => $request['lat'] . ',' . $request['lng'],
+            'language' => $this->getMapLanguage(request: $request),
+            'key' => getWebConfig(name: 'map_api_key_server'),
+        ]);
+
         return response()->json($response->json());
+    }
+
+    /**
+     * Addresses come back in Arabic unless the client explicitly asks for English.
+     */
+    private function getMapLanguage(Request $request): string
+    {
+        return $request->input('language') === 'en' ? 'en' : 'ar';
     }
 }
