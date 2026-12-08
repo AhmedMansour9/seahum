@@ -747,7 +747,7 @@ $orderTotalPriceSummary = \App\Utils\OrderManager::getOrderTotalPriceSummary(ord
                                         <td class="px-2 pt-1 pb-1">{{ translate('Address') }}</td>
                                         <td class="pt-1 pb-1">:</td>
                                         <td class="px-2 pt-1 pb-1"><span
-                                                class="text-dark">{{ $shipping->address }}</span></td>
+                                                class="text-dark">{{ getShippingAddressLine($shipping) }}</span></td>
                                     </tr>
                                 @else
                                     <tr>

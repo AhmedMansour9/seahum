@@ -122,7 +122,7 @@
         const seafoodAddressFields = {
             shipping: {
                 form: '#address-form', name: '#name', phone: '#phone', email: '#email', type: '#address_type',
-                city: '#city', zip: '#zip, #select2-zip-container', address: '#address',
+                city: '#city', zip: '#zip, #select2-zip-container', address: '#address', floor: '#floor', apartment: '#apartment',
                 latitude: '#latitude', longitude: '#longitude',
             },
             billing: {
@@ -154,6 +154,10 @@
             $(fields.city).val(address?.city ?? '');
             $(fields.zip).val(address?.zip ?? '');
             $(fields.address).val(address?.address ?? '');
+            if (fields.floor) {
+                $(fields.floor).val(address?.floor ?? '');
+                $(fields.apartment).val(address?.apartment ?? '');
+            }
             if (address?.latitude) {
                 $(fields.latitude).val(address.latitude);
                 $(fields.longitude).val(address.longitude);

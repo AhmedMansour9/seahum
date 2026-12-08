@@ -27,9 +27,18 @@ class DeliveryManOrderDisplayService
         return $this->fillEasyOrdersTotal(order: $this->fillGuestAddress(order: $order));
     }
 
+    /**
+     * The delivery app prints only the address line, so floor and apartment are added to it here
+     * (in memory only, nothing is saved).
+     */
     public function fillGuestAddress(Order $order): Order
     {
-        if ($order->shippingAddress || !$order['shipping_address_data']) {
+        if ($order->shippingAddress) {
+            $order->shippingAddress->setAttribute('address', getShippingAddressLine($order->shippingAddress));
+
+            return $order;
+        }
+        if (!$order['shipping_address_data']) {
             return $order;
         }
 
@@ -39,7 +48,7 @@ class DeliveryManOrderDisplayService
             'customer_id' => $order['customer_id'],
             'contact_person_name' => $addressData->contact_person_name ?? null,
             'address_type' => $addressData->address_type ?? 'home',
-            'address' => $addressData->address ?? null,
+            'address' => getShippingAddressLine($addressData) ?: null,
             'city' => $addressData->city ?? null,
             'zip' => $addressData->zip ?? null,
             'phone' => $addressData->phone ?? null,

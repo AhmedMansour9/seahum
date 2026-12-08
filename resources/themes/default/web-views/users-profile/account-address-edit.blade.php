@@ -51,9 +51,14 @@
                 <input class="sf-filter-field phone-input-with-country-picker" type="tel" id="own_phone" name="phone" value="{{ $shippingAddress->phone }}" required>
             </div>
 
+            <input type="hidden" id="city" name="city" value="{{ $shippingAddress->city }}">
             <div>
-                <label class="sf-form-label" for="city">{{ translate('city') }}<span class="sf-required">*</span></label>
-                <input class="sf-filter-field" type="text" id="city" name="city" value="{{ $shippingAddress->city }}" required>
+                <label class="sf-form-label" for="floor">{{ translate('floor_number') }}<span class="sf-required">*</span></label>
+                <input class="sf-filter-field" type="text" id="floor" name="floor" maxlength="50" value="{{ $shippingAddress->floor }}" placeholder="{{ translate('floor_number_example') }}" required>
+            </div>
+            <div>
+                <label class="sf-form-label" for="apartment">{{ translate('apartment_number') }}</label>
+                <input class="sf-filter-field" type="text" id="apartment" name="apartment" maxlength="50" value="{{ $shippingAddress->apartment }}" placeholder="{{ translate('apartment_number_example') }}">
             </div>
 
             <div>

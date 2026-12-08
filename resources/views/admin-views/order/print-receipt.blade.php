@@ -55,7 +55,7 @@
             <div>{{ $shippingAddress['city'] }}</div>
         @endif
         @if(!empty($shippingAddress['address']))
-            <div>{{ $shippingAddress['address'] }}</div>
+            <div>{{ getShippingAddressLine($shippingAddress) }}</div>
         @endif
     </div>
     <div class="divider"></div>

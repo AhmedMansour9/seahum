@@ -47,6 +47,30 @@ if (!function_exists('getOrderStatusList')) {
     }
 }
 
+if (!function_exists('getShippingAddressLine')) {
+    /**
+     * The address as one line with its floor and apartment ("…، الدور 3، شقة 12"), for screens and
+     * apps that only show the address text. Works on a ShippingAddress or an order's shipping_address_data.
+     */
+    function getShippingAddressLine(object|array|null $address): string
+    {
+        if (empty($address)) {
+            return '';
+        }
+        $addressText = trim((string) data_get($address, 'address'));
+        $parts = [$addressText];
+        // An address edited from a screen that showed this full line may already carry them.
+        foreach (['floor' => 'الدور ', 'apartment' => 'شقة '] as $field => $word) {
+            $value = trim((string) data_get($address, $field));
+            if ($value !== '' && !str_contains($addressText, $word . $value)) {
+                $parts[] = $word . $value;
+            }
+        }
+
+        return implode('، ', array_filter($parts, fn ($part) => $part !== ''));
+    }
+}
+
 if (!function_exists('getOrderCustomerPhone')) {
     /**
      * Phone to reach the customer of an order: the registered customer's phone,

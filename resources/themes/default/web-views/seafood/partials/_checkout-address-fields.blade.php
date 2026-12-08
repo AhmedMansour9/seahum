@@ -35,13 +35,13 @@
             <li>
                 <label class="sf-choice">
                     <input type="radio" name="sf_{{ $addressKind }}_address_choice" class="sf-address-choice"
-                           data-address-kind="{{ $addressKind }}" data-address="{{ json_encode($savedAddress->only(['id', 'contact_person_name', 'phone', 'email', 'address_type', 'country', 'city', 'zip', 'address', 'latitude', 'longitude'])) }}"
+                           data-address-kind="{{ $addressKind }}" data-address="{{ json_encode($savedAddress->only(['id', 'contact_person_name', 'phone', 'email', 'address_type', 'country', 'city', 'zip', 'address', 'floor', 'apartment', 'latitude', 'longitude'])) }}"
                            @checked($loop->first)>
                     <span class="sf-choice-dot" aria-hidden="true"></span>
                     <span class="sf-choice-body">
                         <span class="sf-choice-title">{{ translate($savedAddress->address_type) }}</span>
                         <span class="sf-choice-text">{{ $savedAddress->contact_person_name }} · <bdi dir="ltr">{{ $savedAddress->phone }}</bdi></span>
-                        <span class="sf-choice-text">{{ $savedAddress->address }}</span>
+                        <span class="sf-choice-text">{{ getShippingAddressLine($savedAddress) }}</span>
                     </span>
                 </label>
             </li>
@@ -137,6 +137,18 @@
             <span class="sf-map-alert map-address-alert">{{ translate('note') }}: {{ translate('you_need_to_select_address_from_your_selected_country') }}</span>
         </div>
     @endif
+
+    @unless($isBilling)
+        {{-- Floor is needed to deliver; apartment is optional (houses and villas have none). --}}
+        <div>
+            <label class="sf-form-label" for="floor">{{ translate('floor_number') }} <span class="sf-required">*</span></label>
+            <input type="text" class="sf-filter-field" name="floor" id="floor" maxlength="50" placeholder="{{ translate('floor_number_example') }}" required>
+        </div>
+        <div>
+            <label class="sf-form-label" for="apartment">{{ translate('apartment_number') }}</label>
+            <input type="text" class="sf-filter-field" name="apartment" id="apartment" maxlength="50" placeholder="{{ translate('apartment_number_example') }}">
+        </div>
+    @endunless
 
     <input type="hidden" name="{{ $fieldNames['latitude'] }}" id="{{ $fieldIds['latitude'] }}" value="{{ $defaultLocation ? $defaultLocation['lat'] : 0 }}">
     <input type="hidden" name="{{ $fieldNames['longitude'] }}" id="{{ $fieldIds['longitude'] }}" value="{{ $defaultLocation ? $defaultLocation['lng'] : 0 }}">

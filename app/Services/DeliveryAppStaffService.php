@@ -326,7 +326,7 @@ class DeliveryAppStaffService
         return [
             'name' => $shippingAddress?->contact_person_name ?? $customerName,
             'phone' => $shippingAddress?->phone ?? $order->customer?->phone,
-            'address' => $shippingAddress?->address ?? null,
+            'address' => getShippingAddressLine($shippingAddress) ?: null,
             'city' => $shippingAddress?->city ?? null,
             'latitude' => $this->getCoordinate(value: $shippingAddress?->latitude ?? null),
             'longitude' => $this->getCoordinate(value: $shippingAddress?->longitude ?? null),

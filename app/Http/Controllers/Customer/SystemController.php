@@ -364,7 +364,7 @@ class SystemController extends Controller
         $addressId = $shipping['shipping_method_id'] ?? 0;
 
         if (isset($shipping['shipping_method_id'])) {
-            if ($shipping['contact_person_name'] == null || !isset($shipping['address_type']) || $shipping['address'] == null || ($zipRestrictStatus && empty($shipping['zip'])) || !isset($shipping['country']) || $shipping['country'] == null || $shipping['phone'] == null) {
+            if ($shipping['contact_person_name'] == null || !isset($shipping['address_type']) || $shipping['address'] == null || blank($shipping['floor'] ?? null) || ($zipRestrictStatus && empty($shipping['zip'])) || !isset($shipping['country']) || $shipping['country'] == null || $shipping['phone'] == null) {
                 return response()->json([
                     'errors' => translate('Fill_all_required_fields_of_shipping_address')
                 ], 403);
@@ -386,6 +386,8 @@ class SystemController extends Controller
                 'contact_person_name' => $shipping['contact_person_name'],
                 'address_type' => $shipping['address_type'],
                 'address' => $shipping['address'],
+                'floor' => $shipping['floor'] ?? null,
+                'apartment' => $shipping['apartment'] ?? null,
                 'city' => $shipping['city'] ?? null,
                 'zip' => $shipping['zip'],
                 'country' => $shipping['country'],
@@ -401,6 +403,8 @@ class SystemController extends Controller
             $getShipping->contact_person_name = $shipping['contact_person_name'];
             $getShipping->address_type = $shipping['address_type'];
             $getShipping->address = $shipping['address'];
+            $getShipping->floor = $shipping['floor'] ?? null;
+            $getShipping->apartment = $shipping['apartment'] ?? null;
             $getShipping->city = $shipping['city'] ?? null;
             $getShipping->zip = $shipping['zip'];
             $getShipping->country = $shipping['country'];
@@ -416,6 +420,8 @@ class SystemController extends Controller
                 'contact_person_name' => $shipping['contact_person_name'],
                 'address_type' => $shipping['address_type'],
                 'address' => $shipping['address'],
+                'floor' => $shipping['floor'] ?? null,
+                'apartment' => $shipping['apartment'] ?? null,
                 'city' => $shipping['city'] ?? null,
                 'zip' => $shipping['zip'],
                 'country' => $shipping['country'],

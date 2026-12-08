@@ -1310,6 +1310,15 @@
                                         </div>
                                     </td>
                                 </tr>
+                                @foreach(['floor' => 'floor_number', 'apartment' => 'apartment_number'] as $addressDetailField => $addressDetailLabel)
+                                    @if(filled($shippingAddress->{$addressDetailField} ?? null))
+                                        <tr>
+                                            <td class="px-0 py-2 text-nowrap">{{ translate($addressDetailLabel) }}</td>
+                                            <td class="px-3 py-2">:</td>
+                                            <td class="fw-semibold px-0 py-2">{{ $shippingAddress->{$addressDetailField} }}</td>
+                                        </tr>
+                                    @endif
+                                @endforeach
                                 </tbody>
                             </table>
                         </div>
@@ -1652,6 +1661,18 @@
                                             <textarea name="address" id="address" name="address" rows="3"
                                                       class="form-control"
                                                       placeholder="{{ translate('ex') }} : {{translate('street_1,_street_2,_street_3,_street_4')}}">{{$shippingAddress ? $shippingAddress->address : ''}}</textarea>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="shipping_floor" class="form-label">{{ translate('floor_number') }}</label>
+                                            <input type="text" name="floor" id="shipping_floor" class="form-control" maxlength="50" value="{{ $shippingAddress->floor ?? '' }}" placeholder="{{ translate('floor_number_example') }}">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="shipping_apartment" class="form-label">{{ translate('apartment_number') }}</label>
+                                            <input type="text" name="apartment" id="shipping_apartment" class="form-control" maxlength="50" value="{{ $shippingAddress->apartment ?? '' }}" placeholder="{{ translate('apartment_number_example') }}">
                                         </div>
                                     </div>
                                     <div class="col-12">
@@ -2094,7 +2115,7 @@
                                     <div class="mb-2">
                                         <img src="{{ dynamicAsset('assets/new/back-end/img/location-blue.png') }}"
                                              alt="">
-                                        <span>{{ $shippingAddress ? $shippingAddress->address : ($billing ? $billing->address : '') }}</span>
+                                        <span>{{ $shippingAddress ? getShippingAddressLine($shippingAddress) : ($billing ? $billing->address : '') }}</span>
                                     </div>
                                     @if(getWebConfig('map_api_status') ==1 )
                                         <div class="location-map" id="location-map">
