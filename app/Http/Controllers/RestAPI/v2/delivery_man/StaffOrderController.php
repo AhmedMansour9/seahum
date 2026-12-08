@@ -11,11 +11,13 @@ use App\Services\DeliveryAppStaffService;
 use App\Services\DeliveryManAssignmentService;
 use App\Services\EasyOrdersOrderEditService;
 use App\Services\EasyOrdersWebhookService;
+use App\Services\OrderInvoicePdfService;
 use App\Services\OrderPaymentProofService;
 use App\Services\OrderStatusUpdateService;
 use App\Utils\Helpers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -82,6 +84,25 @@ class StaffOrderController extends Controller
         }
 
         return response()->json($order);
+    }
+
+    /**
+     * The order invoice as a PDF, for staff and the order's own delivery man to send to the customer.
+     */
+    public function getOrderInvoice(Request $request, OrderInvoicePdfService $orderInvoicePdfService): Response|JsonResponse
+    {
+        $staff = $request['delivery_man'];
+        $order = Order::where(['id' => (int)$request['order_id'], 'order_type' => 'default_type'])
+            ->when(!$staff->app_role->isStaff(), fn ($query) => $query->where('delivery_man_id', $staff['id']))
+            ->first();
+        if (!$order) {
+            return $this->orderNotFoundResponse();
+        }
+
+        return response($orderInvoicePdfService->renderInvoicePdf(order: $order), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $orderInvoicePdfService->getInvoiceFileName(order: $order) . '"',
+        ]);
     }
 
     public function updateGovernorate(Request $request): JsonResponse

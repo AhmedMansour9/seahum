@@ -20,6 +20,7 @@ use App\Services\EasyOrdersOrderEditService;
 use App\Services\CustomerWalletService;
 use App\Services\OrderEditReturnAmountService;
 use App\Services\OrderEditService;
+use App\Services\OrderInvoicePdfService;
 use App\Services\OrderStatusUpdateService;
 use App\Services\DeliveryManAssignmentService;
 use App\Services\ProductService;
@@ -624,22 +625,14 @@ class OrderController extends BaseController
         ));
     }
 
-    public function generateInvoice(string|int $id)
+    public function generateInvoice(string|int $id, OrderInvoicePdfService $orderInvoicePdfService)
     {
-        $companyPhone = getWebConfig(name: 'company_phone');
-        $companyEmail = getWebConfig(name: 'company_email');
-        $companyName = getWebConfig(name: 'company_name');
-        $companyWebLogo = getWebConfig(name: 'company_web_logo');
         $order = $this->orderRepo->getFirstWhere(params: ['id' => $id], relations: ['seller', 'shipping', 'details.invoiceProductNameTranslation']);
-        $vendor = $this->vendorRepo->getFirstWhere(params: ['id' => $order['details']->first()->seller_id]);
-        $invoiceSettings = getWebConfig(name: 'invoice_settings');
         if (is_null(getWebConfig(name: 'company_web_logo_png'))) {
             $logo = $this->businessSettingRepo->getFirstWhere(params: ['type' => 'company_web_logo'])?->value ?? '';
             $this->businessSettingRepo->updateOrInsert(type: 'company_web_logo_png', value: is_array($logo) ? json_encode($logo) : $logo);
         }
-        $mpdfView = PdfView::make('admin-views.order.invoice',
-            compact('order', 'vendor', 'companyPhone', 'companyEmail', 'companyName', 'companyWebLogo', 'invoiceSettings')
-        );
+        $mpdfView = PdfView::make('admin-views.order.invoice', $orderInvoicePdfService->getInvoiceViewData(order: $order));
         $this->generatePdf(view: $mpdfView, filePrefix: 'order_invoice_', filePostfix: $order['id'], pdfType: 'invoice');
     }
 

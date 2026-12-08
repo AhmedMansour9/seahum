@@ -180,6 +180,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
             Route::group(['prefix' => 'staff'], function () {
                 Route::controller(StaffOrderController::class)->group(function () {
                     Route::get('order-details', 'getOrderDetails');
+                    Route::get('order-invoice', 'getOrderInvoice');
 
                     Route::group(['middleware' => ['delivery_man_role:admin,customer_service']], function () {
                         Route::get('orders', 'getOrders');
