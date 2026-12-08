@@ -7,7 +7,6 @@
     $isBilling = $addressKind === 'billing';
     $isLocationPicker = !$isBilling && getWebConfig('map_api_status') == 1;
     $isFirstAddress = $savedAddresses->count() === 0;
-    $defaultLocation = getWebConfig(name: 'default_location');
     $fieldNames = $isBilling ? [
         'name' => 'billing_contact_person_name', 'phone' => 'billing_phone', 'email' => 'billing_contact_email',
         'type' => 'billing_address_type', 'city' => 'billing_city', 'zip' => 'billing_zip',
@@ -150,8 +149,9 @@
         </div>
     @endunless
 
-    <input type="hidden" name="{{ $fieldNames['latitude'] }}" id="{{ $fieldIds['latitude'] }}" value="{{ $defaultLocation ? $defaultLocation['lat'] : 0 }}">
-    <input type="hidden" name="{{ $fieldNames['longitude'] }}" id="{{ $fieldIds['longitude'] }}" value="{{ $defaultLocation ? $defaultLocation['lng'] : 0 }}">
+    {{-- Empty until the customer's own location is picked: a default point would send the driver to the wrong place. --}}
+    <input type="hidden" name="{{ $fieldNames['latitude'] }}" id="{{ $fieldIds['latitude'] }}" value="">
+    <input type="hidden" name="{{ $fieldNames['longitude'] }}" id="{{ $fieldIds['longitude'] }}" value="">
     <input type="hidden" name="{{ $fieldNames['method'] }}" id="{{ $fieldIds['method'] }}" value="0" class="sf-address-method-id">
 
     @if(auth('customer')->check())

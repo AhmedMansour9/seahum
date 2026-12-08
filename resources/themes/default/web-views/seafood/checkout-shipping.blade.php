@@ -116,7 +116,20 @@
         const seafoodLocationMessages = {
             unavailable: @json(translate('we_could_not_get_your_location_tap_the_map_instead')),
             blocked: @json(translate('location_access_is_blocked_allow_it_from_your_browser_settings_or_tap_your_place_on_the_map')),
+            outsideEgypt: @json(translate('your_current_location_is_outside_egypt_pick_the_delivery_place_on_the_map')),
         };
+
+        /* Mirrors isDeliveryLocationInEgypt() on the server: the store delivers inside Egypt only. */
+        function isSeafoodLocationInEgypt(latitude, longitude) {
+            const lat = parseFloat(latitude);
+            const lng = parseFloat(longitude);
+            return lat >= 21.7 && lat <= 31.9 && lng >= 24.6 && lng <= 37.1;
+        }
+
+        function hasSeafoodDeliveryLocation() {
+            const fields = seafoodAddressFields.shipping;
+            return isSeafoodLocationInEgypt($(fields.latitude).val(), $(fields.longitude).val());
+        }
 
         /* Field ids per form: they mirror the names SystemController reads. */
         const seafoodAddressFields = {
@@ -158,13 +171,13 @@
                 $(fields.floor).val(address?.floor ?? '');
                 $(fields.apartment).val(address?.apartment ?? '');
             }
-            if (address?.latitude) {
-                $(fields.latitude).val(address.latitude);
-                $(fields.longitude).val(address.longitude);
-            }
+            // A saved address without a real location (old ones kept the default point) must be located again.
+            const hasSavedLocation = isSeafoodLocationInEgypt(address?.latitude, address?.longitude);
+            $(fields.latitude).val(hasSavedLocation ? address.latitude : '');
+            $(fields.longitude).val(hasSavedLocation ? address.longitude : '');
             if (choice.data('address-kind') === 'shipping') {
                 showSeafoodPickedLocation(address?.address ?? '');
-                if (address?.latitude && seafoodShippingLocationSetter) {
+                if (hasSavedLocation && seafoodShippingLocationSetter) {
                     seafoodShippingLocationSetter({lat: parseFloat(address.latitude), lng: parseFloat(address.longitude)}, {keepAddress: true});
                 }
             }
@@ -277,10 +290,9 @@
                 }
             });
 
-            const savedLatitude = parseFloat($(fields.latitude).val());
             if (seafoodPendingDeviceLocation) {
                 setDeliveryLocation(seafoodPendingDeviceLocation, {zoom: 17});
-            } else if ($(fields.address).val() && savedLatitude) {
+            } else if ($(fields.address).val() && hasSeafoodDeliveryLocation()) {
                 setDeliveryLocation({lat: savedLatitude, lng: parseFloat($(fields.longitude).val())}, {keepAddress: true, zoom: 16});
             }
         }
@@ -290,6 +302,11 @@
 
         function applySeafoodDeviceLocation(coordinates) {
             $('.sf-location-blocked').prop('hidden', true);
+            // Desktop browsers guess the place from the internet connection, which can land in another country.
+            if (!isSeafoodLocationInEgypt(coordinates.lat, coordinates.lng)) {
+                toastr.warning(seafoodLocationMessages.outsideEgypt);
+                return;
+            }
             if (seafoodShippingLocationSetter) {
                 seafoodShippingLocationSetter(coordinates, {zoom: 17});
                 return;
@@ -328,7 +345,7 @@
 
         $(document).on('click', '.sf-use-my-location', () => locateSeafoodCustomer(true));
 
-        if (!$('.sf-address-choice:checked').data('address')) {
+        if (!hasSeafoodDeliveryLocation()) {
             locateSeafoodCustomer(false);
         }
 
@@ -339,7 +356,8 @@
                 return;
             }
             picker.addClass('is-typing').removeClass('has-location');
-            picker.find('.sf-map-canvas, .sf-map-search, .sf-use-my-location, .sf-location-picked, .sf-type-address-instead').prop('hidden', true);
+            // The current-location button stays: a typed address still needs the customer's location.
+            picker.find('.sf-map-canvas, .sf-map-search, .sf-location-picked, .sf-type-address-instead').prop('hidden', true);
             const typedAddress = picker.find('.sf-typed-address').prop('hidden', false);
             typedAddress.val('');
             $(seafoodAddressFields.shipping.address).val('');
