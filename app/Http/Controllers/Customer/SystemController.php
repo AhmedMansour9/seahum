@@ -368,6 +368,10 @@ class SystemController extends Controller
                 return response()->json([
                     'errors' => translate('Fill_all_required_fields_of_shipping_address')
                 ], 403);
+            } elseif (getWebConfig(name: 'map_api_status') == 1 && !isDeliveryLocationInEgypt(latitude: $shipping['latitude'] ?? null, longitude: $shipping['longitude'] ?? null)) {
+                return response()->json([
+                    'errors' => translate('please_pick_your_delivery_location_on_the_map'),
+                ], 403);
             } elseif ($countryRestrictStatus && !self::delivery_country_exist_check($shipping['country'])) {
                 return response()->json([
                     'errors' => translate('Delivery_unavailable_in_this_country.')

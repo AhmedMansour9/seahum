@@ -47,6 +47,21 @@ if (!function_exists('getOrderStatusList')) {
     }
 }
 
+if (!function_exists('isDeliveryLocationInEgypt')) {
+    /**
+     * The store only delivers inside Egypt, so an empty, 0,0 or foreign point is not a real delivery location.
+     */
+    function isDeliveryLocationInEgypt(mixed $latitude, mixed $longitude): bool
+    {
+        if (!is_numeric($latitude) || !is_numeric($longitude)) {
+            return false;
+        }
+
+        return (float) $latitude >= 21.7 && (float) $latitude <= 31.9
+            && (float) $longitude >= 24.6 && (float) $longitude <= 37.1;
+    }
+}
+
 if (!function_exists('getShippingAddressLine')) {
     /**
      * The address as one line with its floor and apartment ("…، الدور 3، شقة 12"), for screens and

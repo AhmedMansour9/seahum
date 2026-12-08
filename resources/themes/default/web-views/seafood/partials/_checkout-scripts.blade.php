@@ -232,6 +232,12 @@
             focusFirstInvalidSeafoodField();
             return $.Deferred().reject().promise();
         }
+        if (hasPhysicalProduct && $('#sf-location-picker').length && !hasSeafoodDeliveryLocation()) {
+            $('#sf-location-picker').addClass('is-invalid');
+            focusFirstInvalidSeafoodField();
+            locateSeafoodCustomer(true);
+            return $.Deferred().reject().promise();
+        }
 
         const request = $.Deferred();
         $.post({
