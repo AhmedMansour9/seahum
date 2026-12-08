@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\RestAPI\v2\delivery_man;
 
+use App\Enums\DeliveryManAppRole;
 use App\Enums\OrderSource;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
@@ -291,8 +292,13 @@ class StaffOrderController extends Controller
             return $this->orderNotFoundResponse();
         }
 
-        if ($request['payment_status'] === 'paid' && $order['payment_status'] !== 'paid' && $request->hasFile('payment_proof')) {
-            $staff = $request['delivery_man'];
+        $staff = $request['delivery_man'];
+        $isMarkingPaid = $request['payment_status'] === 'paid' && $order['payment_status'] !== 'paid';
+        if ($isMarkingPaid && $staff->app_role !== DeliveryManAppRole::Admin && !$request->hasFile('payment_proof')) {
+            return response()->json(['message' => translate('please_upload_the_transfer_screenshot')], 403);
+        }
+
+        if ($isMarkingPaid && $request->hasFile('payment_proof')) {
             $this->orderPaymentProofService->store(
                 orderId: $order['id'],
                 image: $request->file('payment_proof'),
