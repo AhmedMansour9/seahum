@@ -9,8 +9,10 @@ use App\Http\Middleware\ActivationCheckMiddleware;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Repositories\DeliveryManRepository;
+use App\Services\OrderPaymentProofService;
 use App\Services\OrderStatusUpdateService;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
@@ -461,7 +463,6 @@ class DeliveryAppStaffApiTest extends TestCase
         $orderId = $this->createOrder();
 
         $this->putJson(self::STAFF_ENDPOINT . 'assign-delivery-man', ['order_id' => $orderId, 'delivery_man_id' => 1], $this->authHeader($token))->assertForbidden();
-        $this->putJson(self::STAFF_ENDPOINT . 'update-payment-status', ['order_id' => $orderId, 'payment_status' => 'paid'], $this->authHeader($token))->assertForbidden();
         $this->getJson(self::STAFF_ENDPOINT . 'delivery-men', $this->authHeader($token))->assertForbidden();
         $this->getJson(self::STAFF_ENDPOINT . 'dashboard-stats', $this->authHeader($token))->assertForbidden();
     }
@@ -507,6 +508,32 @@ class DeliveryAppStaffApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', 1);
 
+        $this->assertSame('paid', Order::findOrFail($orderId)->payment_status);
+    }
+
+    public function test_customer_service_marks_order_paid_only_with_transfer_screenshot(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $orderId = $this->createOrder();
+        $this->mock(OrderPaymentProofService::class, function (MockInterface $mock) use ($orderId) {
+            $mock->shouldReceive('store')->once()->withArgs(fn (int $proofOrderId): bool => $proofOrderId === $orderId);
+        });
+
+        $this->putJson(self::STAFF_ENDPOINT . 'update-payment-status', ['order_id' => $orderId, 'payment_status' => 'paid'], $this->authHeader($token))
+            ->assertForbidden();
+        $this->assertSame('unpaid', Order::findOrFail($orderId)->payment_status);
+
+        $this->withHeaders($this->authHeader($token))
+            ->put(self::STAFF_ENDPOINT . 'update-payment-status', [
+                'order_id' => $orderId,
+                'payment_status' => 'paid',
+                'payment_proof' => UploadedFile::fake()->createWithContent(
+                    'transfer.png',
+                    base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='),
+                ),
+            ])
+            ->assertOk()
+            ->assertJsonPath('status', 1);
         $this->assertSame('paid', Order::findOrFail($orderId)->payment_status);
     }
 
