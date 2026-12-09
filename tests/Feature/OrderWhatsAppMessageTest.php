@@ -67,13 +67,11 @@ class OrderWhatsAppMessageTest extends TestCase
         $message = getOrderWhatsAppMessage(order: Order::with('details')->findOrFail($orderId));
 
         $this->assertStringContainsString('مرحبًا Ahmed Mansour ✨', $message);
-        $this->assertStringContainsString("Sweet Chili 740 ml:\nعدد القطع: 1", $message);
-        $this->assertStringContainsString("Smoked Salmon:\nعدد القطع: 2", $message);
+        $this->assertStringContainsString("• Sweet Chili 740 ml × 1\n• Smoked Salmon × 2\n", $message);
         $this->assertStringContainsString('*الإجمالي:* 235.50 ج.م', $message);
         $this->assertStringContainsString('*التوصيل إلى:* ain shams', $message);
-        $this->assertStringContainsString('تطبيق SEA HUM', $message);
-        $this->assertStringContainsString('CAVIAR200', $message);
-        $this->assertStringNotContainsString('WELCOME200', $message);
+        $this->assertStringContainsString('https://app.sea-hum.store', $message);
+        $this->assertStringContainsString('https://shop.sea-hum.store/category/caviar', $message);
         $this->assertStringNotContainsString('{', $message);
     }
 
