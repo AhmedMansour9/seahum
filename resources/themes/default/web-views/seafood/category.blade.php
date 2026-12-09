@@ -34,6 +34,7 @@
                     'listingTitle' => $category['name'],
                     'listingProducts' => $products,
                     'listingSearchPlaceholder' => translate('search_in_this_category'),
+                    'listingHidesFiltersOnPhones' => true,
                     'listingDataFromOptions' => [
                         'category' => translate('Default'),
                         'best-selling' => translate('Best_Selling'),
