@@ -71,7 +71,8 @@ class OrderWhatsAppMessageTest extends TestCase
         $this->assertStringContainsString('*الإجمالي:* 235.50 ج.م', $message);
         $this->assertStringContainsString('*التوصيل إلى:* ain shams', $message);
         $this->assertStringContainsString('https://app.sea-hum.store', $message);
-        $this->assertStringContainsString('https://shop.sea-hum.store/category/caviar', $message);
+        $this->assertStringContainsString('*WELCOME100*', $message);
+        $this->assertStringNotContainsString('caviar', $message);
         $this->assertStringNotContainsString('{', $message);
     }
 
