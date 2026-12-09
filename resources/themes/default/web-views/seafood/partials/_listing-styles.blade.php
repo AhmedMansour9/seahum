@@ -85,5 +85,10 @@
             .sf-sort-field, .sf-data-from-field { flex: 1 1 auto; min-width: 0; }
             .sf-sort-field select, .sf-data-from-field select { min-width: 0 !important; flex: 1; }
             .sf-filter-toggle { flex: 0 0 auto; }
+            .sf-listing--search-only-on-phones .sf-sort-field,
+            .sf-listing--search-only-on-phones .sf-data-from-field,
+            .sf-listing--search-only-on-phones .sf-filter-toggle { display: none !important; }
+            .sf-listing--search-only-on-phones .sf-search-wrap { flex: 1 1 auto; }
+            .sf-listing--search-only-on-phones .sf-search-field { width: 100% !important; }
         }
     </style>

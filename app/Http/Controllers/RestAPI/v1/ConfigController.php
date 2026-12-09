@@ -230,7 +230,7 @@ class ConfigController extends Controller
             'system_timezone' => getWebConfig(name: 'timezone'),
             'refund_day_limit' => getWebConfig(name: 'refund_day_limit') ?? 0,
             'map_api_status' => (int)getWebConfig(name: 'map_api_status'),
-            'default_location' => getWebConfig(name: 'default_location'),
+            'default_location' => getDeliveryMapDefaultLocation(),
             'vendor_review_reply_status' => (int)getWebConfig(name: 'vendor_review_reply_status') ?? 0,
             'maintenance_mode' => $maintenanceMode,
             'customer_login' => $customerLogin,

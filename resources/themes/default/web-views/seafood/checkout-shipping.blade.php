@@ -110,8 +110,8 @@
 
         const deliveryRestrictedCountries = @json($countriesName);
         const seafoodDefaultLocation = {
-            lat: {{ (float) ($default_location['lat'] ?? 30.0444) }},
-            lng: {{ (float) ($default_location['lng'] ?? 31.2357) }},
+            lat: {{ (float) $default_location['lat'] }},
+            lng: {{ (float) $default_location['lng'] }},
         };
         const seafoodLocationMessages = {
             unavailable: @json(translate('we_could_not_get_your_location_tap_the_map_instead')),
@@ -293,7 +293,7 @@
             if (seafoodPendingDeviceLocation) {
                 setDeliveryLocation(seafoodPendingDeviceLocation, {zoom: 17});
             } else if ($(fields.address).val() && hasSeafoodDeliveryLocation()) {
-                setDeliveryLocation({lat: savedLatitude, lng: parseFloat($(fields.longitude).val())}, {keepAddress: true, zoom: 16});
+                setDeliveryLocation({lat: parseFloat($(fields.latitude).val()), lng: parseFloat($(fields.longitude).val())}, {keepAddress: true, zoom: 16});
             }
         }
 

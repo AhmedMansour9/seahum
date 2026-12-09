@@ -62,6 +62,24 @@ if (!function_exists('isDeliveryLocationInEgypt')) {
     }
 }
 
+if (!function_exists('getDeliveryMapDefaultLocation')) {
+    /**
+     * Where delivery maps start before the customer is located: the admin's default location when it
+     * is inside Egypt, otherwise Cairo (the factory setting points to Sydney).
+     *
+     * @return array{lat: string, lng: string}
+     */
+    function getDeliveryMapDefaultLocation(): array
+    {
+        $defaultLocation = getWebConfig(name: 'default_location');
+        if (is_array($defaultLocation) && isDeliveryLocationInEgypt($defaultLocation['lat'] ?? null, $defaultLocation['lng'] ?? null)) {
+            return ['lat' => (string) $defaultLocation['lat'], 'lng' => (string) $defaultLocation['lng']];
+        }
+
+        return ['lat' => '30.0444', 'lng' => '31.2357'];
+    }
+}
+
 if (!function_exists('getShippingAddressLine')) {
     /**
      * The address as one line with its floor and apartment ("…، الدور 3، شقة 12"), for screens and

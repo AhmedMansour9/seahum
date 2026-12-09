@@ -106,7 +106,7 @@
     @include('web-views.seafood.partials._phone-input-scripts')
 
     @include('web-views.seafood.partials._address-map-scripts', ['addressMapCenter' => [
-        'lat' => $shippingAddress->latitude ?: -33.8688,
-        'lng' => $shippingAddress->longitude ?: 151.2195,
+        'lat' => isDeliveryLocationInEgypt($shippingAddress->latitude, $shippingAddress->longitude) ? $shippingAddress->latitude : getDeliveryMapDefaultLocation()['lat'],
+        'lng' => isDeliveryLocationInEgypt($shippingAddress->latitude, $shippingAddress->longitude) ? $shippingAddress->longitude : getDeliveryMapDefaultLocation()['lng'],
     ]])
 @endpush

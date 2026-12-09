@@ -27,8 +27,8 @@
 
             async function initAutocomplete() {
                 const myLatLng = {
-                    lat: {{ (float) ($addressMapCenter['lat'] ?? -33.8688) }},
-                    lng: {{ (float) ($addressMapCenter['lng'] ?? 151.2195) }}
+                    lat: {{ (float) ($addressMapCenter['lat'] ?? getDeliveryMapDefaultLocation()['lat']) }},
+                    lng: {{ (float) ($addressMapCenter['lng'] ?? getDeliveryMapDefaultLocation()['lng']) }}
                 };
                 const {Map} = await google.maps.importLibrary("maps");
                 const {AdvancedMarkerElement} = await google.maps.importLibrary("marker");

@@ -4,6 +4,8 @@
 
     Categories render either as navigation links to the category pages ($listingTreeCategories)
     or as in-page filters scoped to the current listing ($listingFilterCategories).
+
+    $listingHidesFiltersOnPhones leaves only the search box in the toolbar on phones.
 --}}
 @php
     $listingTitle = $listingTitle ?? translate('products');
@@ -18,9 +20,10 @@
     $listingScope = $listingScope ?? [];
     $listingMaxUnitPrice = getProductMaxUnitPriceRange(type: 'web');
     $listingSelectedCategoryIds = array_map('strval', (array) request('category_ids', []));
+    $listingHidesFiltersOnPhones = $listingHidesFiltersOnPhones ?? false;
 @endphp
 
-<form class="product-list-filter" method="GET" action="{{ url()->current() }}" onsubmit="return false;">
+<form class="product-list-filter{{ $listingHidesFiltersOnPhones ? ' sf-listing--search-only-on-phones' : '' }}" method="GET" action="{{ url()->current() }}" onsubmit="return false;">
     <div class="sf-listing-toolbar"
          style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 16px 18px; background: var(--sh-mist); border: 1px solid var(--sh-line); border-radius: 16px;">
         <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
