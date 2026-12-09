@@ -17,7 +17,7 @@
 @endsection
 
 @section('account_content')
-    @php($default_location = getWebConfig(name: 'default_location'))
+    @php($default_location = getDeliveryMapDefaultLocation())
 
     @if($shippingAddresses->count() > 0)
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px;">
@@ -184,8 +184,8 @@
                     @endif
                 </div>
 
-                <input type="hidden" id="latitude" name="latitude" value="{{ $default_location ? $default_location['lat'] : 0 }}" readonly required>
-                <input type="hidden" id="longitude" name="longitude" value="{{ $default_location ? $default_location['lng'] : 0 }}" readonly required>
+                <input type="hidden" id="latitude" name="latitude" value="{{ $default_location['lat'] }}" readonly required>
+                <input type="hidden" id="longitude" name="longitude" value="{{ $default_location['lng'] }}" readonly required>
 
                 <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px;">
                     <button type="submit" class="sf-btn-block" style="flex: 1 1 200px; width: auto;">{{ translate('add_information') }}</button>
@@ -201,5 +201,5 @@
 @push('script')
     @include('web-views.seafood.partials._phone-input-scripts')
 
-    @include('web-views.seafood.partials._address-map-scripts', ['addressMapCenter' => getWebConfig(name: 'default_location')])
+    @include('web-views.seafood.partials._address-map-scripts', ['addressMapCenter' => $default_location])
 @endpush

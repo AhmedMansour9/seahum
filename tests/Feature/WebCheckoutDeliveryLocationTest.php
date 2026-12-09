@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\BusinessSetting;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 /**
@@ -36,5 +38,35 @@ class WebCheckoutDeliveryLocationTest extends TestCase
         $controller = file_get_contents(app_path('Http/Controllers/Customer/SystemController.php'));
 
         $this->assertStringContainsString("!isDeliveryLocationInEgypt(latitude: \$shipping['latitude'] ?? null, longitude: \$shipping['longitude'] ?? null)", $controller);
+    }
+
+    public function test_delivery_maps_start_in_cairo_while_the_default_location_is_outside_egypt(): void
+    {
+        $this->useDefaultLocation(latitude: '-33.8688', longitude: '151.2195');
+
+        $this->assertSame(['lat' => '30.0444', 'lng' => '31.2357'], getDeliveryMapDefaultLocation());
+    }
+
+    public function test_delivery_maps_start_at_the_default_location_when_it_is_in_egypt(): void
+    {
+        $this->useDefaultLocation(latitude: '31.2001', longitude: '29.9187');
+
+        $this->assertSame(['lat' => '31.2001', 'lng' => '29.9187'], getDeliveryMapDefaultLocation());
+    }
+
+    public function test_the_app_and_website_maps_use_the_egypt_safe_default_location(): void
+    {
+        $this->assertStringContainsString("'default_location' => getDeliveryMapDefaultLocation()", file_get_contents(app_path('Http/Controllers/RestAPI/v1/ConfigController.php')));
+        $this->assertStringContainsString('$defaultLocation = getDeliveryMapDefaultLocation();', file_get_contents(app_path('Http/Controllers/Web/WebController.php')));
+        $this->assertStringNotContainsString('151.2195', file_get_contents(resource_path('themes/default/web-views/seafood/partials/_address-map-scripts.blade.php')));
+    }
+
+    private function useDefaultLocation(string $latitude, string $longitude): void
+    {
+        $setting = new BusinessSetting();
+        $setting->type = 'default_location';
+        $setting->value = json_encode(['lat' => $latitude, 'lng' => $longitude]);
+        Cache::forget('default_location');
+        Cache::put(CACHE_BUSINESS_SETTINGS_TABLE, collect([$setting]));
     }
 }

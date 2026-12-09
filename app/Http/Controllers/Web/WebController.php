@@ -358,7 +358,7 @@ class WebController extends Controller
         $countries = $countryRestrictStatus ? $this->get_delivery_country_array() : COUNTRIES;
         $zipCodes = $zipRestrictStatus ? DeliveryZipCode::all() : 0;
         $billingInputByCustomer = getWebConfig(name: 'billing_input_by_customer');
-        $defaultLocation = getWebConfig(name: 'default_location');
+        $defaultLocation = getDeliveryMapDefaultLocation();
 
         $user = Helpers::getCustomerInformation($request);
         $shippingAddresses = ShippingAddress::where([
