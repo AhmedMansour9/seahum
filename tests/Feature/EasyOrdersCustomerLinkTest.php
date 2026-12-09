@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\EasyOrdersCustomerLinkService;
 use App\Services\EasyOrdersWebhookService;
+use App\User as ApiUser;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
@@ -117,6 +118,19 @@ class EasyOrdersCustomerLinkTest extends TestCase
         $this->assertSame(0, (int) DB::table('orders')->where('id', 20)->value('is_guest'));
         $this->assertSame(55, (int) DB::table('orders')->where('id', 21)->value('customer_id'));
         $this->assertSame($guestId, (int) DB::table('orders')->where('id', 22)->value('customer_id'));
+    }
+
+    public function test_customer_logged_in_from_the_app_gets_guest_orders_linked(): void
+    {
+        $customerId = DB::table('users')->insertGetId(['phone' => '01001234567']);
+        DB::table('orders')->insert([
+            ['id' => 30, 'order_source' => 'website', 'customer_id' => 7, 'is_guest' => 1, 'shipping_address_data' => json_encode(['phone' => '01001234567'])],
+        ]);
+
+        $linkedCount = $this->linkService->linkOrdersToCustomer(customer: ApiUser::withoutEagerLoads()->find($customerId));
+
+        $this->assertSame(1, $linkedCount);
+        $this->assertSame($customerId, (int) DB::table('orders')->where('id', 30)->value('customer_id'));
     }
 
     public function test_app_order_list_links_the_customers_guest_orders_first(): void

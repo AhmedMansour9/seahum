@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\OrderSource;
 use App\Models\Order;
 use App\Models\User;
+use App\User as ApiUser;
 
 /**
  * Connects EasyOrders orders and website guest orders to the customer account that owns the same
@@ -45,7 +46,10 @@ class EasyOrdersCustomerLinkService
         return User::whereIn('phone', $phoneVariants)->orderBy('id')->value('id');
     }
 
-    public function linkOrdersToCustomer(User $customer): int
+    /**
+     * The app's api guard resolves customers as App\User, the web side as App\Models\User.
+     */
+    public function linkOrdersToCustomer(User|ApiUser $customer): int
     {
         $phoneVariants = $this->getPhoneVariants(phone: $customer['phone']);
         if (empty($phoneVariants)) {
