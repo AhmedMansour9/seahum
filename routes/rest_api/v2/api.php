@@ -8,6 +8,7 @@ use App\Http\Controllers\RestAPI\v2\seller\auth\RegisterController;
 use App\Http\Controllers\RestAPI\v2\seller\ChatController as VendorChatController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffOrderController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\WeeklyBonusController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WithdrawController;
 use App\Http\Controllers\RestAPI\v2\seller\BrandController;
 use App\Http\Controllers\RestAPI\v2\seller\OrderController;
@@ -176,6 +177,8 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                 Route::post('resend-verification-code', 'resend_verification_code');
                 Route::post('order-delivery-verification', 'order_delivery_verification');
             });
+
+            Route::get('weekly-bonus', [WeeklyBonusController::class, 'getLeaderboard'])->middleware('delivery_man_role:delivery_man,admin');
 
             Route::group(['prefix' => 'staff'], function () {
                 Route::controller(StaffOrderController::class)->group(function () {
