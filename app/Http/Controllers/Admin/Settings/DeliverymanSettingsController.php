@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Settings;
 
 use App\Contracts\Repositories\BusinessSettingRepositoryInterface;
 use App\Http\Controllers\BaseController;
+use App\Services\DeliveryManWeeklyBonusService;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -14,6 +15,7 @@ class DeliverymanSettingsController extends BaseController
 
     public function __construct(
         private readonly BusinessSettingRepositoryInterface $businessSettingRepo,
+        private readonly DeliveryManWeeklyBonusService      $deliveryManWeeklyBonusService,
     )
     {
     }
@@ -27,7 +29,11 @@ class DeliverymanSettingsController extends BaseController
     public function index(Request|null $request, ?string $type = null): View
     {
         $data = $this->businessSettingRepo->getFirstWhere(params: ['type' => 'upload_picture_on_delivery']);
-        return view('admin-views.business-settings.delivery-man-settings.index', compact('data'));
+        return view('admin-views.business-settings.delivery-man-settings.index', [
+            'data' => $data,
+            'weeklyBonusAmount' => $this->deliveryManWeeklyBonusService->getBonusAmount(),
+            'weeklyBonusMinimumOrders' => $this->deliveryManWeeklyBonusService->getMinimumFinishedOrders(),
+        ]);
     }
 
     public function update(Request $request): RedirectResponse
@@ -37,6 +43,19 @@ class DeliverymanSettingsController extends BaseController
         ToastMagic::success(translate('Updated_successfully'));
         return redirect()->back();
     }
+    public function updateWeeklyBonus(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'weekly_bonus_amount' => 'required|numeric|min:0|max:1000000',
+            'weekly_bonus_minimum_orders' => 'required|integer|min:1|max:10000',
+        ]);
+        $this->businessSettingRepo->updateOrInsert(type: DeliveryManWeeklyBonusService::BONUS_AMOUNT_SETTING, value: $request['weekly_bonus_amount']);
+        $this->businessSettingRepo->updateOrInsert(type: DeliveryManWeeklyBonusService::MINIMUM_ORDERS_SETTING, value: (int)$request['weekly_bonus_minimum_orders']);
+        clearWebConfigCacheKeys();
+        ToastMagic::success(translate('Updated_successfully'));
+        return redirect()->back();
+    }
+
     public function uploadPicture(Request $request): RedirectResponse
     {
         $this->businessSettingRepo->updateOrInsert(type: 'upload_picture_on_delivery', value: $request->get('upload_picture_on_delivery', 0));

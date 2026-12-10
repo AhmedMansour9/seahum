@@ -56,6 +56,46 @@
             </div>
         </div>
 
+        <form action="{{ route('admin.business-settings.delivery-man-settings.weekly-bonus') }}" method="post">
+            @csrf
+            <div class="card mb-3 mb-sm-20">
+                <div class="card-body">
+                    <div class="mb-3 mb-sm-20">
+                        <h3>{{ translate('delivery_man_weekly_bonus') }}</h3>
+                        <p class="mb-0 fs-12">
+                            {{ translate('delivery_man_weekly_bonus_hint') }}
+                        </p>
+                    </div>
+                    <div class="p-12 p-sm-20 bg-section rounded">
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <label class="form-label" for="weekly_bonus_amount">
+                                    {{ translate('weekly_bonus_amount') }} ({{ getCurrencySymbol(currencyCode: getCurrencyCode()) }})
+                                </label>
+                                <input type="number" class="form-control" id="weekly_bonus_amount" name="weekly_bonus_amount"
+                                       min="0" max="1000000" step="any" required
+                                       value="{{ old('weekly_bonus_amount', $weeklyBonusAmount + 0) }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="weekly_bonus_minimum_orders">
+                                    {{ translate('weekly_bonus_minimum_orders') }}
+                                </label>
+                                <input type="number" class="form-control" id="weekly_bonus_minimum_orders" name="weekly_bonus_minimum_orders"
+                                       min="1" max="10000" step="1" required
+                                       value="{{ old('weekly_bonus_minimum_orders', $weeklyBonusMinimumOrders) }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end mt-4">
+                        <button type="submit" class="btn btn-primary px-3 px-sm-4">
+                            <i class="fi fi-sr-disk"></i>
+                            {{ translate('save_information') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </form>
+
         <form action="{{ route('admin.business-settings.delivery-man-settings.update') }}" method="post"
               enctype="multipart/form-data" id="add_fund">
             @csrf

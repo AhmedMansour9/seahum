@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\DeliveryManAppRole;
 use App\Http\Middleware\ActivationCheckMiddleware;
+use App\Services\DeliveryManWeeklyBonusService;
 use Carbon\Carbon;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -113,6 +114,22 @@ class DeliveryManWeeklyBonusTest extends TestCase
 
         $this->getJson(self::ENDPOINT, $this->authHeader($adminToken))->assertOk();
         $this->getJson(self::ENDPOINT, $this->authHeader($customerServiceToken))->assertForbidden();
+    }
+
+    public function test_bonus_amount_and_minimum_orders_follow_the_admin_settings(): void
+    {
+        DB::table('business_settings')->insert([
+            ['type' => DeliveryManWeeklyBonusService::BONUS_AMOUNT_SETTING, 'value' => '750'],
+            ['type' => DeliveryManWeeklyBonusService::MINIMUM_ORDERS_SETTING, 'value' => '5'],
+        ]);
+        $token = $this->createDeliveryMan(name: 'Ali', withToken: true, deliveryManId: $aliId);
+        $this->createOrders(count: 5, deliveryManId: $aliId, status: 'delivered', finishedAt: '2026-12-06 10:00:00');
+
+        $this->getJson(self::ENDPOINT, $this->authHeader($token))
+            ->assertOk()
+            ->assertJsonPath('bonus_amount', 750)
+            ->assertJsonPath('minimum_orders', 5)
+            ->assertJsonPath('leader.delivery_man_id', $aliId);
     }
 
     /**

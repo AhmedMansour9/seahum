@@ -14,9 +14,13 @@ use Illuminate\Support\Collection;
  */
 class DeliveryManWeeklyBonusService
 {
-    public const BONUS_AMOUNT = 500;
+    public const DEFAULT_BONUS_AMOUNT = 500;
 
-    public const MINIMUM_FINISHED_ORDERS = 30;
+    public const DEFAULT_MINIMUM_FINISHED_ORDERS = 30;
+
+    public const BONUS_AMOUNT_SETTING = 'delivery_man_weekly_bonus_amount';
+
+    public const MINIMUM_ORDERS_SETTING = 'delivery_man_weekly_bonus_minimum_orders';
 
     public const DELIVERED_STATUS = 'delivered';
 
@@ -33,8 +37,8 @@ class DeliveryManWeeklyBonusService
         $lastWeekWinner = $this->getStandings(weekStart: $lastWeekStart, weekEnd: $lastWeekEnd)->first(fn (array $row) => $row['is_qualified']);
 
         return [
-            'bonus_amount' => self::BONUS_AMOUNT,
-            'minimum_orders' => self::MINIMUM_FINISHED_ORDERS,
+            'bonus_amount' => $this->getBonusAmount(),
+            'minimum_orders' => $this->getMinimumFinishedOrders(),
             'week_start' => $weekStart->toDateString(),
             'week_end' => $weekEnd->toDateString(),
             'days_left' => (int)Carbon::now(config('order_regions.timezone'))->startOfDay()->diffInDays($weekEnd->copy()->startOfDay()) + 1,
@@ -46,6 +50,22 @@ class DeliveryManWeeklyBonusService
                 'winner' => $lastWeekWinner,
             ],
         ];
+    }
+
+    /**
+     * Prize of the week's winner, set by the admin in the delivery man settings.
+     */
+    public function getBonusAmount(): float
+    {
+        return (float)(getWebConfig(name: self::BONUS_AMOUNT_SETTING) ?? self::DEFAULT_BONUS_AMOUNT);
+    }
+
+    /**
+     * Delivered plus unsuccessful orders a delivery man needs in the week to compete, set by the admin.
+     */
+    public function getMinimumFinishedOrders(): int
+    {
+        return (int)(getWebConfig(name: self::MINIMUM_ORDERS_SETTING) ?? self::DEFAULT_MINIMUM_FINISHED_ORDERS);
     }
 
     /**
@@ -72,10 +92,11 @@ class DeliveryManWeeklyBonusService
             rangeEnd: $weekEnd->copy()->setTimezone(config('app.timezone')),
         );
 
+        $minimumFinishedOrders = $this->getMinimumFinishedOrders();
         $standings = DeliveryMan::where(['seller_id' => 0, 'app_role' => DeliveryManAppRole::DeliveryMan->value])
             ->where(fn ($query) => $query->where('is_active', 1)->orWhereIn('id', $finishedCounts->keys()))
             ->get(['id', 'f_name', 'l_name'])
-            ->map(function (DeliveryMan $deliveryMan) use ($finishedCounts) {
+            ->map(function (DeliveryMan $deliveryMan) use ($finishedCounts, $minimumFinishedOrders) {
                 $counts = $finishedCounts->get($deliveryMan['id'], []);
                 $deliveredCount = (int)($counts[self::DELIVERED_STATUS] ?? 0);
                 $unsuccessfulCount = (int)collect(self::UNSUCCESSFUL_STATUSES)->sum(fn (string $status) => $counts[$status] ?? 0);
@@ -90,7 +111,7 @@ class DeliveryManWeeklyBonusService
                     'finished_count' => $finishedCount,
                     'points' => $deliveredCount - $unsuccessfulCount,
                     'cancellation_rate' => $finishedCount > 0 ? round($unsuccessfulCount * 100 / $finishedCount, 1) : 0.0,
-                    'is_qualified' => $finishedCount >= self::MINIMUM_FINISHED_ORDERS,
+                    'is_qualified' => $finishedCount >= $minimumFinishedOrders,
                 ];
             })
             ->sort(fn (array $first, array $second) => [$second['is_qualified'], $second['points'], $second['delivered_count'], $first['cancellation_rate'], $first['name']]

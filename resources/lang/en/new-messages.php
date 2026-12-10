@@ -2968,4 +2968,8 @@ ____________________________________________________on_search_engines_and_see_th
 	"apartment_number_example" => "e.g. 12",
 	"successfully_added!" => "Successfully added!",
 	"update_successful" => "Update successful",
+	"delivery_man_weekly_bonus" => "Delivery man weekly bonus",
+	"delivery_man_weekly_bonus_hint" => "Each week (Saturday to Friday) the delivery man with the most points wins this amount: +1 per delivered order, -1 per canceled, returned or failed order. Shown in the delivery man app; it is not paid automatically.",
+	"weekly_bonus_amount" => "Bonus amount",
+	"weekly_bonus_minimum_orders" => "Minimum orders in the week to compete",
 ];
