@@ -9699,4 +9699,8 @@ ____________________________________________________on_search_engines_and_see_th
 	"apartment_number" => "الشقة",
 	"floor_number_example" => "مثلاً 3",
 	"apartment_number_example" => "مثلاً 12",
+	"delivery_man_weekly_bonus" => "بونص المندوب الأسبوعي",
+	"delivery_man_weekly_bonus_hint" => "كل أسبوع (من السبت للجمعة) المندوب صاحب أعلى نقط ياخد المبلغ ده: +1 لكل أوردر اتسلّم و-1 لكل أوردر اتلغى أو رجع أو فشل. بيظهر في تطبيق المناديب، ومش بيتحط في المحفظة لوحده.",
+	"weekly_bonus_amount" => "مبلغ البونص",
+	"weekly_bonus_minimum_orders" => "أقل عدد أوردرات في الأسبوع عشان يدخل المسابقة",
 ];

@@ -1006,6 +1006,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
                     Route::get('/', 'index')->name('index');
                     Route::post('delivery-man-settings/update', 'update')->name('update');
                     Route::post('delivery-man-settings/upload-picture', 'uploadPicture')->name('upload-picture');
+                    Route::post('delivery-man-settings/weekly-bonus', 'updateWeeklyBonus')->name('weekly-bonus');
                 });
             });
 
