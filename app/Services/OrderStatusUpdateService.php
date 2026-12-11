@@ -34,6 +34,7 @@ class OrderStatusUpdateService
         private readonly DeliveryManTransactionService              $deliveryManTransactionService,
         private readonly DeliveryManWalletService                   $deliveryManWalletService,
         private readonly OrderStatusHistoryService                  $orderStatusHistoryService,
+        private readonly WarehouseOrderService                      $warehouseOrderService,
     )
     {
     }
@@ -129,6 +130,11 @@ class OrderStatusUpdateService
     {
         if (!$order['is_guest'] && !isset($order['customer'])) {
             return translate('account_has_been_deleted_you_can_not_change_the_status');
+        }
+
+        $dispatchBlockingMessage = $this->warehouseOrderService->getDispatchBlockingMessage(order: $order, newStatus: $status);
+        if ($dispatchBlockingMessage) {
+            return $dispatchBlockingMessage;
         }
 
         if ($status == 'delivered') {

@@ -19,6 +19,7 @@ trait InteractsWithWarehouse
         'database/migrations/2026_12_11_100001_create_warehouse_stocks_table.php',
         'database/migrations/2026_12_11_100002_create_warehouse_stock_movements_table.php',
         'database/migrations/2026_12_11_100003_create_warehouse_order_dispatches_table.php',
+        'database/migrations/2026_12_12_100000_add_warehouse_id_to_delivery_men_table.php',
     ];
 
     private function createWarehouseTables(): void
@@ -42,6 +43,8 @@ trait InteractsWithWarehouse
             $table->id();
             $table->string('order_status')->default('pending');
             $table->string('payment_status')->default('unpaid');
+            $table->unsignedBigInteger('delivery_man_id')->nullable();
+            $table->string('delivery_type')->nullable();
             $table->timestamps();
         });
         Schema::create('order_details', function (Blueprint $table) {
@@ -82,7 +85,31 @@ trait InteractsWithWarehouse
             $table->timestamps();
         });
 
+        Schema::create('delivery_men', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('seller_id')->nullable();
+            $table->string('f_name')->nullable();
+            $table->string('app_role')->default('delivery_man');
+            $table->boolean('is_active')->default(1);
+            $table->timestamps();
+        });
+
         $this->artisan('migrate', ['--path' => self::WAREHOUSE_MIGRATIONS])->assertSuccessful();
+    }
+
+    private function createBranch(string $name): Warehouse
+    {
+        return Warehouse::create(['name' => $name, 'is_main' => false]);
+    }
+
+    private function createDeliveryMan(?Warehouse $warehouse): int
+    {
+        return DB::table('delivery_men')->insertGetId(['seller_id' => 0, 'f_name' => 'Delivery man', 'warehouse_id' => $warehouse?->id]);
+    }
+
+    private function assignDeliveryMan(Order $order, int $deliveryManId): void
+    {
+        DB::table('orders')->where('id', $order->id)->update(['delivery_man_id' => $deliveryManId]);
     }
 
     private function mainWarehouse(): Warehouse

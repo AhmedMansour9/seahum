@@ -19,7 +19,7 @@
                         </div>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="is_main" value="1" id="warehouse-is-main">
-                            <label class="form-check-label" for="warehouse-is-main">{{ translate('main_warehouse_orders_take_goods_from_it') }}</label>
+                            <label class="form-check-label" for="warehouse-is-main">{{ translate('main_warehouse') }}</label>
                         </div>
                         <div class="d-flex justify-content-end">
                             <button type="submit" class="btn btn-primary px-4">{{ translate('add') }}</button>
@@ -36,6 +36,7 @@
                                 <tr>
                                     <th>{{ translate('name') }}</th>
                                     <th class="text-center">{{ translate('products_tracked') }}</th>
+                                    <th class="text-center">{{ translate('delivery_accounts') }}</th>
                                     <th>{{ translate('edit') }}</th>
                                 </tr>
                                 </thead>
@@ -49,6 +50,7 @@
                                             @endif
                                         </td>
                                         <td class="text-center">{{ $warehouse->stocks_count }}</td>
+                                        <td class="text-center">{{ $warehouse->delivery_men_count }}</td>
                                         <td>
                                             <form action="{{ route('admin.warehouse.warehouses.update', ['id' => $warehouse->id]) }}" method="post" class="d-flex flex-wrap align-items-center gap-2">
                                                 @csrf
@@ -66,7 +68,7 @@
                                 </tbody>
                             </table>
                         </div>
-                        <p class="fs-12 mt-3 mb-0">{{ translate('only_one_warehouse_is_main_orders_out_for_delivery_take_their_goods_from_it') }}</p>
+                        <p class="fs-12 mt-3 mb-0">{{ translate('orders_take_goods_from_the_branch_of_their_delivery_man_else_from_the_main_warehouse') }}</p>
                     </div>
                 </div>
             </div>

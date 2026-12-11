@@ -22,7 +22,7 @@ class WarehouseOrderController extends Controller
 
     public function getShortagesView(Request $request): View|RedirectResponse
     {
-        $warehouse = $this->warehouseService->resolveWarehouse(warehouseId: null);
+        $warehouse = $this->warehouseService->resolveWarehouse(warehouseId: $request->get('warehouse_id'));
         if (!$warehouse) {
             return redirect()->route('admin.warehouse.warehouses');
         }
@@ -32,6 +32,7 @@ class WarehouseOrderController extends Controller
 
         return view('admin-views.warehouse.shortages', [
             'warehouse' => $warehouse,
+            'warehouses' => $this->warehouseService->getWarehouses(),
             'items' => $showAll ? $items : $items->where('shortage', '>', 0)->values(),
             'shortageCount' => $items->where('shortage', '>', 0)->count(),
             'totalShortage' => $items->sum('shortage'),

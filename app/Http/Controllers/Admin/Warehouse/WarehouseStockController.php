@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin\Warehouse;
 
-use App\Contracts\Repositories\WarehouseRepositoryInterface;
 use App\Contracts\Repositories\WarehouseStockMovementRepositoryInterface;
 use App\Enums\Warehouse\WarehouseMovementType;
 use App\Http\Controllers\BaseController;
@@ -22,7 +21,6 @@ use Illuminate\Http\Request;
 class WarehouseStockController extends BaseController
 {
     public function __construct(
-        private readonly WarehouseRepositoryInterface              $warehouseRepo,
         private readonly WarehouseStockMovementRepositoryInterface $warehouseStockMovementRepo,
         private readonly WarehouseService                          $warehouseService,
         private readonly WarehouseStockService                     $warehouseStockService,
@@ -40,7 +38,7 @@ class WarehouseStockController extends BaseController
 
         return view('admin-views.warehouse.stock', [
             'warehouse' => $warehouse,
-            'warehouses' => $this->getWarehouses(),
+            'warehouses' => $this->warehouseService->getWarehouses(),
             'stocks' => $this->warehouseStockService->getStockList(
                 warehouse: $warehouse,
                 searchValue: $request->get('searchValue'),
@@ -121,16 +119,11 @@ class WarehouseStockController extends BaseController
                 dataLimit: getWebConfig(name: 'pagination_limit'),
             ),
             'filters' => $filters,
-            'warehouses' => $this->getWarehouses(),
+            'warehouses' => $this->warehouseService->getWarehouses(),
             'products' => $this->getProductOptions(),
             'movementTypes' => WarehouseMovementType::cases(),
             'pendingReturnsCount' => $this->warehouseOrderService->countPendingReturns(),
         ]);
-    }
-
-    private function getWarehouses()
-    {
-        return $this->warehouseRepo->getList(orderBy: ['is_main' => 'desc', 'id' => 'asc'], dataLimit: 'all');
     }
 
     private function getProductOptions()

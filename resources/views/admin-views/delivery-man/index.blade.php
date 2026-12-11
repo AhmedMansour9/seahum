@@ -86,6 +86,22 @@
 
                                 <div class="col-md-4">
                                     <div class="form-group">
+                                        <label class="mb-2" for="delivery-man-warehouse">{{ translate('branch') }}</label>
+                                        <div class="select-wrapper">
+                                            <select name="warehouse_id" id="delivery-man-warehouse" class="form-select" required>
+                                                @foreach($warehouses as $warehouse)
+                                                    <option value="{{ $warehouse->id }}" {{ (string)old('warehouse_id', $warehouses->firstWhere('is_main', true)?->id) === (string)$warehouse->id ? 'selected' : '' }}>
+                                                        {{ $warehouse->name }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <p class="fs-12 mt-2 mb-0">{{ translate('orders_this_delivery_man_delivers_take_their_goods_from_this_branch') }}</p>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <div class="form-group">
                                         <label class="mb-2" for="exampleFormControlInput1">{{ translate('Identity_Number') }}</label>
                                         <input value="{{ old('identity_number') }}"  type="text" name="identity_number" class="form-control"
                                                placeholder="{{ translate('ex').': '.'DH-23434-LS'}}">

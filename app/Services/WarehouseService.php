@@ -3,10 +3,19 @@
 namespace App\Services;
 
 use App\Models\Warehouse;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class WarehouseService
 {
+    /**
+     * @return Collection<int, Warehouse> The main warehouse first, then the branches.
+     */
+    public function getWarehouses(): Collection
+    {
+        return Warehouse::orderByDesc('is_main')->orderBy('id')->get();
+    }
+
     /**
      * The warehouse asked for by id, else the main one, else the first one.
      */

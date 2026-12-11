@@ -14,6 +14,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DeliveryManAddRequest;
 use App\Http\Requests\Admin\DeliveryManUpdateRequest;
 use App\Services\DeliveryManService;
+use App\Services\WarehouseService;
 use App\Traits\CommonTrait;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
 use Illuminate\Contracts\View\View;
@@ -63,10 +64,11 @@ class DeliveryManController extends Controller
         return view('admin-views.delivery-man.list', compact('deliveryMens'));
     }
 
-    public function getAddView(Request $request): View
+    public function getAddView(Request $request, WarehouseService $warehouseService): View
     {
         $telephoneCodes = TELEPHONE_CODES;
-        return view('admin-views.delivery-man.index', compact('telephoneCodes'));
+        $warehouses = $warehouseService->getWarehouses();
+        return view('admin-views.delivery-man.index', compact('telephoneCodes', 'warehouses'));
     }
 
     public function updateStatus(Request $request): JsonResponse
@@ -101,11 +103,12 @@ class DeliveryManController extends Controller
         );
     }
 
-    public function getUpdateView($id): View
+    public function getUpdateView($id, WarehouseService $warehouseService): View
     {
         $deliveryMan = $this->deliveryManRepo->getFirstWhere(params: ['id' => $id]);
         $telephoneCodes = TELEPHONE_CODES;
-        return view('admin-views.delivery-man.edit', compact('deliveryMan', 'telephoneCodes'));
+        $warehouses = $warehouseService->getWarehouses();
+        return view('admin-views.delivery-man.edit', compact('deliveryMan', 'telephoneCodes', 'warehouses'));
     }
 
 

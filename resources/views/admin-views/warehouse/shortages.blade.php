@@ -17,11 +17,23 @@
                         <p class="mb-0 fs-12">{{ translate('confirmed_and_processing_orders_compared_with') }} {{ $warehouse->name }}</p>
                     </div>
                     <div class="d-flex flex-wrap gap-2 align-items-center">
+                        @if($warehouses->count() > 1)
+                            <form action="{{ route('admin.warehouse.shortages') }}" method="GET">
+                                @if($showAll)
+                                    <input type="hidden" name="show_all" value="1">
+                                @endif
+                                <select name="warehouse_id" class="form-select form-select-sm w-auto" aria-label="{{ translate('branch') }}" onchange="this.form.submit()">
+                                    @foreach($warehouses as $warehouseOption)
+                                        <option value="{{ $warehouseOption->id }}" {{ $warehouseOption->id === $warehouse->id ? 'selected' : '' }}>{{ $warehouseOption->name }}</option>
+                                    @endforeach
+                                </select>
+                            </form>
+                        @endif
                         <span class="badge badge-danger text-bg-danger fs-12 px-3 py-2">
                             {{ $shortageCount }} {{ translate('products_short') }} · <span dir="ltr">{{ WarehouseStock::formatQuantity($totalShortage) }}</span> {{ translate('kg') }}
                         </span>
-                        <a class="btn btn-sm {{ $showAll ? 'btn-outline-primary' : 'btn-primary' }}" href="{{ route('admin.warehouse.shortages') }}">{{ translate('shortages_only') }}</a>
-                        <a class="btn btn-sm {{ $showAll ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('admin.warehouse.shortages', ['show_all' => 1]) }}">{{ translate('all_ordered_products') }}</a>
+                        <a class="btn btn-sm {{ $showAll ? 'btn-outline-primary' : 'btn-primary' }}" href="{{ route('admin.warehouse.shortages', ['warehouse_id' => $warehouse->id]) }}">{{ translate('shortages_only') }}</a>
+                        <a class="btn btn-sm {{ $showAll ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('admin.warehouse.shortages', ['warehouse_id' => $warehouse->id, 'show_all' => 1]) }}">{{ translate('all_ordered_products') }}</a>
                     </div>
                 </div>
 
