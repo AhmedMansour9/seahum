@@ -29,6 +29,7 @@ class WarehouseOrderService
     public function __construct(
         private readonly WarehouseStockService            $warehouseStockService,
         private readonly WarehouseProductComponentService $warehouseProductComponentService,
+        private readonly WarehouseEasyOrdersLinkService   $warehouseEasyOrdersLinkService,
     )
     {
     }
@@ -219,17 +220,15 @@ class WarehouseOrderService
             })
             ->pluck('id');
 
-        $orderedLines = OrderDetail::without('storage')->whereIn('order_id', $orderIds)
-            ->whereNotNull('product_id')
-            ->get(['order_id', 'product_id', 'qty']);
+        $orderedLines = $this->getProductLines(orderIds: $orderIds);
         $componentsByProduct = $this->warehouseProductComponentService->getComponentsByProduct(productIds: $orderedLines->pluck('product_id')->unique()->all());
         $orderedLines = $orderedLines
-            ->flatMap(function (OrderDetail $line) use ($componentsByProduct) {
+            ->flatMap(function (array $line) use ($componentsByProduct) {
                 $warehouseQuantities = $this->warehouseProductComponentService->expandToWarehouseQuantities(
-                    orderedQuantities: [$line->product_id => (float)$line->qty],
+                    orderedQuantities: [$line['product_id'] => $line['qty']],
                     componentsByProduct: $componentsByProduct,
                 );
-                return collect($warehouseQuantities)->map(fn (float $quantity, int $productId) => ['order_id' => $line->order_id, 'product_id' => $productId, 'qty' => $quantity])->values();
+                return collect($warehouseQuantities)->map(fn (float $quantity, int $productId) => ['order_id' => $line['order_id'], 'product_id' => $productId, 'qty' => $quantity])->values();
             })
             ->groupBy('product_id');
 
@@ -258,17 +257,28 @@ class WarehouseOrderService
      */
     private function getOrderedQuantities(int $orderId): array
     {
-        $orderedQuantities = OrderDetail::without('storage')->where('order_id', $orderId)
-            ->whereNotNull('product_id')
-            ->get(['product_id', 'qty'])
+        $orderedQuantities = $this->getProductLines(orderIds: [$orderId])
             ->groupBy('product_id')
-            ->map(fn (Collection $lines) => (float)$lines->sum('qty'))
+            ->map(fn (Collection $lines) => round((float)$lines->sum('qty'), 3))
             ->filter(fn (float $quantity) => $quantity > 0)
             ->all();
 
         return array_filter(
             $this->warehouseProductComponentService->expandToWarehouseQuantities(orderedQuantities: $orderedQuantities),
             fn (float $quantity) => $quantity > 0,
+        );
+    }
+
+    /**
+     * Ordered lines as store products, EasyOrders lines included through their links.
+     *
+     * @param iterable<int> $orderIds
+     * @return Collection<int, array{order_id: int, product_id: int, qty: float}>
+     */
+    private function getProductLines(iterable $orderIds): Collection
+    {
+        return $this->warehouseEasyOrdersLinkService->toProductLines(
+            orderLines: OrderDetail::without('storage')->whereIn('order_id', $orderIds)->get(['order_id', 'product_id', 'qty', 'product_details', 'variant']),
         );
     }
 

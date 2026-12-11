@@ -23,6 +23,7 @@ trait InteractsWithWarehouse
         'database/migrations/2026_12_12_100000_add_warehouse_id_to_delivery_men_table.php',
         'database/migrations/2026_12_12_110000_create_warehouse_product_components_table.php',
         'database/migrations/2026_12_12_120000_create_warehouse_product_units_table.php',
+        'database/migrations/2026_12_13_100000_create_warehouse_easy_orders_links_table.php',
     ];
 
     private function createWarehouseTables(): void
@@ -56,6 +57,7 @@ trait InteractsWithWarehouse
             $table->unsignedBigInteger('order_id');
             $table->unsignedBigInteger('product_id')->nullable();
             $table->integer('qty')->default(1);
+            $table->text('product_details')->nullable();
             $table->string('variant')->nullable();
             $table->timestamps();
         });
@@ -166,6 +168,18 @@ trait InteractsWithWarehouse
         }
 
         return Order::findOrFail($orderId);
+    }
+
+    private function addEasyOrdersLine(Order $order, string $itemName, int $quantity, ?string $variant = null): void
+    {
+        OrderDetail::insert([
+            'order_id' => $order->id,
+            'product_id' => null,
+            'qty' => $quantity,
+            'variant' => $variant,
+            'product_details' => json_encode(['source' => 'easy_orders', 'id' => null, 'name' => $itemName]),
+            'created_at' => now(),
+        ]);
     }
 
     private function changeOrderStatus(Order $order, string $status): void

@@ -100,6 +100,7 @@ use App\Http\Controllers\Admin\V2SidebarPinController;
 use App\Http\Controllers\Admin\Vendor\VendorController;
 use App\Http\Controllers\Admin\VendorProductSaleReportController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseController;
+use App\Http\Controllers\Admin\Warehouse\WarehouseEasyOrdersLinkController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseOrderController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseProductComponentController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseStockController;
@@ -645,6 +646,11 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
         Route::controller(WarehouseProductComponentController::class)->group(function () {
             Route::get('offer-components', 'index')->name('components');
             Route::post('offer-components/{productId}', 'update')->name('components.update');
+        });
+        Route::controller(WarehouseEasyOrdersLinkController::class)->group(function () {
+            Route::get('easy-orders-products', 'index')->name('easy-orders-links');
+            Route::post('easy-orders-products/link', 'link')->name('easy-orders-links.link');
+            Route::post('easy-orders-products/unlink', 'unlink')->name('easy-orders-links.unlink');
         });
     });
 

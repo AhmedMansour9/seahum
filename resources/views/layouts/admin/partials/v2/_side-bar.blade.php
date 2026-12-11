@@ -310,6 +310,15 @@
                         <button class="v2-pin-btn" type="button" data-pin="warehouse-components" aria-label="Pin"></button>
                     </div>
                 </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/easy-orders-products') ? 'v2-is-active' : '' }}" data-item="warehouse-easy-orders" href="{{ route('admin.warehouse.easy-orders-links') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('easy_orders_products') }}</span></span>
+                    <div class="v2-nav-right">
+                        @if (($sidebarUnlinkedEasyOrdersItems ?? 0) > 0)
+                            <span data-v2-tag="warn">{{ $sidebarUnlinkedEasyOrdersItems }}</span>
+                        @endif
+                        <button class="v2-pin-btn" type="button" data-pin="warehouse-easy-orders" aria-label="Pin"></button>
+                    </div>
+                </a>
                 <a class="v2-nav-item {{ Request::is('admin/warehouse/movements') ? 'v2-is-active' : '' }}" data-item="warehouse-movements" href="{{ route('admin.warehouse.movements') }}">
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('stock_movements') }}</span></span>
                     <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-movements" aria-label="Pin"></button></div>

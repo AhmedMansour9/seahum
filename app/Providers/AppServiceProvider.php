@@ -17,6 +17,7 @@ use App\Models\SocialMedia;
 use App\Models\StockClearanceProduct;
 use App\Models\SupportTicket;
 use App\Models\User;
+use App\Services\WarehouseEasyOrdersLinkService;
 use App\Services\WarehouseOrderService;
 use App\Services\WarehouseProductComponentService;
 use App\Traits\AddonHelper;
@@ -290,6 +291,7 @@ class AppServiceProvider extends ServiceProvider
             $sidebarUnseenMessages = Contact::where('seen', 0)->count();
             $sidebarWarehousePendingReturns = app(WarehouseOrderService::class)->countPendingReturns();
             $sidebarUndefinedOffers = app(WarehouseProductComponentService::class)->countUndefinedOffers();
+            $sidebarUnlinkedEasyOrdersItems = app(WarehouseEasyOrdersLinkService::class)->countUnlinkedInOpenOrders();
             $view->with(compact(
                 'sidebarOrderCounts',
                 'sidebarTotalOrders',
@@ -297,6 +299,7 @@ class AppServiceProvider extends ServiceProvider
                 'sidebarUnseenMessages',
                 'sidebarWarehousePendingReturns',
                 'sidebarUndefinedOffers',
+                'sidebarUnlinkedEasyOrdersItems',
             ));
         });
     }
