@@ -10,11 +10,6 @@ use Throwable;
 
 class ScheduledOrderStatusService
 {
-    /**
-     * Open statuses a postponed order may be left in; on its date it is brought back to confirmed.
-     */
-    private const STATUSES_TO_CONFIRM = ['pending', 'processing', 'out_for_delivery'];
-
     public function __construct(
         private readonly OrderStatusUpdateService $orderStatusUpdateService,
         private readonly EasyOrdersWebhookService $easyOrdersWebhookService,
@@ -22,15 +17,16 @@ class ScheduledOrderStatusService
     }
 
     /**
-     * Orders postponed to today that are still open and not confirmed yet; run at the start of the Cairo day.
+     * The orders the postponed filter shows for today, except those already confirmed; run at the start of the Cairo day.
      *
      * @return Collection<int, Order>
      */
     public function getOrdersToStartToday(): Collection
     {
-        return Order::where('order_type', 'default_type')
+        return Order::postponed()
+            ->where('order_type', 'default_type')
             ->whereDate('scheduled_for', now(config('order_regions.timezone'))->toDateString())
-            ->whereIn('order_status', self::STATUSES_TO_CONFIRM)
+            ->where('order_status', '!=', 'confirmed')
             ->get();
     }
 
