@@ -312,6 +312,14 @@ class Product extends Model
         return $this->belongsTo(Category::class, 'category_id');
     }
 
+    /**
+     * What one ordered piece of this offer or box takes out of the warehouse; empty for a plain product.
+     */
+    public function warehouseComponents(): HasMany
+    {
+        return $this->hasMany(WarehouseProductComponent::class, 'product_id');
+    }
+
     //old relation: sub_category
     public function subCategory(): BelongsTo
     {

@@ -20,6 +20,7 @@ trait InteractsWithWarehouse
         'database/migrations/2026_12_11_100002_create_warehouse_stock_movements_table.php',
         'database/migrations/2026_12_11_100003_create_warehouse_order_dispatches_table.php',
         'database/migrations/2026_12_12_100000_add_warehouse_id_to_delivery_men_table.php',
+        'database/migrations/2026_12_12_110000_create_warehouse_product_components_table.php',
     ];
 
     private function createWarehouseTables(): void
@@ -34,6 +35,7 @@ trait InteractsWithWarehouse
             $table->id();
             $table->string('name');
             $table->string('product_type')->default('physical');
+            $table->unsignedBigInteger('category_id')->nullable();
             $table->string('thumbnail')->nullable();
             $table->string('thumbnail_storage_type')->nullable();
             $table->boolean('status')->default(1);
@@ -85,6 +87,12 @@ trait InteractsWithWarehouse
             $table->timestamps();
         });
 
+        Schema::create('categories', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('slug');
+            $table->timestamps();
+        });
         Schema::create('delivery_men', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('seller_id')->nullable();

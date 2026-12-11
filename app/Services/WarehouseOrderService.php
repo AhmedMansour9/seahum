@@ -27,7 +27,8 @@ class WarehouseOrderService
     public const AWAITING_DISPATCH_STATUSES = ['confirmed', 'processing'];
 
     public function __construct(
-        private readonly WarehouseStockService $warehouseStockService,
+        private readonly WarehouseStockService            $warehouseStockService,
+        private readonly WarehouseProductComponentService $warehouseProductComponentService,
     )
     {
     }
@@ -220,7 +221,16 @@ class WarehouseOrderService
 
         $orderedLines = OrderDetail::without('storage')->whereIn('order_id', $orderIds)
             ->whereNotNull('product_id')
-            ->get(['order_id', 'product_id', 'qty'])
+            ->get(['order_id', 'product_id', 'qty']);
+        $componentsByProduct = $this->warehouseProductComponentService->getComponentsByProduct(productIds: $orderedLines->pluck('product_id')->unique()->all());
+        $orderedLines = $orderedLines
+            ->flatMap(function (OrderDetail $line) use ($componentsByProduct) {
+                $warehouseQuantities = $this->warehouseProductComponentService->expandToWarehouseQuantities(
+                    orderedQuantities: [$line->product_id => (float)$line->qty],
+                    componentsByProduct: $componentsByProduct,
+                );
+                return collect($warehouseQuantities)->map(fn (float $quantity, int $productId) => ['order_id' => $line->order_id, 'product_id' => $productId, 'qty' => $quantity])->values();
+            })
             ->groupBy('product_id');
 
         $products = $this->getProducts(productIds: $orderedLines->keys()->all());
@@ -228,7 +238,7 @@ class WarehouseOrderService
 
         return $orderedLines
             ->map(function (Collection $lines, int $productId) use ($products, $stockQuantities) {
-                $needed = (float)$lines->sum('qty');
+                $needed = round((float)$lines->sum('qty'), 3);
                 $inStock = (float)($stockQuantities[$productId] ?? 0);
                 return [
                     'product' => $products->get($productId),
@@ -244,17 +254,22 @@ class WarehouseOrderService
     }
 
     /**
-     * @return array<int, float> Product id => quantity in kilograms.
+     * @return array<int, float> Product id => kilograms out of the warehouse; offers count as their components.
      */
     private function getOrderedQuantities(int $orderId): array
     {
-        return OrderDetail::without('storage')->where('order_id', $orderId)
+        $orderedQuantities = OrderDetail::without('storage')->where('order_id', $orderId)
             ->whereNotNull('product_id')
             ->get(['product_id', 'qty'])
             ->groupBy('product_id')
             ->map(fn (Collection $lines) => (float)$lines->sum('qty'))
             ->filter(fn (float $quantity) => $quantity > 0)
             ->all();
+
+        return array_filter(
+            $this->warehouseProductComponentService->expandToWarehouseQuantities(orderedQuantities: $orderedQuantities),
+            fn (float $quantity) => $quantity > 0,
+        );
     }
 
     /**

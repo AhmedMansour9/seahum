@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\Warehouse\WarehouseMovementType;
 use App\Models\Product;
 use App\Models\Warehouse;
+use App\Models\WarehouseProductComponent;
 use App\Models\WarehouseStock;
 use App\Models\WarehouseStockMovement;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -39,6 +40,7 @@ class WarehouseStockService
                     ->where('warehouse_stocks.warehouse_id', $warehouse->id);
             })
             ->where('products.product_type', 'physical')
+            ->whereNotIn('products.id', WarehouseProductComponent::select('product_id'))
             ->when($searchValue, fn ($query) => $query->where('products.name', 'like', "%$searchValue%"))
             ->when($stockFilter === self::STOCK_FILTER_LOW, function ($query) use ($quantity, $lowStockAlert) {
                 return $query->where(function ($query) use ($quantity, $lowStockAlert) {

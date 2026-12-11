@@ -18,6 +18,7 @@ use App\Models\StockClearanceProduct;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\WarehouseOrderService;
+use App\Services\WarehouseProductComponentService;
 use App\Traits\AddonHelper;
 use App\Traits\CacheManagerTrait;
 use App\Traits\FileManagerTrait;
@@ -288,12 +289,14 @@ class AppServiceProvider extends ServiceProvider
                 ->pluck('total', 'status');
             $sidebarUnseenMessages = Contact::where('seen', 0)->count();
             $sidebarWarehousePendingReturns = app(WarehouseOrderService::class)->countPendingReturns();
+            $sidebarUndefinedOffers = app(WarehouseProductComponentService::class)->countUndefinedOffers();
             $view->with(compact(
                 'sidebarOrderCounts',
                 'sidebarTotalOrders',
                 'sidebarRefundCounts',
                 'sidebarUnseenMessages',
                 'sidebarWarehousePendingReturns',
+                'sidebarUndefinedOffers',
             ));
         });
     }
