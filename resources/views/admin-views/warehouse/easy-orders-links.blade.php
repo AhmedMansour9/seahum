@@ -126,7 +126,7 @@
                         <select class="form-select" id="warehouse-easy-orders-link-product" name="product_id" required>
                             <option value="">{{ translate('select_product') }}</option>
                             @foreach($productOptions as $productOption)
-                                <option value="{{ $productOption->id }}" data-unit="{{ WarehouseUnit::ofProduct($productOption)->label() }}">{{ $productOption->localized_name }}</option>
+                                <option value="{{ $productOption->id }}" data-other-name="{{ $productOption->name }}" data-unit="{{ WarehouseUnit::ofProduct($productOption)->label() }}">{{ $productOption->localized_name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -160,14 +160,29 @@
             const showUnit = function () {
                 modal.querySelector('#warehouse-easy-orders-link-unit').textContent = productSelect.selectedOptions[0]?.dataset.unit ?? '';
             };
-            productSelect.addEventListener('change', showUnit);
+            $(productSelect).select2({
+                dropdownParent: $(modal),
+                width: '100%',
+                dir: document.documentElement.dir || 'ltr',
+                placeholder: productSelect.options[0].textContent,
+                matcher: function (params, data) {
+                    const searchValue = (params.term || '').trim().toLowerCase();
+                    const searchableText = (data.text + ' ' + (data.element?.dataset.otherName ?? '')).toLowerCase();
+                    return !searchValue || searchableText.includes(searchValue) ? data : null;
+                },
+            }).on('change', showUnit);
+            $(modal).on('shown.bs.modal', function () {
+                if (!productSelect.value) {
+                    $(productSelect).select2('open');
+                }
+            });
 
             modal.addEventListener('show.bs.modal', function (event) {
                 const trigger = event.relatedTarget;
                 form.elements['item_name'].value = trigger?.dataset.itemName ?? '';
                 form.elements['item_variant'].value = trigger?.dataset.itemVariant ?? '';
                 form.elements['quantity'].value = trigger?.dataset.quantity ?? 1;
-                productSelect.value = trigger?.dataset.productId ?? '';
+                $(productSelect).val(trigger?.dataset.productId ?? '').trigger('change');
                 modal.querySelector('#warehouse-easy-orders-link-title').textContent = trigger?.dataset.itemName ?? '';
                 modal.querySelector('#warehouse-easy-orders-link-variant').textContent = trigger?.dataset.itemVariant ?? '';
                 showUnit();
