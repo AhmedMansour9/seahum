@@ -8,9 +8,9 @@ use App\Http\Controllers\BaseController;
 use App\Http\Requests\Admin\WarehouseLowStockAlertRequest;
 use App\Http\Requests\Admin\WarehouseStockAdjustRequest;
 use App\Http\Requests\Admin\WarehouseStockInRequest;
-use App\Models\Product;
 use App\Models\Warehouse;
 use App\Services\WarehouseOrderService;
+use App\Services\WarehouseProductComponentService;
 use App\Services\WarehouseService;
 use App\Services\WarehouseStockService;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
@@ -25,6 +25,7 @@ class WarehouseStockController extends BaseController
         private readonly WarehouseService                          $warehouseService,
         private readonly WarehouseStockService                     $warehouseStockService,
         private readonly WarehouseOrderService                     $warehouseOrderService,
+        private readonly WarehouseProductComponentService          $warehouseProductComponentService,
     )
     {
     }
@@ -47,7 +48,7 @@ class WarehouseStockController extends BaseController
             ),
             'summary' => $this->warehouseStockService->getSummary(warehouse: $warehouse),
             'pendingReturnsCount' => $this->warehouseOrderService->countPendingReturns(),
-            'products' => $this->getProductOptions(),
+            'products' => $this->warehouseProductComponentService->getComponentOptions(),
         ]);
     }
 
@@ -120,14 +121,9 @@ class WarehouseStockController extends BaseController
             ),
             'filters' => $filters,
             'warehouses' => $this->warehouseService->getWarehouses(),
-            'products' => $this->getProductOptions(),
+            'products' => $this->warehouseProductComponentService->getComponentOptions(),
             'movementTypes' => WarehouseMovementType::cases(),
             'pendingReturnsCount' => $this->warehouseOrderService->countPendingReturns(),
         ]);
-    }
-
-    private function getProductOptions()
-    {
-        return Product::withoutGlobalScopes()->where('product_type', 'physical')->orderBy('name')->get(['id', 'name']);
     }
 }

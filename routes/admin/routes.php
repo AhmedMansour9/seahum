@@ -101,6 +101,7 @@ use App\Http\Controllers\Admin\Vendor\VendorController;
 use App\Http\Controllers\Admin\VendorProductSaleReportController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseOrderController;
+use App\Http\Controllers\Admin\Warehouse\WarehouseProductComponentController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseStockController;
 use App\Http\Controllers\FirebaseController;
 use App\Http\Controllers\SharedController;
@@ -639,6 +640,10 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::get('warehouses', 'index')->name('warehouses');
             Route::post('warehouses', 'add')->name('warehouses.add');
             Route::post('warehouses/{id}', 'update')->name('warehouses.update');
+        });
+        Route::controller(WarehouseProductComponentController::class)->group(function () {
+            Route::get('offer-components', 'index')->name('components');
+            Route::post('offer-components/{productId}', 'update')->name('components.update');
         });
     });
 
