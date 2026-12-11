@@ -15,7 +15,7 @@ class ScheduledOrderStatusService
     }
 
     /**
-     * Orders postponed to today that are still waiting (pending or confirmed); run at the start of the Cairo day.
+     * Orders postponed to today that are still pending; run at the start of the Cairo day.
      *
      * @return Collection<int, Order>
      */
@@ -23,12 +23,12 @@ class ScheduledOrderStatusService
     {
         return Order::where('order_type', 'default_type')
             ->whereDate('scheduled_for', now(config('order_regions.timezone'))->toDateString())
-            ->whereIn('order_status', ['pending', 'confirmed'])
+            ->where('order_status', 'pending')
             ->get();
     }
 
     /**
-     * Moves every order returned by getOrdersToStartToday() to processing and returns how many were moved.
+     * Moves every order returned by getOrdersToStartToday() to confirmed and returns how many were moved.
      */
     public function startOrdersDueToday(): int
     {
@@ -36,10 +36,10 @@ class ScheduledOrderStatusService
 
         foreach ($orders as $order) {
             if ($order['order_source'] === OrderSource::EasyOrders) {
-                $this->easyOrdersWebhookService->updateAdminOrderStatus(orderId: $order['id'], status: 'processing', adminId: 0);
+                $this->easyOrdersWebhookService->updateAdminOrderStatus(orderId: $order['id'], status: 'confirmed', adminId: 0);
                 continue;
             }
-            $this->orderStatusUpdateService->updateStatus(orderId: $order['id'], status: 'processing');
+            $this->orderStatusUpdateService->updateStatus(orderId: $order['id'], status: 'confirmed');
         }
 
         return $orders->count();

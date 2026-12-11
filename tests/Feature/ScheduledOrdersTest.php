@@ -158,12 +158,12 @@ class ScheduledOrdersTest extends TestCase
         $this->assertNotContains('الجيزة', $options);
     }
 
-    public function test_only_orders_postponed_to_today_and_still_waiting_are_started(): void
+    public function test_only_pending_orders_postponed_to_today_are_started(): void
     {
         $today = now(config('order_regions.timezone'))->format('Y-m-d');
         $governoratePending = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'scheduled_for' => $today, 'order_status' => 'pending']);
         $cairoPending = $this->createOrder(status: 'pending', scheduledFor: $today);
-        $cairoConfirmed = $this->createOrder(status: 'confirmed', scheduledFor: $today);
+        $this->createOrder(status: 'confirmed', scheduledFor: $today);
         $this->createOrder(status: 'processing', scheduledFor: $today);
         $this->createOrder(status: 'out_for_delivery', scheduledFor: $today);
         $this->createOrder(status: 'canceled', scheduledFor: $today);
@@ -174,23 +174,24 @@ class ScheduledOrdersTest extends TestCase
 
         $ids = app(ScheduledOrderStatusService::class)->getOrdersToStartToday()->pluck('id')->sort()->values()->all();
 
-        $this->assertSame([$governoratePending, $cairoPending, $cairoConfirmed], $ids);
+        $this->assertSame([$governoratePending, $cairoPending], $ids);
     }
 
-    public function test_start_postponed_command_moves_due_orders_to_processing_through_the_order_status_service(): void
+    public function test_start_postponed_command_confirms_due_orders_through_the_order_status_service(): void
     {
         $today = now(config('order_regions.timezone'))->format('Y-m-d');
-        $pending = $this->createOrder(status: 'pending', scheduledFor: $today);
-        $confirmed = $this->createOrder(status: 'confirmed', scheduledFor: $today);
+        $firstPending = $this->createOrder(status: 'pending', scheduledFor: $today);
+        $secondPending = $this->createOrder(status: 'pending', scheduledFor: $today);
         $this->createOrder(status: 'pending', scheduledFor: null);
 
-        $this->mock(OrderStatusUpdateService::class, function (MockInterface $mock) use ($pending, $confirmed) {
-            $mock->shouldReceive('updateStatus')->once()->with($pending, 'processing')->andReturnUsing(fn () => ['status' => DB::table('orders')->where('id', $pending)->update(['order_status' => 'processing'])]);
-            $mock->shouldReceive('updateStatus')->once()->with($confirmed, 'processing')->andReturnUsing(fn () => ['status' => DB::table('orders')->where('id', $confirmed)->update(['order_status' => 'processing'])]);
+        $this->mock(OrderStatusUpdateService::class, function (MockInterface $mock) use ($firstPending, $secondPending) {
+            foreach ([$firstPending, $secondPending] as $orderId) {
+                $mock->shouldReceive('updateStatus')->once()->with($orderId, 'confirmed')->andReturnUsing(fn () => ['status' => DB::table('orders')->where('id', $orderId)->update(['order_status' => 'confirmed'])]);
+            }
         });
 
-        $this->artisan('orders:start-postponed')->expectsOutput('2 postponed orders moved to processing.')->assertSuccessful();
-        $this->artisan('orders:start-postponed')->expectsOutput('0 postponed orders moved to processing.')->assertSuccessful();
+        $this->artisan('orders:start-postponed')->expectsOutput('2 postponed orders moved to confirmed.')->assertSuccessful();
+        $this->artisan('orders:start-postponed')->expectsOutput('0 postponed orders moved to confirmed.')->assertSuccessful();
     }
 
     public function test_postponed_orders_are_started_then_staff_notified_at_cairo_midnight(): void
