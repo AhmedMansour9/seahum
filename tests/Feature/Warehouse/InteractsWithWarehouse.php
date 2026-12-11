@@ -1,0 +1,143 @@
+<?php
+
+namespace Tests\Feature\Warehouse;
+
+use App\Models\Admin;
+use App\Models\Order;
+use App\Models\OrderDetail;
+use App\Models\Warehouse;
+use App\Models\WarehouseStock;
+use App\Services\WarehouseStockService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+trait InteractsWithWarehouse
+{
+    private const WAREHOUSE_MIGRATIONS = [
+        'database/migrations/2026_12_11_100000_create_warehouses_table.php',
+        'database/migrations/2026_12_11_100001_create_warehouse_stocks_table.php',
+        'database/migrations/2026_12_11_100002_create_warehouse_stock_movements_table.php',
+        'database/migrations/2026_12_11_100003_create_warehouse_order_dispatches_table.php',
+    ];
+
+    private function createWarehouseTables(): void
+    {
+        Schema::create('business_settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('type');
+            $table->longText('value')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('products', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('product_type')->default('physical');
+            $table->string('thumbnail')->nullable();
+            $table->string('thumbnail_storage_type')->nullable();
+            $table->boolean('status')->default(1);
+            $table->timestamps();
+        });
+        Schema::create('orders', function (Blueprint $table) {
+            $table->id();
+            $table->string('order_status')->default('pending');
+            $table->string('payment_status')->default('unpaid');
+            $table->timestamps();
+        });
+        Schema::create('order_details', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('order_id');
+            $table->unsignedBigInteger('product_id')->nullable();
+            $table->integer('qty')->default(1);
+            $table->string('variant')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('order_activity_logs', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('order_id');
+            $table->string('field');
+            $table->text('old_value')->nullable();
+            $table->text('new_value')->nullable();
+            $table->string('actor_type')->nullable();
+            $table->unsignedBigInteger('actor_id')->nullable();
+            $table->string('actor_name')->nullable();
+            $table->string('source')->nullable();
+            $table->string('ip_address')->nullable();
+            $table->timestamp('created_at')->nullable();
+        });
+        Schema::create('admins', function (Blueprint $table) {
+            $table->id();
+            $table->string('name')->nullable();
+            $table->string('email')->nullable();
+            $table->string('image')->nullable();
+            $table->unsignedBigInteger('admin_role_id')->default(1);
+            $table->boolean('status')->default(1);
+            $table->timestamps();
+        });
+        Schema::create('admin_roles', function (Blueprint $table) {
+            $table->id();
+            $table->string('name')->nullable();
+            $table->text('module_access')->nullable();
+            $table->boolean('status')->default(1);
+            $table->timestamps();
+        });
+
+        $this->artisan('migrate', ['--path' => self::WAREHOUSE_MIGRATIONS])->assertSuccessful();
+    }
+
+    private function mainWarehouse(): Warehouse
+    {
+        return Warehouse::main()->sole();
+    }
+
+    private function createProduct(string $name): int
+    {
+        return DB::table('products')->insertGetId(['name' => $name, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    /**
+     * @param array<int, array{0: int, 1: int}> $lines Product id and ordered quantity.
+     */
+    private function createOrder(array $lines, string $status = 'confirmed', ?string $createdAt = null): Order
+    {
+        $orderId = DB::table('orders')->insertGetId([
+            'order_status' => $status,
+            'created_at' => $createdAt ?? now(),
+            'updated_at' => now(),
+        ]);
+        foreach ($lines as [$productId, $quantity]) {
+            OrderDetail::insert(['order_id' => $orderId, 'product_id' => $productId, 'qty' => $quantity]);
+        }
+
+        return Order::findOrFail($orderId);
+    }
+
+    private function changeOrderStatus(Order $order, string $status): void
+    {
+        Order::where('id', $order->id)->update(['order_status' => $status]);
+    }
+
+    private function setStock(int $productId, float $quantity): void
+    {
+        app(WarehouseStockService::class)->addStock(
+            warehouse: $this->mainWarehouse(),
+            productId: $productId,
+            quantity: $quantity,
+            unitCost: null,
+            movementDate: now()->toDateString(),
+            note: null,
+            adminId: null,
+        );
+    }
+
+    private function stockOf(int $productId, ?Warehouse $warehouse = null): float
+    {
+        return (float)WarehouseStock::where(['warehouse_id' => ($warehouse ?? $this->mainWarehouse())->id, 'product_id' => $productId])->value('quantity');
+    }
+
+    private function createAdmin(int $adminRoleId = 1, array $moduleAccess = []): Admin
+    {
+        DB::table('admin_roles')->insert(['id' => $adminRoleId, 'name' => 'Role', 'module_access' => json_encode($moduleAccess), 'status' => 1]);
+        return Admin::forceCreate(['name' => 'Admin', 'email' => 'admin@gmail.com', 'admin_role_id' => $adminRoleId, 'status' => 1]);
+    }
+}
