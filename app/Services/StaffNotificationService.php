@@ -43,6 +43,7 @@ class StaffNotificationService
 
     /**
      * Tells every active staff account how many postponed orders are due today; returns that count.
+     * One account failing to receive the push must not keep it from the others, so errors are only logged.
      */
     public function notifyPostponedOrdersDueToday(): int
     {
@@ -62,7 +63,11 @@ class StaffNotificationService
             'type' => self::POSTPONED_TODAY_TYPE,
         ];
         foreach ($this->getStaffAccounts() as $staffAccount) {
-            $this->sendPushNotificationToDeliveryManDevices(deliveryMan: $staffAccount, data: $data);
+            try {
+                $this->sendPushNotificationToDeliveryManDevices(deliveryMan: $staffAccount, data: $data);
+            } catch (Throwable $exception) {
+                Log::warning('Staff postponed orders notification failed', ['delivery_man_id' => $staffAccount['id'], 'error' => $exception->getMessage()]);
+            }
         }
 
         return $dueTodayCount;

@@ -144,6 +144,35 @@ class StaffNotificationServiceTest extends TestCase
         $this->assertSame(OrderSource::Website, OrderManager::getCustomerOrderSource());
     }
 
+    public function test_postponed_orders_due_today_are_pushed_to_every_active_admin_and_customer_service_account(): void
+    {
+        Schema::table('orders', function (Blueprint $table) {
+            $table->string('order_status')->default('pending');
+            $table->date('scheduled_for')->nullable();
+        });
+        $today = now(config('order_regions.timezone'))->format('Y-m-d');
+        DB::table('orders')->insert([['order_status' => 'confirmed', 'scheduled_for' => $today], ['order_status' => 'pending', 'scheduled_for' => $today]]);
+        $failingAdminId = $this->createAccount(role: DeliveryManAppRole::Admin);
+        $customerServiceId = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $this->createAccount(role: DeliveryManAppRole::DeliveryMan);
+        $this->createAccount(role: DeliveryManAppRole::CustomerService, isActive: false);
+
+        $notifiedIds = [];
+        $service = Mockery::mock(StaffNotificationService::class)->makePartial()->shouldAllowMockingProtectedMethods();
+        $service->shouldReceive('sendPushNotificationToDeliveryManDevices')
+            ->andReturnUsing(function (DeliveryMan $deliveryMan, array $data) use (&$notifiedIds, $failingAdminId) {
+                $notifiedIds[] = $deliveryMan->id;
+                $this->assertSame(StaffNotificationService::POSTPONED_TODAY_TYPE, $data['type']);
+                $this->assertStringStartsWith('2 ', $data['description']);
+                if ($deliveryMan->id === $failingAdminId) {
+                    throw new \RuntimeException('FCM down');
+                }
+            });
+
+        $this->assertSame(2, $service->notifyPostponedOrdersDueToday());
+        $this->assertEqualsCanonicalizing([$failingAdminId, $customerServiceId], $notifiedIds);
+    }
+
     public function test_a_failing_push_never_breaks_the_order_flow(): void
     {
         $this->createAccount(role: DeliveryManAppRole::Admin);
