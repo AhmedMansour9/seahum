@@ -3,10 +3,12 @@
 namespace Tests\Feature\Warehouse;
 
 use App\Enums\Warehouse\WarehouseMovementType;
+use App\Enums\Warehouse\WarehouseUnit;
 use App\Http\Middleware\ActivationCheckMiddleware;
 use App\Models\Warehouse;
 use App\Models\WarehouseStock;
 use App\Models\WarehouseStockMovement;
+use App\Services\WarehouseStockService;
 use Tests\TestCase;
 
 class WarehouseAdminTest extends TestCase
@@ -24,6 +26,33 @@ class WarehouseAdminTest extends TestCase
     public function test_the_ain_shams_branch_is_the_main_warehouse_from_the_start(): void
     {
         $this->assertSame('فرع عين شمس', $this->mainWarehouse()->name);
+    }
+
+    public function test_packed_products_are_counted_in_pieces_and_left_out_of_the_kilogram_total(): void
+    {
+        $caviarTin = $this->createProduct('Caviar 50 g');
+        $shrimp = $this->createProduct('Shrimp');
+        $this->setStock(productId: $caviarTin, quantity: 20);
+        $this->setStock(productId: $shrimp, quantity: 3.5);
+
+        $this->actingAs($this->createAdmin(), 'admin')
+            ->post(route('admin.warehouse.unit'), ['product_id' => $caviarTin, 'unit' => WarehouseUnit::Piece->value])
+            ->assertSessionHasNoErrors();
+
+        $warehouseStockService = app(WarehouseStockService::class);
+        $units = collect($warehouseStockService->getStockList(warehouse: $this->mainWarehouse())->items())->pluck('warehouse_unit', 'id');
+        $this->assertSame(WarehouseUnit::Piece->value, $units[$caviarTin]);
+        $this->assertSame(WarehouseUnit::Kilogram->value, $units[$shrimp]);
+        $this->assertSame(3.5, $warehouseStockService->getSummary(warehouse: $this->mainWarehouse())['total_kilograms']);
+    }
+
+    public function test_unit_must_be_kilogram_or_piece(): void
+    {
+        $caviarTin = $this->createProduct('Caviar 50 g');
+
+        $this->actingAs($this->createAdmin(), 'admin')
+            ->post(route('admin.warehouse.unit'), ['product_id' => $caviarTin, 'unit' => 'box'])
+            ->assertSessionHasErrors('unit');
     }
 
     public function test_admin_adds_goods_with_their_cost_and_date(): void

@@ -299,6 +299,7 @@ class WarehouseOrderService
     {
         return Product::withoutGlobalScopes()
             ->whereIn('id', $productIds)
+            ->with('warehouseUnit')
             ->get(['id', 'name', 'thumbnail', 'thumbnail_storage_type'])
             ->keyBy('id');
     }

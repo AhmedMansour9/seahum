@@ -1,4 +1,5 @@
 @php
+    use App\Enums\Warehouse\WarehouseUnit;
     use App\Models\WarehouseStock;
 @endphp
 @extends('layouts.admin.app')
@@ -50,8 +51,8 @@
                             <th>{{ translate('date') }}</th>
                             <th>{{ translate('product') }}</th>
                             <th>{{ translate('type') }}</th>
-                            <th class="text-center">{{ translate('quantity_kg') }}</th>
-                            <th class="text-center">{{ translate('balance_after_kg') }}</th>
+                            <th class="text-center">{{ translate('quantity') }}</th>
+                            <th class="text-center">{{ translate('balance_after') }}</th>
                             <th>{{ translate('details') }}</th>
                         </tr>
                         </thead>
@@ -71,16 +72,17 @@
                                 <td>
                                     <span class="badge badge-{{ $movement->type->badgeTone() }} text-bg-{{ $movement->type->badgeTone() }}">{{ $movement->type->label() }}</span>
                                 </td>
-                                <td class="text-center fw-semibold {{ $movement->quantity < 0 ? 'text-danger' : 'text-success' }}" dir="ltr">
-                                    {{ $movement->quantity > 0 ? '+' : '' }}{{ WarehouseStock::formatQuantity($movement->quantity) }}
+                                <td class="text-center fw-semibold {{ $movement->quantity < 0 ? 'text-danger' : 'text-success' }}">
+                                    <span dir="ltr">{{ $movement->quantity > 0 ? '+' : '' }}{{ WarehouseStock::formatQuantity($movement->quantity) }}</span>
+                                    <span class="fs-12 fw-normal text-body-light">{{ WarehouseUnit::ofProduct($movement->product)->label() }}</span>
                                 </td>
-                                <td class="text-center {{ $movement->balance_after < 0 ? 'text-danger' : '' }}" dir="ltr">{{ WarehouseStock::formatQuantity($movement->balance_after) }}</td>
+                                <td class="text-center"><span class="{{ $movement->balance_after < 0 ? 'text-danger' : '' }}" dir="ltr">{{ WarehouseStock::formatQuantity($movement->balance_after) }}</span></td>
                                 <td class="fs-12">
                                     @if($movement->order_id)
                                         <a href="{{ route('admin.orders.details', ['id' => $movement->order_id]) }}">{{ translate('order') }} #{{ $movement->order_id }}</a>
                                     @endif
                                     @if($movement->unit_cost !== null)
-                                        <div>{{ translate('cost_per_kg') }}: {{ setCurrencySymbol(amount: $movement->unit_cost, currencyCode: getCurrencyCode()) }}</div>
+                                        <div>{{ translate('cost_per') }} {{ WarehouseUnit::ofProduct($movement->product)->label() }}: {{ setCurrencySymbol(amount: $movement->unit_cost, currencyCode: getCurrencyCode()) }}</div>
                                     @endif
                                     @if($movement->note)
                                         <div class="max-w-200 text-truncate" title="{{ $movement->note }}">{{ $movement->note }}</div>

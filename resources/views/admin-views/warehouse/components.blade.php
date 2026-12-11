@@ -1,4 +1,5 @@
 @php
+    use App\Enums\Warehouse\WarehouseUnit;
     use App\Models\WarehouseStock;
 @endphp
 @extends('layouts.admin.app')
@@ -53,11 +54,11 @@
                                     <td>
                                         @if($offer->warehouseComponents->isEmpty())
                                             <span class="badge badge-warning text-bg-warning">{{ translate('not_defined_yet') }}</span>
-                                            <div class="fs-12 text-body-light mt-1">{{ translate('until_defined_each_piece_counts_as_one_kg_of_itself') }}</div>
+                                            <div class="fs-12 text-body-light mt-1">{{ translate('until_defined_each_piece_counts_as_one_unit_of_itself') }}</div>
                                         @else
                                             <ul class="list-unstyled mb-0">
                                                 @foreach($offer->warehouseComponents as $component)
-                                                    <li>{{ $component->componentProduct?->name ?? translate('deleted_product') }} — <span dir="ltr">{{ WarehouseStock::formatQuantity($component->quantity) }}</span> {{ translate('kg') }}</li>
+                                                    <li>{{ $component->componentProduct?->name ?? translate('deleted_product') }} — <span dir="ltr">{{ WarehouseStock::formatQuantity($component->quantity) }}</span> {{ WarehouseUnit::ofProduct($component->componentProduct)->label() }}</li>
                                                 @endforeach
                                             </ul>
                                         @endif
@@ -113,11 +114,12 @@
             <select class="form-select" data-field="product_id" required aria-label="{{ translate('component') }}">
                 <option value="">{{ translate('select_product') }}</option>
                 @foreach($componentOptions as $componentOption)
-                    <option value="{{ $componentOption->id }}">{{ $componentOption->name }}</option>
+                    <option value="{{ $componentOption->id }}" data-unit="{{ WarehouseUnit::ofProduct($componentOption)->label() }}">{{ $componentOption->name }}</option>
                 @endforeach
             </select>
             <input type="number" class="form-control w-auto" data-field="quantity" min="0.001" step="0.001" required
-                   placeholder="{{ translate('kg') }}" aria-label="{{ translate('quantity_kg') }}" style="max-width: 120px">
+                   placeholder="{{ translate('quantity') }}" aria-label="{{ translate('quantity') }}" style="max-width: 120px">
+            <span class="fs-12 text-body-light text-nowrap" data-component-unit style="min-width: 2.5rem"></span>
             <button type="button" class="btn btn-sm btn-outline-danger" data-remove-row aria-label="{{ translate('delete') }}">
                 <i class="fi fi-rr-trash"></i>
             </button>
@@ -147,7 +149,12 @@
                 const row = template.content.firstElementChild.cloneNode(true);
                 const productSelect = row.querySelector('[data-field="product_id"]');
                 productSelect.querySelector('option[value="' + offerId + '"]')?.remove();
+                const showUnit = function () {
+                    row.querySelector('[data-component-unit]').textContent = productSelect.selectedOptions[0]?.dataset.unit ?? '';
+                };
                 productSelect.value = component?.product_id ?? '';
+                productSelect.addEventListener('change', showUnit);
+                showUnit();
                 row.querySelector('[data-field="quantity"]').value = component?.quantity ?? '';
                 rows.appendChild(row);
                 renumberRows();

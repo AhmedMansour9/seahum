@@ -37,7 +37,7 @@ class WarehouseProductComponentRequest extends FormRequest
     {
         return [
             'components.*.product_id' => translate('component'),
-            'components.*.quantity' => translate('quantity_kg'),
+            'components.*.quantity' => translate('quantity'),
         ];
     }
 

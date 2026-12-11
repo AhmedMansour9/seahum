@@ -1,4 +1,5 @@
 @php
+    use App\Enums\Warehouse\WarehouseUnit;
     use App\Models\WarehouseStock;
     use App\Services\WarehouseStockService;
 @endphp
@@ -19,8 +20,8 @@
             </div>
             <div class="col-6 col-lg-3">
                 <div class="card h-100"><div class="card-body">
-                    <div class="fs-12 text-body-light">{{ translate('total_quantity_kg') }}</div>
-                    <div class="h3 mb-0">{{ WarehouseStock::formatQuantity($summary['total_quantity']) }}</div>
+                    <div class="fs-12 text-body-light">{{ translate('total_kilograms_in_stock') }}</div>
+                    <div class="h3 mb-0">{{ WarehouseStock::formatQuantity($summary['total_kilograms']) }}</div>
                 </div></div>
             </div>
             <div class="col-6 col-lg-3">
@@ -87,8 +88,9 @@
                         <tr>
                             <th>{{ translate('SL') }}</th>
                             <th>{{ translate('product') }}</th>
-                            <th class="text-center">{{ translate('quantity_kg') }}</th>
-                            <th class="text-center">{{ translate('alert_below_kg') }}</th>
+                            <th class="text-center">{{ translate('quantity') }}</th>
+                            <th class="text-center">{{ translate('counted_in') }}</th>
+                            <th class="text-center">{{ translate('alert_below') }}</th>
                             <th class="text-center">{{ translate('action') }}</th>
                         </tr>
                         </thead>
@@ -98,6 +100,7 @@
                                 $quantity = (float)$product->warehouse_quantity;
                                 $lowStockAlert = (float)$product->warehouse_low_stock_alert;
                                 $isLowStock = $quantity >= 0 && $lowStockAlert > 0 && $quantity <= $lowStockAlert;
+                                $unit = WarehouseUnit::from($product->warehouse_unit);
                             @endphp
                             <tr>
                                 <td>{{ $stocks->firstItem() + $key }}</td>
@@ -119,11 +122,23 @@
                                     <span class="fw-semibold fs-16 {{ $quantity < 0 ? 'text-danger' : ($isLowStock ? 'text-warning' : ($quantity == 0 ? 'text-body-light' : 'text-dark')) }}" dir="ltr">
                                         {{ WarehouseStock::formatQuantity($quantity) }}
                                     </span>
+                                    <span class="fs-12 text-body-light">{{ $unit->label() }}</span>
                                     @if($quantity < 0)
                                         <div class="fs-12 text-danger">{{ translate('left_without_stock_in') }}</div>
                                     @elseif($isLowStock)
                                         <div class="fs-12 text-warning">{{ translate('low_stock') }}</div>
                                     @endif
+                                </td>
+                                <td class="text-center">
+                                    <form action="{{ route('admin.warehouse.unit') }}" method="post">
+                                        @csrf
+                                        <input type="hidden" name="product_id" value="{{ $product->id }}">
+                                        <select name="unit" class="form-select form-select-sm w-auto mx-auto" onchange="this.form.submit()" aria-label="{{ translate('counted_in') }}">
+                                            @foreach(WarehouseUnit::cases() as $unitOption)
+                                                <option value="{{ $unitOption->value }}" {{ $unitOption === $unit ? 'selected' : '' }}>{{ $unitOption->label() }}</option>
+                                            @endforeach
+                                        </select>
+                                    </form>
                                 </td>
                                 <td class="text-center">
                                     <form action="{{ route('admin.warehouse.low-stock-alert') }}" method="post" class="d-inline-flex gap-1 justify-content-center">
@@ -132,7 +147,7 @@
                                         <input type="hidden" name="product_id" value="{{ $product->id }}">
                                         <input type="number" name="low_stock_alert" class="form-control form-control-sm text-center" style="width: 5.5rem;"
                                                min="0" step="0.001" required value="{{ WarehouseStock::formatQuantity($lowStockAlert) }}"
-                                               aria-label="{{ translate('alert_below_kg') }}">
+                                               aria-label="{{ translate('alert_below') }}">
                                         <button type="submit" class="btn btn-sm btn-outline-primary" title="{{ translate('save') }}" aria-label="{{ translate('save') }}">
                                             <i class="fi fi-rr-check"></i>
                                         </button>
@@ -148,7 +163,7 @@
                                         <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap"
                                                 data-bs-toggle="modal" data-bs-target="#warehouse-adjust-modal"
                                                 data-product-id="{{ $product->id }}" data-product-name="{{ $product->name }}"
-                                                data-quantity="{{ WarehouseStock::formatQuantity($quantity) }}">
+                                                data-quantity="{{ WarehouseStock::formatQuantity($quantity) }}" data-unit="{{ $unit->label() }}">
                                             {{ translate('waste_or_count') }}
                                         </button>
                                         <a class="btn btn-sm btn-outline-info icon-btn" title="{{ translate('stock_movements') }}"
@@ -188,17 +203,17 @@
                         <select name="product_id" id="warehouse-stock-in-product" class="form-select" required>
                             <option value="">{{ translate('select_product') }}</option>
                             @foreach($products as $productOption)
-                                <option value="{{ $productOption->id }}">{{ $productOption->name }}</option>
+                                <option value="{{ $productOption->id }}" data-unit="{{ WarehouseUnit::ofProduct($productOption)->label() }}">{{ $productOption->name }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div class="row g-3">
                         <div class="col-sm-6">
-                            <label class="form-label" for="warehouse-stock-in-quantity">{{ translate('quantity_kg') }}</label>
+                            <label class="form-label" for="warehouse-stock-in-quantity">{{ translate('quantity') }} (<span data-stock-in-unit>{{ WarehouseUnit::Kilogram->label() }}</span>)</label>
                             <input type="number" name="quantity" id="warehouse-stock-in-quantity" class="form-control" min="0.001" step="0.001" required>
                         </div>
                         <div class="col-sm-6">
-                            <label class="form-label" for="warehouse-stock-in-cost">{{ translate('cost_per_kg') }} ({{ getCurrencySymbol(currencyCode: getCurrencyCode()) }})</label>
+                            <label class="form-label" for="warehouse-stock-in-cost">{{ translate('cost_per') }} <span data-stock-in-unit>{{ WarehouseUnit::Kilogram->label() }}</span> ({{ getCurrencySymbol(currencyCode: getCurrencyCode()) }})</label>
                             <input type="number" name="unit_cost" id="warehouse-stock-in-cost" class="form-control" min="0" step="0.01" placeholder="{{ translate('optional') }}">
                         </div>
                     </div>
@@ -234,7 +249,7 @@
                 <div class="modal-body d-flex flex-column gap-3">
                     <div class="p-12 bg-section rounded">
                         <div class="fw-semibold" id="warehouse-adjust-product-name"></div>
-                        <div class="fs-12">{{ translate('current_quantity_kg') }}: <span id="warehouse-adjust-current-quantity" dir="ltr"></span></div>
+                        <div class="fs-12">{{ translate('current_quantity') }}: <span id="warehouse-adjust-current-quantity" dir="ltr"></span> <span data-adjust-unit></span></div>
                     </div>
                     <div class="d-flex flex-wrap gap-3">
                         <div class="form-check">
@@ -247,7 +262,7 @@
                         </div>
                     </div>
                     <div>
-                        <label class="form-label" for="warehouse-adjust-quantity">{{ translate('quantity_kg') }}</label>
+                        <label class="form-label" for="warehouse-adjust-quantity">{{ translate('quantity') }} (<span data-adjust-unit></span>)</label>
                         <input type="number" name="quantity" id="warehouse-adjust-quantity" class="form-control" min="0" step="0.001" required>
                         <p class="fs-12 mt-2 mb-0">{{ translate('waste_takes_this_quantity_out_count_sets_the_quantity_to_what_you_counted') }}</p>
                     </div>
@@ -269,10 +284,17 @@
     <script>
         (function () {
             const stockInModal = document.getElementById('warehouse-stock-in-modal');
+            const stockInProduct = stockInModal?.querySelector('#warehouse-stock-in-product');
+            const showStockInUnit = function () {
+                const unit = stockInProduct.selectedOptions[0]?.dataset.unit ?? '{{ WarehouseUnit::Kilogram->label() }}';
+                stockInModal.querySelectorAll('[data-stock-in-unit]').forEach(element => element.textContent = unit);
+            };
+            stockInProduct?.addEventListener('change', showStockInUnit);
             stockInModal?.addEventListener('show.bs.modal', function (event) {
                 const productId = event.relatedTarget?.dataset.productId ?? '';
                 stockInModal.querySelector('form').reset();
-                stockInModal.querySelector('#warehouse-stock-in-product').value = productId;
+                stockInProduct.value = productId;
+                showStockInUnit();
             });
 
             const adjustModal = document.getElementById('warehouse-adjust-modal');
@@ -282,6 +304,7 @@
                 adjustModal.querySelector('#warehouse-adjust-product').value = trigger?.dataset.productId ?? '';
                 adjustModal.querySelector('#warehouse-adjust-product-name').textContent = trigger?.dataset.productName ?? '';
                 adjustModal.querySelector('#warehouse-adjust-current-quantity').textContent = trigger?.dataset.quantity ?? '0';
+                adjustModal.querySelectorAll('[data-adjust-unit]').forEach(element => element.textContent = trigger?.dataset.unit ?? '');
             });
         })();
     </script>

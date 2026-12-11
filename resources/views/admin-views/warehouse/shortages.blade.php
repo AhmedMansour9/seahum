@@ -1,4 +1,5 @@
 @php
+    use App\Enums\Warehouse\WarehouseUnit;
     use App\Models\WarehouseStock;
 @endphp
 @extends('layouts.admin.app')
@@ -30,7 +31,7 @@
                             </form>
                         @endif
                         <span class="badge badge-danger text-bg-danger fs-12 px-3 py-2">
-                            {{ $shortageCount }} {{ translate('products_short') }} · <span dir="ltr">{{ WarehouseStock::formatQuantity($totalShortage) }}</span> {{ translate('kg') }}
+                            {{ $shortageCount }} {{ translate('products_short') }}
                         </span>
                         <a class="btn btn-sm {{ $showAll ? 'btn-outline-primary' : 'btn-primary' }}" href="{{ route('admin.warehouse.shortages', ['warehouse_id' => $warehouse->id]) }}">{{ translate('shortages_only') }}</a>
                         <a class="btn btn-sm {{ $showAll ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('admin.warehouse.shortages', ['warehouse_id' => $warehouse->id, 'show_all' => 1]) }}">{{ translate('all_ordered_products') }}</a>
@@ -42,14 +43,15 @@
                         <thead class="text-capitalize">
                         <tr>
                             <th>{{ translate('product') }}</th>
-                            <th class="text-center">{{ translate('ordered_kg') }}</th>
-                            <th class="text-center">{{ translate('in_warehouse_kg') }}</th>
-                            <th class="text-center">{{ translate('buy_from_market_kg') }}</th>
+                            <th class="text-center">{{ translate('ordered') }}</th>
+                            <th class="text-center">{{ translate('in_warehouse') }}</th>
+                            <th class="text-center">{{ translate('buy_from_market') }}</th>
                             <th>{{ translate('orders') }}</th>
                         </tr>
                         </thead>
                         <tbody>
                         @foreach($items as $item)
+                            @php($unitLabel = WarehouseUnit::ofProduct($item['product'])->label())
                             <tr>
                                 <td>
                                     <div class="d-flex gap-2 align-items-center">
@@ -62,11 +64,11 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="text-center fw-semibold" dir="ltr">{{ WarehouseStock::formatQuantity($item['needed']) }}</td>
-                                <td class="text-center {{ $item['in_stock'] < 0 ? 'text-danger' : '' }}" dir="ltr">{{ WarehouseStock::formatQuantity($item['in_stock']) }}</td>
+                                <td class="text-center"><span class="fw-semibold" dir="ltr">{{ WarehouseStock::formatQuantity($item['needed']) }}</span> <span class="fs-12 text-body-light">{{ $unitLabel }}</span></td>
+                                <td class="text-center"><span class="{{ $item['in_stock'] < 0 ? 'text-danger' : '' }}" dir="ltr">{{ WarehouseStock::formatQuantity($item['in_stock']) }}</span> <span class="fs-12 text-body-light">{{ $unitLabel }}</span></td>
                                 <td class="text-center">
                                     @if($item['shortage'] > 0)
-                                        <span class="badge badge-danger text-bg-danger fs-14" dir="ltr">{{ WarehouseStock::formatQuantity($item['shortage']) }}</span>
+                                        <span class="badge badge-danger text-bg-danger fs-14"><span dir="ltr">{{ WarehouseStock::formatQuantity($item['shortage']) }}</span> {{ $unitLabel }}</span>
                                     @else
                                         <span class="badge badge-success text-bg-success">{{ translate('available') }}</span>
                                     @endif

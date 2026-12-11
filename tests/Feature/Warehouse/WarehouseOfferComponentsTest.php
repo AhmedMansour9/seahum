@@ -132,4 +132,16 @@ class WarehouseOfferComponentsTest extends TestCase
 
         $this->assertSame(1, app(WarehouseProductComponentService::class)->countUndefinedOffers());
     }
+
+    public function test_products_named_as_offers_count_as_offers_in_any_category(): void
+    {
+        $this->createProduct('عرض 4 كيلو سموك سالمون');
+        $this->createProduct('بوكس سفرة العيلة');
+        $this->createProduct('سموك سالمون سلايس');
+
+        $offerService = app(WarehouseProductComponentService::class);
+
+        $this->assertSame(2, $offerService->countUndefinedOffers());
+        $this->assertSame(['بوكس سفرة العيلة', 'عرض 4 كيلو سموك سالمون'], collect($offerService->getOfferList(searchValue: null, onlyUndefined: true, dataLimit: 20)->items())->map(fn ($product) => $product->getRawOriginal('name'))->sort()->values()->all());
+    }
 }

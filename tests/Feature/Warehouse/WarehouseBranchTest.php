@@ -97,7 +97,7 @@ class WarehouseBranchTest extends TestCase
 
     public function test_existing_in_house_delivery_accounts_start_on_the_main_warehouse(): void
     {
-        $this->artisan('migrate:rollback', ['--path' => self::WAREHOUSE_MIGRATIONS, '--step' => 2])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--path' => self::WAREHOUSE_MIGRATIONS, '--step' => 3])->assertSuccessful();
         $inHouseDeliveryManId = DB::table('delivery_men')->insertGetId(['seller_id' => 0]);
         $vendorDeliveryManId = DB::table('delivery_men')->insertGetId(['seller_id' => 7]);
 

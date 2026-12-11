@@ -35,7 +35,6 @@ class WarehouseOrderController extends Controller
             'warehouses' => $this->warehouseService->getWarehouses(),
             'items' => $showAll ? $items : $items->where('shortage', '>', 0)->values(),
             'shortageCount' => $items->where('shortage', '>', 0)->count(),
-            'totalShortage' => $items->sum('shortage'),
             'showAll' => $showAll,
             'pendingReturnsCount' => $this->warehouseOrderService->countPendingReturns(),
         ]);
