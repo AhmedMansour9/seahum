@@ -5,12 +5,15 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Services\DeliveryAppStaffOrderCreateService;
 use App\Services\DeliveryAppStaffService;
+use App\Services\OrderStatusUpdateService;
 use App\Services\ScheduledOrderStatusService;
 use App\Services\StaffNotificationService;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 class ScheduledOrdersTest extends TestCase
@@ -155,18 +158,78 @@ class ScheduledOrdersTest extends TestCase
         $this->assertNotContains('الجيزة', $options);
     }
 
-    public function test_only_governorate_orders_postponed_to_today_and_waiting_are_started(): void
+    public function test_only_orders_postponed_to_today_and_still_waiting_are_started(): void
     {
         $today = now(config('order_regions.timezone'))->format('Y-m-d');
-        $pending = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'scheduled_for' => $today, 'order_status' => 'pending']);
-        $confirmed = DB::table('orders')->insertGetId(['governorate' => 'الإسكندرية', 'scheduled_for' => $today, 'order_status' => 'confirmed']);
-        DB::table('orders')->insert(['governorate' => 'أسوان', 'scheduled_for' => $today, 'order_status' => 'out_for_delivery']);
-        DB::table('orders')->insert(['governorate' => 'أسوان', 'scheduled_for' => now(config('order_regions.timezone'))->addDay()->format('Y-m-d'), 'order_status' => 'pending']);
-        DB::table('orders')->insert(['governorate' => null, 'scheduled_for' => $today, 'order_status' => 'pending']);
-        DB::table('orders')->insert(['governorate' => 'أسوان', 'scheduled_for' => $today, 'order_status' => 'pending', 'order_type' => 'POS']);
+        $governoratePending = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'scheduled_for' => $today, 'order_status' => 'pending']);
+        $cairoPending = $this->createOrder(status: 'pending', scheduledFor: $today);
+        $cairoConfirmed = $this->createOrder(status: 'confirmed', scheduledFor: $today);
+        $this->createOrder(status: 'processing', scheduledFor: $today);
+        $this->createOrder(status: 'out_for_delivery', scheduledFor: $today);
+        $this->createOrder(status: 'canceled', scheduledFor: $today);
+        $this->createOrder(status: 'pending', scheduledFor: now(config('order_regions.timezone'))->addDay()->format('Y-m-d'));
+        $this->createOrder(status: 'pending', scheduledFor: now(config('order_regions.timezone'))->subDay()->format('Y-m-d'));
+        $this->createOrder(status: 'pending', scheduledFor: null);
+        $this->createOrder(status: 'pending', scheduledFor: $today, type: 'POS');
 
         $ids = app(ScheduledOrderStatusService::class)->getOrdersToStartToday()->pluck('id')->sort()->values()->all();
 
-        $this->assertSame([$pending, $confirmed], $ids);
+        $this->assertSame([$governoratePending, $cairoPending, $cairoConfirmed], $ids);
+    }
+
+    public function test_start_postponed_command_moves_due_orders_to_processing_through_the_order_status_service(): void
+    {
+        $today = now(config('order_regions.timezone'))->format('Y-m-d');
+        $pending = $this->createOrder(status: 'pending', scheduledFor: $today);
+        $confirmed = $this->createOrder(status: 'confirmed', scheduledFor: $today);
+        $this->createOrder(status: 'pending', scheduledFor: null);
+
+        $this->mock(OrderStatusUpdateService::class, function (MockInterface $mock) use ($pending, $confirmed) {
+            $mock->shouldReceive('updateStatus')->once()->with($pending, 'processing')->andReturnUsing(fn () => ['status' => DB::table('orders')->where('id', $pending)->update(['order_status' => 'processing'])]);
+            $mock->shouldReceive('updateStatus')->once()->with($confirmed, 'processing')->andReturnUsing(fn () => ['status' => DB::table('orders')->where('id', $confirmed)->update(['order_status' => 'processing'])]);
+        });
+
+        $this->artisan('orders:start-postponed')->expectsOutput('2 postponed orders moved to processing.')->assertSuccessful();
+        $this->artisan('orders:start-postponed')->expectsOutput('0 postponed orders moved to processing.')->assertSuccessful();
+    }
+
+    public function test_start_postponed_command_is_scheduled_at_cairo_midnight(): void
+    {
+        $this->artisan('schedule:list')->assertSuccessful();
+        $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains($event->command, 'orders:start-postponed'));
+
+        $this->assertNotNull($event);
+        $this->assertSame('0 0 * * *', $event->expression);
+        $this->assertSame('Africa/Cairo', $event->timezone);
+    }
+
+    public function test_postponed_and_governorates_counters_cover_every_date(): void
+    {
+        $lastMonth = now()->subMonth();
+        DB::table('orders')->insert(['scheduled_for' => '2026-11-16', 'order_status' => 'pending', 'updated_at' => $lastMonth]);
+        DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'confirmed', 'updated_at' => $lastMonth]);
+        DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'delivered', 'updated_at' => $lastMonth]);
+        DB::table('orders')->insert(['order_status' => 'pending', 'updated_at' => now()]);
+        $todayFilters = ['date_type' => 'today', 'date_from' => now()->format('Y-m-d'), 'date_to' => now()->format('Y-m-d'), 'status' => 'pending'];
+        $service = app(DeliveryAppStaffService::class);
+
+        $this->assertSame(1, $service->getPostponedCount(filters: $todayFilters));
+        $this->assertSame(1, $service->getGovernoratesCount(filters: $todayFilters));
+    }
+
+    public function test_governorates_list_shows_only_open_orders(): void
+    {
+        Schema::create('order_details', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('order_id');
+            $table->unsignedBigInteger('seller_id')->default(0);
+        });
+        $open = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'order_status' => 'processing']);
+        DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'delivered']);
+        DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'canceled']);
+
+        $orders = app(DeliveryAppStaffService::class)->getOrders(filters: ['governorates' => '1'], limit: 20, offset: 1);
+
+        $this->assertSame([$open], $orders->getCollection()->pluck('id')->all());
     }
 }

@@ -15,14 +15,13 @@ class ScheduledOrderStatusService
     }
 
     /**
-     * Governorate orders postponed to today that are still waiting (pending or confirmed).
+     * Orders postponed to today that are still waiting (pending or confirmed); run at the start of the Cairo day.
      *
      * @return Collection<int, Order>
      */
     public function getOrdersToStartToday(): Collection
     {
-        return Order::governorate()
-            ->where('order_type', 'default_type')
+        return Order::where('order_type', 'default_type')
             ->whereDate('scheduled_for', now(config('order_regions.timezone'))->toDateString())
             ->whereIn('order_status', ['pending', 'confirmed'])
             ->get();
