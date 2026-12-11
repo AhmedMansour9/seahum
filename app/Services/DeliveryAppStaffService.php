@@ -32,6 +32,11 @@ class DeliveryAppStaffService
     private const OPEN_ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'out_for_delivery'];
 
     /**
+     * The postponed and governorates counters cover every date, so staff never lose sight of the orders still waiting.
+     */
+    private const ALL_DATES_COUNTER_IGNORED_FILTERS = ['status', 'postponed', 'governorates', 'date_type', 'date_from', 'date_to'];
+
+    /**
      * @param array{status?: string|null, search?: string|null, order_source?: string|null, date_type?: string|null, delivery_man_id?: string|int|null, date_from?: string|null, date_to?: string|null} $filters
      */
     public function getOrders(array $filters, int $limit, int $offset): LengthAwarePaginator
@@ -62,26 +67,27 @@ class DeliveryAppStaffService
     }
 
     /**
-     * Number of postponed orders for the same filters, ignoring the status and postponed filters themselves.
+     * Number of postponed orders for the same search, across all dates and statuses.
      *
      * @param array<string, mixed> $filters
      */
     public function getPostponedCount(array $filters): int
     {
-        return $this->getOrdersQuery(filters: Arr::except($filters, ['status', 'postponed', 'governorates']))
+        return $this->getOrdersQuery(filters: Arr::except($filters, self::ALL_DATES_COUNTER_IGNORED_FILTERS))
             ->postponed()
             ->count();
     }
 
     /**
-     * Number of governorate orders for the same filters, ignoring the status, postponed and governorates filters themselves.
+     * Number of open governorate orders for the same search, across all dates and statuses.
      *
      * @param array<string, mixed> $filters
      */
     public function getGovernoratesCount(array $filters): int
     {
-        return $this->getOrdersQuery(filters: Arr::except($filters, ['status', 'postponed', 'governorates']))
+        return $this->getOrdersQuery(filters: Arr::except($filters, self::ALL_DATES_COUNTER_IGNORED_FILTERS))
             ->governorate()
+            ->whereIn('order_status', self::OPEN_ORDER_STATUSES)
             ->count();
     }
 
@@ -132,7 +138,7 @@ class DeliveryAppStaffService
             ->where('order_type', 'default_type')
             ->when(!empty($filters['status']), fn ($query) => $query->where('order_status', $filters['status']))
             ->when(!empty($filters['postponed']), fn ($query) => $query->postponed())
-            ->when(!empty($filters['governorates']), fn ($query) => $query->governorate())
+            ->when(!empty($filters['governorates']), fn ($query) => $query->governorate()->whereIn('order_status', self::OPEN_ORDER_STATUSES))
             ->when(!empty($filters['order_source']), fn ($query) => $query->where('order_source', $filters['order_source']))
             ->when(!empty($filters['delivery_man_id']), fn ($query) => $query->where('delivery_man_id', $filters['delivery_man_id']))
             ->when(($filters['date_type'] ?? null) === 'today', fn ($query) => $query->whereBetween('updated_at', BusinessDay::todayRange()))

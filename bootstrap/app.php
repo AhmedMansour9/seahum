@@ -100,8 +100,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule) {
-        $schedule->command('orders:start-postponed-governorate')->dailyAt('01:00')->timezone('Africa/Cairo');
-        $schedule->command('orders:notify-postponed-due-today')->dailyAt('08:00')->timezone('Africa/Cairo');
+        $schedule->command('orders:start-postponed')->dailyAt('00:00')->timezone('Africa/Cairo')->onOneServer();
+        $schedule->command('orders:notify-postponed-due-today')->dailyAt('00:00')->timezone('Africa/Cairo')->onOneServer();
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // You can customize exception handling here if needed
