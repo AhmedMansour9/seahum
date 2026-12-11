@@ -5,6 +5,7 @@ namespace Tests\Feature\Warehouse;
 use App\Models\Admin;
 use App\Models\Order;
 use App\Models\OrderDetail;
+use App\Models\Product;
 use App\Models\Warehouse;
 use App\Models\WarehouseStock;
 use App\Services\WarehouseStockService;
@@ -94,6 +95,14 @@ trait InteractsWithWarehouse
             $table->string('slug');
             $table->timestamps();
         });
+        Schema::create('translations', function (Blueprint $table) {
+            $table->id();
+            $table->string('translationable_type');
+            $table->unsignedBigInteger('translationable_id');
+            $table->string('locale');
+            $table->string('key');
+            $table->text('value')->nullable();
+        });
         Schema::create('delivery_men', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('seller_id')->nullable();
@@ -126,9 +135,20 @@ trait InteractsWithWarehouse
         return Warehouse::main()->sole();
     }
 
-    private function createProduct(string $name): int
+    private function createProduct(string $name, ?string $arabicName = null): int
     {
-        return DB::table('products')->insertGetId(['name' => $name, 'created_at' => now(), 'updated_at' => now()]);
+        $productId = DB::table('products')->insertGetId(['name' => $name, 'created_at' => now(), 'updated_at' => now()]);
+        if ($arabicName) {
+            DB::table('translations')->insert([
+                'translationable_type' => Product::class,
+                'translationable_id' => $productId,
+                'locale' => 'eg',
+                'key' => 'name',
+                'value' => $arabicName,
+            ]);
+        }
+
+        return $productId;
     }
 
     /**

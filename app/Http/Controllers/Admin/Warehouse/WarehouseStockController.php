@@ -125,7 +125,12 @@ class WarehouseStockController extends BaseController
             'movements' => $this->warehouseStockMovementRepo->getListWhere(
                 orderBy: ['id' => 'desc'],
                 filters: $filters,
-                relations: ['warehouse:id,name', 'product:id,name', 'product.warehouseUnit', 'admin:id,name'],
+                relations: [
+                    'warehouse:id,name',
+                    'product' => fn ($query) => $query->select(['products.id', 'products.name'])->withLocalizedName(),
+                    'product.warehouseUnit',
+                    'admin:id,name',
+                ],
                 dataLimit: getWebConfig(name: 'pagination_limit'),
             ),
             'filters' => $filters,

@@ -59,8 +59,8 @@
                                             <img class="img-fluid h-100 object-fit-cover w-100 rounded" alt=""
                                                  src="{{ getStorageImages(path: $item['product']?->thumbnail_full_url, type: 'backend-product') }}">
                                         </div>
-                                        <div class="fs-14 max-w-280 text-truncate" title="{{ $item['product']?->name }}">
-                                            {{ $item['product']?->name ?? translate('deleted_product') . ' #' . $item['product_id'] }}
+                                        <div class="fs-14 max-w-280 text-truncate" title="{{ $item['product']?->localized_name }}">
+                                            {{ $item['product']?->localized_name ?? translate('deleted_product') . ' #' . $item['product_id'] }}
                                         </div>
                                     </div>
                                 </td>

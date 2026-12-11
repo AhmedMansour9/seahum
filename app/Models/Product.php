@@ -328,6 +328,41 @@ class Product extends Model
         return $this->hasOne(WarehouseProductUnit::class, 'product_id');
     }
 
+    /**
+     * Adds the product name in the panel's current language as `localized_name`.
+     */
+    public function scopeWithLocalizedName(Builder $query): Builder
+    {
+        return $query->addSelect(['localized_name' => Translation::select('value')
+            ->whereColumn('translationable_id', 'products.id')
+            ->where('translationable_type', self::class)
+            ->where('locale', getDefaultLanguage())
+            ->where('key', 'name')
+            ->limit(1)]);
+    }
+
+    /**
+     * Matches the search against the stored name and every translated name.
+     */
+    public function scopeWhereNameLike(Builder $query, string $searchValue): Builder
+    {
+        return $query->where(function (Builder $query) use ($searchValue) {
+            $query->where('products.name', 'like', "%$searchValue%")
+                ->orWhereIn('products.id', Translation::select('translationable_id')
+                    ->where('translationable_type', self::class)
+                    ->where('key', 'name')
+                    ->where('value', 'like', "%$searchValue%"));
+        });
+    }
+
+    /**
+     * The name in the panel's language when the query used withLocalizedName, else the stored name.
+     */
+    public function getLocalizedNameAttribute(?string $localizedName): ?string
+    {
+        return $localizedName ?: $this->name;
+    }
+
     //old relation: sub_category
     public function subCategory(): BelongsTo
     {

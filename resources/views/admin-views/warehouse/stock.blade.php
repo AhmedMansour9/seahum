@@ -111,7 +111,7 @@
                                                  src="{{ getStorageImages(path: $product->thumbnail_full_url, type: 'backend-product') }}">
                                         </div>
                                         <div class="overflow-hidden">
-                                            <div class="fs-14 max-w-280 text-truncate" title="{{ $product->name }}">{{ $product->name }}</div>
+                                            <div class="fs-14 max-w-280 text-truncate" title="{{ $product->localized_name }}">{{ $product->localized_name }}</div>
                                             @if(!$product->status)
                                                 <div class="fs-12 text-body-light">{{ translate('hidden_on_website') }}</div>
                                             @endif
@@ -162,7 +162,7 @@
                                         </button>
                                         <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap"
                                                 data-bs-toggle="modal" data-bs-target="#warehouse-adjust-modal"
-                                                data-product-id="{{ $product->id }}" data-product-name="{{ $product->name }}"
+                                                data-product-id="{{ $product->id }}" data-product-name="{{ $product->localized_name }}"
                                                 data-quantity="{{ WarehouseStock::formatQuantity($quantity) }}" data-unit="{{ $unit->label() }}">
                                             {{ translate('waste_or_count') }}
                                         </button>
@@ -203,7 +203,7 @@
                         <select name="product_id" id="warehouse-stock-in-product" class="form-select" required>
                             <option value="">{{ translate('select_product') }}</option>
                             @foreach($products as $productOption)
-                                <option value="{{ $productOption->id }}" data-unit="{{ WarehouseUnit::ofProduct($productOption)->label() }}">{{ $productOption->name }}</option>
+                                <option value="{{ $productOption->id }}" data-unit="{{ WarehouseUnit::ofProduct($productOption)->label() }}">{{ $productOption->localized_name }}</option>
                             @endforeach
                         </select>
                     </div>
