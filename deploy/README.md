@@ -129,6 +129,10 @@ If `php` or `composer` are missing there, set absolute paths in `deploy/deploy.s
 10. **Queue** — `artisan queue:restart` so workers pick up the new code (no-op without workers).
 11. **Permissions** — `chmod -R ug+rwX storage/framework storage/logs bootstrap/cache`
     (narrow on purpose: recursing through `storage/app` uploads would add minutes per deploy).
+12. **Scheduler cron** — adds `* * * * * cd <app> && php artisan schedule:run` to the deploy
+    user's crontab when no `schedule:run` line for this path is there yet (only a warning when
+    `crontab` is missing). The scheduled jobs use `onOneServer()`, so a second cron entry
+    elsewhere cannot run them twice in the same minute.
 
 Any failing step aborts the deployment immediately (`set -Eeuo pipefail`, no `|| true` on
 deployment steps) and fails the GitHub Actions job. The job summary reports commit, branch,

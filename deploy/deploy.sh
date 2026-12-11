@@ -113,6 +113,27 @@ log "Fixing writable paths"
 # server belong to it, and chmod on them fails with "Operation not permitted".
 find storage/framework storage/logs bootstrap/cache -user "$(id -u)" -exec chmod ug+rwX {} +
 
+# The daily jobs in bootstrap/app.php (postponed orders at Cairo midnight) only run
+# when cron calls schedule:run every minute. Added once, only when this user's
+# crontab has no schedule:run line for the app yet; a missing crontab command
+# leaves a warning instead of failing the deployment.
+log "Ensuring the Laravel scheduler cron entry"
+if command -v crontab >/dev/null; then
+    CURRENT_CRONTAB="$(crontab -l 2>/dev/null || true)"
+    if printf '%s\n' "$CURRENT_CRONTAB" | grep -F "$APP_ROOT" | grep -qF "schedule:run"; then
+        echo "Scheduler cron entry already present."
+    else
+        SCHEDULER_CRON_LINE="* * * * * cd $APP_ROOT && $(command -v "$PHP_BIN") artisan schedule:run >> /dev/null 2>&1"
+        if printf '%s\n%s\n' "$CURRENT_CRONTAB" "$SCHEDULER_CRON_LINE" | sed '/^$/d' | crontab -; then
+            echo "Added: $SCHEDULER_CRON_LINE"
+        else
+            echo "WARNING: could not write the crontab; add this cron entry by hand: $SCHEDULER_CRON_LINE" >&2
+        fi
+    fi
+else
+    echo "WARNING: crontab not available; add this cron entry by hand: * * * * * cd $APP_ROOT && php artisan schedule:run" >&2
+fi
+
 log "Disabling maintenance mode"
 bring_application_up
 
