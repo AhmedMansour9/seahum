@@ -6,6 +6,7 @@ use App\Enums\DeliveryManAppRole;
 use App\Traits\DemoMaskingTrait;
 use App\Traits\StorageTrait;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\DB;
  * @property string $fcm_token
  * @property string $app_language
  * @property DeliveryManAppRole $app_role
+ * @property int|null $warehouse_id The branch the account works from; orders it delivers take their goods from there.
  */
 class DeliveryMan extends Model
 {
@@ -56,6 +58,7 @@ class DeliveryMan extends Model
         'fcm_token',
         'app_language',
         'app_role',
+        'warehouse_id',
     ];
 
     protected $casts = [
@@ -79,7 +82,13 @@ class DeliveryMan extends Model
         'fcm_token' => 'string',
         'app_language' => 'string',
         'app_role' => DeliveryManAppRole::class,
+        'warehouse_id' => 'integer',
     ];
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
 
     public function orders(): HasMany
     {

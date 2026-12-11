@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\DeliveryManAppRole;
+use App\Models\Warehouse;
 use App\Traits\CommonTrait;
 use App\Traits\FileManagerTrait;
 use Brian2694\Toastr\Facades\Toastr;
@@ -31,6 +32,7 @@ class DeliveryManService
             'identity_number' => $request['identity_number'],
             'identity_type' => $request['identity_type'],
             'app_role' => $addedBy == 'admin' ? ($request['app_role'] ?? DeliveryManAppRole::DeliveryMan->value) : DeliveryManAppRole::DeliveryMan->value,
+            'warehouse_id' => $addedBy == 'admin' ? ($request['warehouse_id'] ?? Warehouse::main()->orderBy('id')->value('id')) : null,
             'password' => bcrypt($request['password']),
             'created_at' => now(),
             'updated_at' => now(),

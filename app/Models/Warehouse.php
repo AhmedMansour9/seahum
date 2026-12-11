@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * A place that physically holds goods (the main warehouse or a branch fridge).
- * Orders that leave for delivery take their goods from the main warehouse.
+ * Orders that leave for delivery take their goods from the branch of their delivery man, else from the main warehouse.
  *
  * @property int $id
  * @property string $name
@@ -31,6 +31,11 @@ class Warehouse extends Model
     public function stocks(): HasMany
     {
         return $this->hasMany(WarehouseStock::class);
+    }
+
+    public function deliveryMen(): HasMany
+    {
+        return $this->hasMany(DeliveryMan::class);
     }
 
     public function scopeMain(Builder $query): Builder

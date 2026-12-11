@@ -26,7 +26,7 @@ class WarehouseController extends BaseController
     public function index(?Request $request, ?string $type = null): View
     {
         return view('admin-views.warehouse.warehouses', [
-            'warehouses' => $this->warehouseRepo->getList(orderBy: ['is_main' => 'desc', 'id' => 'asc'], relations: [], dataLimit: 'all')->loadCount('stocks'),
+            'warehouses' => $this->warehouseRepo->getList(orderBy: ['is_main' => 'desc', 'id' => 'asc'], relations: [], dataLimit: 'all')->loadCount(['stocks', 'deliveryMen']),
             'pendingReturnsCount' => $this->warehouseOrderService->countPendingReturns(),
         ]);
     }

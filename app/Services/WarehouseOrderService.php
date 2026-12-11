@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\Warehouse\WarehouseDispatchStatus;
 use App\Enums\Warehouse\WarehouseMovementType;
+use App\Models\DeliveryMan;
 use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\Product;
@@ -29,6 +30,20 @@ class WarehouseOrderService
         private readonly WarehouseStockService $warehouseStockService,
     )
     {
+    }
+
+    /**
+     * Staff may only send an order out for delivery once a delivery man (or a third party courier) has it,
+     * because the goods leave that delivery man's branch.
+     */
+    public function getDispatchBlockingMessage(Order $order, string $newStatus): ?string
+    {
+        $hasCourier = !empty($order['delivery_man_id']) || $order['delivery_type'] === 'third_party_delivery';
+        if ($newStatus === 'out_for_delivery' && $order['order_status'] !== 'out_for_delivery' && !$hasCourier) {
+            return translate('assign_a_delivery_man_before_sending_the_order_out_for_delivery');
+        }
+
+        return null;
     }
 
     /**
@@ -67,9 +82,20 @@ class WarehouseOrderService
         }
     }
 
+    /**
+     * The branch of the delivery man assigned to the order, else the main warehouse.
+     */
+    public function getOrderWarehouse(int $orderId): ?Warehouse
+    {
+        $deliveryManWarehouseId = DeliveryMan::whereKey(Order::where('id', $orderId)->select('delivery_man_id'))->value('warehouse_id');
+
+        return ($deliveryManWarehouseId ? Warehouse::find($deliveryManWarehouseId) : null)
+            ?? $this->warehouseStockService->getMainWarehouse();
+    }
+
     public function dispatchOrder(int $orderId, string $status): void
     {
-        $warehouse = $this->warehouseStockService->getMainWarehouse();
+        $warehouse = $this->getOrderWarehouse(orderId: $orderId);
         if (!$warehouse) {
             return;
         }
@@ -173,14 +199,23 @@ class WarehouseOrderService
     }
 
     /**
-     * What the confirmed orders need, compared with the main warehouse: the shortage is bought from the market.
+     * What the confirmed orders of this warehouse need, compared with its stock: the shortage is bought from the market.
+     * An order belongs to the branch of its delivery man; orders without one (or whose delivery man has no branch) to the main warehouse.
      *
      * @return Collection<int, array{product: ?Product, product_id: int, needed: float, in_stock: float, shortage: float, order_ids: array<int>}>
      */
     public function getShortages(Warehouse $warehouse): Collection
     {
+        $isMainWarehouse = $warehouse->id === $this->warehouseStockService->getMainWarehouse()?->id;
         $orderIds = Order::whereIn('order_status', self::AWAITING_DISPATCH_STATUSES)
             ->whereNotIn('id', WarehouseOrderDispatch::whereIn('status', [WarehouseDispatchStatus::Dispatched, WarehouseDispatchStatus::ReturnPending])->select('order_id'))
+            ->where(function ($query) use ($warehouse, $isMainWarehouse) {
+                $query->whereIn('delivery_man_id', DeliveryMan::where('warehouse_id', $warehouse->id)->select('id'));
+                if ($isMainWarehouse) {
+                    $query->orWhereNull('delivery_man_id')
+                        ->orWhereIn('delivery_man_id', DeliveryMan::whereNull('warehouse_id')->select('id'));
+                }
+            })
             ->pluck('id');
 
         $orderedLines = OrderDetail::without('storage')->whereIn('order_id', $orderIds)

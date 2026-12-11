@@ -49,6 +49,7 @@ class DeliveryManAddRequest extends FormRequest
                 isDisallowed: true
             ),
             'app_role' => ['nullable', Rule::in(DeliveryManAppRole::values())],
+            'warehouse_id' => 'nullable|integer|exists:warehouses,id',
             'password' => 'required|min:8|regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*\W)(?!.*\s).{8,}$/|same:confirm_password',
         ];
     }

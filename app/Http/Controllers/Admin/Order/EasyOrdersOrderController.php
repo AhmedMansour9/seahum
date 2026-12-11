@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Admin\Order;
 
+use App\Models\Order;
 use App\Services\EasyOrdersOrderEditService;
 use App\Services\EasyOrdersWebhookService;
+use App\Services\WarehouseOrderService;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -16,12 +18,18 @@ class EasyOrdersOrderController
     ) {
     }
 
-    public function updateStatus(Request $request): JsonResponse
+    public function updateStatus(Request $request, WarehouseOrderService $warehouseOrderService): JsonResponse
     {
         $validated = $request->validate([
             'id' => 'required|integer',
             'order_status' => 'required|string|in:' . implode(',', getOrderStatusList()),
         ]);
+
+        $currentOrder = Order::find($validated['id']);
+        $dispatchBlockingMessage = $currentOrder ? $warehouseOrderService->getDispatchBlockingMessage(order: $currentOrder, newStatus: $validated['order_status']) : null;
+        if ($dispatchBlockingMessage) {
+            return response()->json(['status' => 0, 'message' => $dispatchBlockingMessage]);
+        }
 
         $order = $this->easyOrdersWebhookService->updateAdminOrderStatus(
             orderId: $validated['id'],

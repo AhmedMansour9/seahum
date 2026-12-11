@@ -47,6 +47,7 @@ class DeliveryManUpdateRequest extends FormRequest
             ],
             'phone' => 'required|max:20|min:4',
             'app_role' => ['nullable', Rule::in(DeliveryManAppRole::values())],
+            'warehouse_id' => 'nullable|integer|exists:warehouses,id',
             'country_code' => 'required',
             'image' => getRulesStringForImageValidation(
                 rules: ['nullable', 'image'],

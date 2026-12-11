@@ -15,6 +15,7 @@ use App\Services\EasyOrdersWebhookService;
 use App\Services\OrderInvoicePdfService;
 use App\Services\OrderPaymentProofService;
 use App\Services\OrderStatusUpdateService;
+use App\Services\WarehouseOrderService;
 use App\Utils\Helpers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,6 +35,7 @@ class StaffOrderController extends Controller
         private readonly EasyOrdersWebhookService     $easyOrdersWebhookService,
         private readonly DeliveryManAssignmentService $deliveryManAssignmentService,
         private readonly OrderPaymentProofService     $orderPaymentProofService,
+        private readonly WarehouseOrderService        $warehouseOrderService,
     )
     {
     }
@@ -181,6 +183,11 @@ class StaffOrderController extends Controller
 
         $staff = $request['delivery_man'];
         if ($order['order_source'] === OrderSource::EasyOrders) {
+            $dispatchBlockingMessage = $this->warehouseOrderService->getDispatchBlockingMessage(order: $order, newStatus: $request['status']);
+            if ($dispatchBlockingMessage) {
+                return response()->json(['status' => 0, 'message' => $dispatchBlockingMessage]);
+            }
+
             $this->easyOrdersWebhookService->updateAdminOrderStatus(
                 orderId: $order['id'],
                 status: $request['status'],
