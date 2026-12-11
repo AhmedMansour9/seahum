@@ -99,6 +99,9 @@ use App\Http\Controllers\Admin\V2AdvancedSearchController;
 use App\Http\Controllers\Admin\V2SidebarPinController;
 use App\Http\Controllers\Admin\Vendor\VendorController;
 use App\Http\Controllers\Admin\VendorProductSaleReportController;
+use App\Http\Controllers\Admin\Warehouse\WarehouseController;
+use App\Http\Controllers\Admin\Warehouse\WarehouseOrderController;
+use App\Http\Controllers\Admin\Warehouse\WarehouseStockController;
 use App\Http\Controllers\FirebaseController;
 use App\Http\Controllers\SharedController;
 use Illuminate\Http\Request;
@@ -615,6 +618,27 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
                 Route::get('priority-setup', 'index')->name('priority-setup');
                 Route::post('priority-setup-config', 'updateConfig')->name('priority-setup-config');
             });
+        });
+    });
+
+    Route::group(['prefix' => 'warehouse', 'as' => 'warehouse.', 'middleware' => ['module:warehouse']], function () {
+        Route::controller(WarehouseStockController::class)->group(function () {
+            Route::get('/', 'index')->name('stock');
+            Route::post('stock-in', 'stockIn')->name('stock-in');
+            Route::post('adjust', 'adjust')->name('adjust');
+            Route::post('low-stock-alert', 'updateLowStockAlert')->name('low-stock-alert');
+            Route::get('movements', 'getMovementsView')->name('movements');
+        });
+        Route::controller(WarehouseOrderController::class)->group(function () {
+            Route::get('shortages', 'getShortagesView')->name('shortages');
+            Route::get('returns', 'getReturnsView')->name('returns');
+            Route::post('returns/{id}/confirm', 'confirmReturn')->name('returns.confirm');
+            Route::post('returns/{id}/not-returned', 'markNotReturned')->name('returns.not-returned');
+        });
+        Route::controller(WarehouseController::class)->group(function () {
+            Route::get('warehouses', 'index')->name('warehouses');
+            Route::post('warehouses', 'add')->name('warehouses.add');
+            Route::post('warehouses/{id}', 'update')->name('warehouses.update');
         });
     });
 

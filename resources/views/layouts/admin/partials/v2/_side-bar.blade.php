@@ -274,6 +274,45 @@
         </div>
     @endif
 
+    @if (Helpers::module_permission_check('warehouse'))
+        <div class="v2-ctx-section" data-section="warehouse">
+            <div class="v2-ctx-head"><div class="v2-ctx-title">{{ translate('warehouse') }}</div></div>
+            <div class="v2-ctx-group v2-is-pinned" style="display:none;">
+                <div class="v2-ctx-group-head"><span>{{ translate('pinned') }}</span></div>
+                <div class="v2-ctx-group-body"></div>
+            </div>
+
+            <div class="v2-ctx-group">
+                <div class="v2-ctx-group-head"><span>{{ translate('warehouse') }}</span></div>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse') ? 'v2-is-active' : '' }}" data-item="warehouse-stock" href="{{ route('admin.warehouse.stock') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('warehouse_stock') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-stock" aria-label="Pin"></button></div>
+                </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/shortages') ? 'v2-is-active' : '' }}" data-item="warehouse-shortages" href="{{ route('admin.warehouse.shortages') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('confirmed_orders_shortages') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-shortages" aria-label="Pin"></button></div>
+                </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/returns') ? 'v2-is-active' : '' }}" data-item="warehouse-returns" href="{{ route('admin.warehouse.returns') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('returns_to_confirm') }}</span></span>
+                    <div class="v2-nav-right">
+                        @if (($sidebarWarehousePendingReturns ?? 0) > 0)
+                            <span data-v2-tag="danger">{{ $sidebarWarehousePendingReturns }}</span>
+                        @endif
+                        <button class="v2-pin-btn" type="button" data-pin="warehouse-returns" aria-label="Pin"></button>
+                    </div>
+                </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/movements') ? 'v2-is-active' : '' }}" data-item="warehouse-movements" href="{{ route('admin.warehouse.movements') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('stock_movements') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-movements" aria-label="Pin"></button></div>
+                </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/warehouses') ? 'v2-is-active' : '' }}" data-item="warehouse-list" href="{{ route('admin.warehouse.warehouses') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('warehouses') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-list" aria-label="Pin"></button></div>
+                </a>
+            </div>
+        </div>
+    @endif
+
     {{-- ================= AUCTION ================= --}}
     @if ($v2Auction)
         <div class="v2-ctx-section" data-section="auction">

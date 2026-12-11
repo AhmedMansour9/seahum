@@ -3,6 +3,7 @@
     $v2HasHome     = true;
     $v2HasCatalog  = Helpers::module_permission_check('catalog');
     $v2HasOrders   = Helpers::module_permission_check('orders');
+    $v2HasWarehouse = Helpers::module_permission_check('warehouse');
     $v2HasAuction  = function_exists('getCheckAddonPublishedStatus') && getCheckAddonPublishedStatus(moduleName: 'Auction');
     $v2HasMarketing = Helpers::module_permission_check('marketing');
     $v2HasPeople   = Helpers::module_permission_check('people');
@@ -40,6 +41,16 @@
                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M6 8h12l-1 11.2a1 1 0 0 1-1 .8H8a1 1 0 0 1-1-.8L6 8Z"/>
                     <path d="M9 8V6a3 3 0 0 1 6 0v2"/>
+                </svg>
+            </button>
+        @endif
+
+        @if ($v2HasWarehouse)
+            <button class="v2-rail-btn" type="button" data-section="warehouse" data-label="{{ translate('warehouse') }}" aria-label="{{ translate('warehouse') }}">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 9.5 12 4l9 5.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5Z"/>
+                    <path d="M7 21v-8h10v8M7 17h10"/>
                 </svg>
             </button>
         @endif

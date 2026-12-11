@@ -3,13 +3,15 @@
 namespace App\Models\Builders;
 
 use App\Services\OrderActivityLogService;
+use App\Services\WarehouseOrderService;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Every order update in the app goes through here, both Order::where(...)->update([...]) calls
- * and model saves, so changes to tracked fields are logged with who made them. The affected
- * rows are read just before the update to know the old values.
+ * and model saves, so changes to tracked fields are logged with who made them, and order status
+ * changes move goods in and out of the warehouse. The affected rows are read just before the
+ * update to know the old values.
  */
 class OrderQueryBuilder extends Builder
 {
@@ -33,6 +35,9 @@ class OrderQueryBuilder extends Builder
 
         if ($affectedRows > 0) {
             $activityLog->recordChanges(ordersBefore: $ordersBefore, values: $trackedValues);
+            if (isset($trackedValues['order_status'])) {
+                app(WarehouseOrderService::class)->followOrderStatusChanges(ordersBefore: $ordersBefore, newStatus: (string)$trackedValues['order_status']);
+            }
         }
 
         return $affectedRows;

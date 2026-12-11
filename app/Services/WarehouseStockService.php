@@ -1,0 +1,193 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\Warehouse\WarehouseMovementType;
+use App\Models\Product;
+use App\Models\Warehouse;
+use App\Models\WarehouseStock;
+use App\Models\WarehouseStockMovement;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Warehouse quantities, kept apart from the products' own current_stock: every change goes through a movement.
+ * Quantities are kilograms; one ordered piece counts as one kilogram.
+ */
+class WarehouseStockService
+{
+    public const STOCK_FILTER_LOW = 'low';
+    public const STOCK_FILTER_NEGATIVE = 'negative';
+    public const STOCK_FILTER_AVAILABLE = 'available';
+
+    public function getMainWarehouse(): ?Warehouse
+    {
+        return Warehouse::main()->orderBy('id')->first();
+    }
+
+    /**
+     * Every physical product of the store with its quantity in the warehouse (zero when it never had a movement).
+     */
+    public function getStockList(Warehouse $warehouse, ?string $searchValue = null, ?string $stockFilter = null, int|string $dataLimit = DEFAULT_DATA_LIMIT): LengthAwarePaginator
+    {
+        $quantity = DB::raw('COALESCE(warehouse_stocks.quantity, 0)');
+        $lowStockAlert = DB::raw('COALESCE(warehouse_stocks.low_stock_alert, 0)');
+
+        return Product::withoutGlobalScopes()
+            ->leftJoin('warehouse_stocks', function ($join) use ($warehouse) {
+                $join->on('warehouse_stocks.product_id', '=', 'products.id')
+                    ->where('warehouse_stocks.warehouse_id', $warehouse->id);
+            })
+            ->where('products.product_type', 'physical')
+            ->when($searchValue, fn ($query) => $query->where('products.name', 'like', "%$searchValue%"))
+            ->when($stockFilter === self::STOCK_FILTER_LOW, function ($query) use ($quantity, $lowStockAlert) {
+                return $query->where(function ($query) use ($quantity, $lowStockAlert) {
+                    $query->where($quantity, '<', 0)
+                        ->orWhere(fn ($query) => $query->where($lowStockAlert, '>', 0)->whereColumn($quantity, '<=', $lowStockAlert));
+                });
+            })
+            ->when($stockFilter === self::STOCK_FILTER_NEGATIVE, fn ($query) => $query->where($quantity, '<', 0))
+            ->when($stockFilter === self::STOCK_FILTER_AVAILABLE, fn ($query) => $query->where($quantity, '>', 0))
+            ->select([
+                'products.id',
+                'products.name',
+                'products.thumbnail',
+                'products.thumbnail_storage_type',
+                'products.status',
+                DB::raw('COALESCE(warehouse_stocks.quantity, 0) as warehouse_quantity'),
+                DB::raw('COALESCE(warehouse_stocks.low_stock_alert, 0) as warehouse_low_stock_alert'),
+            ])
+            ->orderBy('products.name')
+            ->paginate($dataLimit)
+            ->appends(['searchValue' => $searchValue, 'stock_filter' => $stockFilter, 'warehouse_id' => $warehouse->id]);
+    }
+
+    /**
+     * @return array{available_products: int, low_stock_products: int, negative_products: int, total_quantity: float}
+     */
+    public function getSummary(Warehouse $warehouse): array
+    {
+        $stocks = WarehouseStock::where('warehouse_id', $warehouse->id);
+
+        return [
+            'available_products' => (clone $stocks)->where('quantity', '>', 0)->count(),
+            'low_stock_products' => $this->countLowStock(warehouse: $warehouse),
+            'negative_products' => (clone $stocks)->where('quantity', '<', 0)->count(),
+            'total_quantity' => (float)(clone $stocks)->where('quantity', '>', 0)->sum('quantity'),
+        ];
+    }
+
+    /**
+     * Products below their alert level or below zero.
+     */
+    public function countLowStock(Warehouse $warehouse): int
+    {
+        return WarehouseStock::where('warehouse_id', $warehouse->id)
+            ->where(function ($query) {
+                $query->where('quantity', '<', 0)
+                    ->orWhere(fn ($query) => $query->where('low_stock_alert', '>', 0)->whereColumn('quantity', '<=', 'low_stock_alert'));
+            })
+            ->count();
+    }
+
+    public function getQuantity(Warehouse|int $warehouse, int $productId): float
+    {
+        $warehouseId = $warehouse instanceof Warehouse ? $warehouse->id : $warehouse;
+        return (float)WarehouseStock::where(['warehouse_id' => $warehouseId, 'product_id' => $productId])->value('quantity');
+    }
+
+    public function addStock(Warehouse $warehouse, int $productId, float $quantity, ?float $unitCost, string $movementDate, ?string $note, ?int $adminId): WarehouseStockMovement
+    {
+        return $this->applyMovement(
+            warehouseId: $warehouse->id,
+            productId: $productId,
+            type: WarehouseMovementType::StockIn,
+            quantityChange: $quantity,
+            adminId: $adminId,
+            unitCost: $unitCost,
+            note: $note,
+            movementDate: $movementDate,
+        );
+    }
+
+    public function recordWaste(Warehouse $warehouse, int $productId, float $quantity, ?string $note, ?int $adminId): WarehouseStockMovement
+    {
+        return $this->applyMovement(
+            warehouseId: $warehouse->id,
+            productId: $productId,
+            type: WarehouseMovementType::Waste,
+            quantityChange: -$quantity,
+            adminId: $adminId,
+            note: $note,
+        );
+    }
+
+    /**
+     * Sets the quantity to what was physically counted; the movement keeps the difference.
+     */
+    public function recordStockCount(Warehouse $warehouse, int $productId, float $countedQuantity, ?string $note, ?int $adminId): WarehouseStockMovement
+    {
+        return DB::transaction(function () use ($warehouse, $productId, $countedQuantity, $note, $adminId) {
+            $stock = $this->getLockedStock(warehouseId: $warehouse->id, productId: $productId);
+            return $this->applyMovement(
+                warehouseId: $warehouse->id,
+                productId: $productId,
+                type: WarehouseMovementType::StockCount,
+                quantityChange: round($countedQuantity - $stock->quantity, 3),
+                adminId: $adminId,
+                note: $note,
+            );
+        });
+    }
+
+    public function updateLowStockAlert(Warehouse $warehouse, int $productId, float $lowStockAlert): void
+    {
+        WarehouseStock::updateOrCreate(
+            ['warehouse_id' => $warehouse->id, 'product_id' => $productId],
+            ['low_stock_alert' => $lowStockAlert],
+        );
+    }
+
+    public function applyMovement(
+        int                   $warehouseId,
+        int                   $productId,
+        WarehouseMovementType $type,
+        float                 $quantityChange,
+        ?int                  $orderId = null,
+        ?int                  $adminId = null,
+        ?float                $unitCost = null,
+        ?string               $note = null,
+        ?string               $movementDate = null,
+    ): WarehouseStockMovement
+    {
+        return DB::transaction(function () use ($warehouseId, $productId, $type, $quantityChange, $orderId, $adminId, $unitCost, $note, $movementDate) {
+            $stock = $this->getLockedStock(warehouseId: $warehouseId, productId: $productId);
+            $stock->quantity = round($stock->quantity + $quantityChange, 3);
+            $stock->save();
+
+            return WarehouseStockMovement::create([
+                'warehouse_id' => $warehouseId,
+                'product_id' => $productId,
+                'type' => $type,
+                'quantity' => $quantityChange,
+                'balance_after' => $stock->quantity,
+                'unit_cost' => $unitCost,
+                'order_id' => $orderId,
+                'admin_id' => $adminId,
+                'note' => $note,
+                'movement_date' => $movementDate ?? now()->toDateString(),
+            ]);
+        });
+    }
+
+    private function getLockedStock(int $warehouseId, int $productId): WarehouseStock
+    {
+        WarehouseStock::insertOrIgnore([
+            'warehouse_id' => $warehouseId,
+            'product_id' => $productId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        return WarehouseStock::where(['warehouse_id' => $warehouseId, 'product_id' => $productId])->lockForUpdate()->first();
+    }
+}
