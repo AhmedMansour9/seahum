@@ -47,9 +47,8 @@ class StaffNotificationService
      */
     public function notifyPostponedOrdersDueToday(): int
     {
-        $dueTodayCount = Order::postponed()
+        $dueTodayCount = Order::postponedToToday()
             ->where('order_type', 'default_type')
-            ->whereDate('scheduled_for', now(config('order_regions.timezone'))->toDateString())
             ->count();
         if ($dueTodayCount === 0) {
             return 0;

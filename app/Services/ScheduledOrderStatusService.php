@@ -17,15 +17,14 @@ class ScheduledOrderStatusService
     }
 
     /**
-     * The orders the postponed filter shows for today, except those already confirmed; run at the start of the Cairo day.
+     * Open orders postponed to today, except those already confirmed; run at the start of the Cairo day.
      *
      * @return Collection<int, Order>
      */
     public function getOrdersToStartToday(): Collection
     {
-        return Order::postponed()
+        return Order::postponedToToday()
             ->where('order_type', 'default_type')
-            ->whereDate('scheduled_for', now(config('order_regions.timezone'))->toDateString())
             ->where('order_status', '!=', 'confirmed')
             ->get();
     }

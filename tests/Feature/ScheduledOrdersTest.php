@@ -54,13 +54,16 @@ class ScheduledOrdersTest extends TestCase
         ]);
     }
 
-    public function test_postponed_scope_returns_only_open_orders_with_a_scheduled_day(): void
+    public function test_postponed_scope_returns_only_open_orders_whose_day_has_not_come(): void
     {
-        $postponedPending = $this->createOrder(status: 'pending', scheduledFor: '2026-11-16');
-        $postponedConfirmed = $this->createOrder(status: 'confirmed', scheduledFor: '2026-11-17');
+        $cairoToday = now(config('order_regions.timezone'));
+        $postponedPending = $this->createOrder(status: 'pending', scheduledFor: $cairoToday->copy()->addDay()->format('Y-m-d'));
+        $postponedConfirmed = $this->createOrder(status: 'confirmed', scheduledFor: $cairoToday->copy()->addDays(2)->format('Y-m-d'));
+        $this->createOrder(status: 'processing', scheduledFor: $cairoToday->format('Y-m-d'));
+        $this->createOrder(status: 'pending', scheduledFor: $cairoToday->copy()->subDay()->format('Y-m-d'));
         $this->createOrder(status: 'pending', scheduledFor: null);
-        $this->createOrder(status: 'delivered', scheduledFor: '2026-11-12');
-        $this->createOrder(status: 'canceled', scheduledFor: '2026-11-12');
+        $this->createOrder(status: 'delivered', scheduledFor: $cairoToday->copy()->addDay()->format('Y-m-d'));
+        $this->createOrder(status: 'canceled', scheduledFor: $cairoToday->copy()->addDay()->format('Y-m-d'));
 
         $ids = Order::postponed()->orderBy('id')->pluck('id')->all();
 
@@ -90,7 +93,7 @@ class ScheduledOrdersTest extends TestCase
 
     public function test_staff_postponed_count_ignores_status_and_postponed_filters(): void
     {
-        $this->createOrder(status: 'pending', scheduledFor: '2026-11-16');
+        $this->createOrder(status: 'pending', scheduledFor: now(config('order_regions.timezone'))->addDay()->format('Y-m-d'));
         $this->createOrder(status: 'pending', scheduledFor: null);
         $this->createOrder(status: 'delivered', scheduledFor: '2026-11-12');
         $service = app(DeliveryAppStaffService::class);
@@ -217,7 +220,7 @@ class ScheduledOrdersTest extends TestCase
     public function test_postponed_and_governorates_counters_cover_every_date(): void
     {
         $lastMonth = now()->subMonth();
-        DB::table('orders')->insert(['scheduled_for' => '2026-11-16', 'order_status' => 'pending', 'updated_at' => $lastMonth]);
+        DB::table('orders')->insert(['scheduled_for' => now(config('order_regions.timezone'))->addWeek()->format('Y-m-d'), 'order_status' => 'pending', 'updated_at' => $lastMonth]);
         DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'confirmed', 'updated_at' => $lastMonth]);
         DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'delivered', 'updated_at' => $lastMonth]);
         DB::table('orders')->insert(['order_status' => 'pending', 'updated_at' => now()]);

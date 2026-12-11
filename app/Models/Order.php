@@ -79,6 +79,8 @@ class Order extends Model
 {
     use DemoMaskingTrait;
 
+    private const OPEN_ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'out_for_delivery'];
+
     protected $fillable = [
         'id',
         'customer_id',
@@ -273,15 +275,28 @@ class Order extends Model
     }
 
     /**
-     * Orders the customer asked to receive on a later day and that are still open.
+     * Open orders the customer asked to receive on a later day that has not come yet.
+     * On their day they leave the postponed filter; the date is kept for the card hint.
      *
      * @param Builder<Order> $query
      * @return Builder<Order>
      */
     public function scopePostponed(Builder $query): Builder
     {
-        return $query->whereNotNull('scheduled_for')
-            ->whereIn('order_status', ['pending', 'confirmed', 'processing', 'out_for_delivery']);
+        return $query->whereDate('scheduled_for', '>', now(config('order_regions.timezone'))->toDateString())
+            ->whereIn('order_status', self::OPEN_ORDER_STATUSES);
+    }
+
+    /**
+     * Open orders postponed to today (Cairo day).
+     *
+     * @param Builder<Order> $query
+     * @return Builder<Order>
+     */
+    public function scopePostponedToToday(Builder $query): Builder
+    {
+        return $query->whereDate('scheduled_for', now(config('order_regions.timezone'))->toDateString())
+            ->whereIn('order_status', self::OPEN_ORDER_STATUSES);
     }
 
     /**
