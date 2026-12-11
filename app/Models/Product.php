@@ -320,6 +320,14 @@ class Product extends Model
         return $this->hasMany(WarehouseProductComponent::class, 'product_id');
     }
 
+    /**
+     * The unit the warehouse counts this product in; none means kilograms.
+     */
+    public function warehouseUnit(): HasOne
+    {
+        return $this->hasOne(WarehouseProductUnit::class, 'product_id');
+    }
+
     //old relation: sub_category
     public function subCategory(): BelongsTo
     {

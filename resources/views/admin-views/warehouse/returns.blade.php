@@ -1,4 +1,5 @@
 @php
+    use App\Enums\Warehouse\WarehouseUnit;
     use App\Models\WarehouseStock;
 @endphp
 @extends('layouts.admin.app')
@@ -41,7 +42,7 @@
                                 <td>
                                     <ul class="list-unstyled mb-0">
                                         @foreach($pendingReturn['items'] as $item)
-                                            <li>{{ $item['product']?->name ?? translate('deleted_product') }} — <span dir="ltr">{{ WarehouseStock::formatQuantity($item['quantity']) }}</span> {{ translate('kg') }}</li>
+                                            <li>{{ $item['product']?->name ?? translate('deleted_product') }} — <span dir="ltr">{{ WarehouseStock::formatQuantity($item['quantity']) }}</span> {{ WarehouseUnit::ofProduct($item['product'])->label() }}</li>
                                         @endforeach
                                     </ul>
                                 </td>

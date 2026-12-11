@@ -628,6 +628,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::post('stock-in', 'stockIn')->name('stock-in');
             Route::post('adjust', 'adjust')->name('adjust');
             Route::post('low-stock-alert', 'updateLowStockAlert')->name('low-stock-alert');
+            Route::post('unit', 'updateUnit')->name('unit');
             Route::get('movements', 'getMovementsView')->name('movements');
         });
         Route::controller(WarehouseOrderController::class)->group(function () {

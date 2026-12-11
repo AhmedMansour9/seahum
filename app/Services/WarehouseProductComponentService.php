@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\WarehouseProductComponent;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,11 @@ use Illuminate\Support\Facades\DB;
 class WarehouseProductComponentService
 {
     public const OFFERS_CATEGORY_SLUG = 'boxes-offers';
+
+    /**
+     * Product names that mark an offer or a box wherever its category is.
+     */
+    public const OFFER_NAME_PREFIXES = ['عرض', 'بوكس'];
 
     /**
      * Turns ordered quantities into warehouse quantities: an offer becomes its components, any other product stays as it is.
@@ -55,24 +61,22 @@ class WarehouseProductComponentService
     }
 
     /**
-     * The offers category plus every product that already has components, with their components loaded.
+     * Offers (see whereOffer) plus every product that already has components, with their components loaded.
      */
     public function getOfferList(?string $searchValue, bool $onlyUndefined, int|string $dataLimit): LengthAwarePaginator
     {
-        $offersCategoryId = $this->getOffersCategoryId();
-
         return Product::withoutGlobalScopes()
-            ->where(function ($query) use ($searchValue, $offersCategoryId) {
+            ->where(function ($query) use ($searchValue) {
                 if ($searchValue) {
                     $query->where('name', 'like', "%$searchValue%");
                     return;
                 }
                 $query->whereIn('id', WarehouseProductComponent::select('product_id'))
-                    ->when($offersCategoryId, fn ($query) => $query->orWhere('category_id', $offersCategoryId));
+                    ->orWhere(fn ($query) => $this->whereOffer(query: $query));
             })
             ->when($onlyUndefined, fn ($query) => $query->whereNotIn('id', WarehouseProductComponent::select('product_id')))
             ->withCount('warehouseComponents')
-            ->with(['warehouseComponents.componentProduct:id,name'])
+            ->with(['warehouseComponents.componentProduct:id,name', 'warehouseComponents.componentProduct.warehouseUnit'])
             ->orderBy('name')
             ->paginate($dataLimit, ['id', 'name', 'thumbnail', 'thumbnail_storage_type', 'status'])
             ->appends(['searchValue' => $searchValue, 'undefined' => $onlyUndefined ? 1 : null]);
@@ -80,15 +84,24 @@ class WarehouseProductComponentService
 
     public function countUndefinedOffers(): int
     {
-        $offersCategoryId = $this->getOffersCategoryId();
-        if (!$offersCategoryId) {
-            return 0;
-        }
-
         return Product::withoutGlobalScopes()
-            ->where('category_id', $offersCategoryId)
+            ->where(fn ($query) => $this->whereOffer(query: $query))
             ->whereNotIn('id', WarehouseProductComponent::select('product_id'))
             ->count();
+    }
+
+    /**
+     * An offer is a product of the offers category or one whose name starts with an offer word.
+     *
+     * @param Builder<Product> $query
+     */
+    private function whereOffer(Builder $query): void
+    {
+        $offersCategoryId = $this->getOffersCategoryId();
+        $query->when($offersCategoryId, fn ($query) => $query->orWhere('category_id', $offersCategoryId));
+        foreach (self::OFFER_NAME_PREFIXES as $namePrefix) {
+            $query->orWhere('name', 'like', $namePrefix . '%');
+        }
     }
 
     /**
@@ -120,6 +133,7 @@ class WarehouseProductComponentService
         return Product::withoutGlobalScopes()
             ->where('product_type', 'physical')
             ->whereNotIn('id', WarehouseProductComponent::select('product_id'))
+            ->with('warehouseUnit')
             ->orderBy('name')
             ->get(['id', 'name']);
     }

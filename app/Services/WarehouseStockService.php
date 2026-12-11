@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Enums\Warehouse\WarehouseMovementType;
+use App\Enums\Warehouse\WarehouseUnit;
 use App\Models\Product;
 use App\Models\Warehouse;
 use App\Models\WarehouseProductComponent;
+use App\Models\WarehouseProductUnit;
 use App\Models\WarehouseStock;
 use App\Models\WarehouseStockMovement;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -13,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Warehouse quantities, kept apart from the products' own current_stock: every change goes through a movement.
- * Quantities are kilograms; one ordered piece counts as one kilogram.
+ * Quantities are in the product's warehouse unit (kilograms unless set to pieces); one ordered piece counts as one unit.
  */
 class WarehouseStockService
 {
@@ -39,6 +41,7 @@ class WarehouseStockService
                 $join->on('warehouse_stocks.product_id', '=', 'products.id')
                     ->where('warehouse_stocks.warehouse_id', $warehouse->id);
             })
+            ->leftJoin('warehouse_product_units', 'warehouse_product_units.product_id', '=', 'products.id')
             ->where('products.product_type', 'physical')
             ->whereNotIn('products.id', WarehouseProductComponent::select('product_id'))
             ->when($searchValue, fn ($query) => $query->where('products.name', 'like', "%$searchValue%"))
@@ -58,6 +61,7 @@ class WarehouseStockService
                 'products.status',
                 DB::raw('COALESCE(warehouse_stocks.quantity, 0) as warehouse_quantity'),
                 DB::raw('COALESCE(warehouse_stocks.low_stock_alert, 0) as warehouse_low_stock_alert'),
+                DB::raw("COALESCE(warehouse_product_units.unit, '" . WarehouseUnit::Kilogram->value . "') as warehouse_unit"),
             ])
             ->orderBy('products.name')
             ->paginate($dataLimit)
@@ -65,7 +69,7 @@ class WarehouseStockService
     }
 
     /**
-     * @return array{available_products: int, low_stock_products: int, negative_products: int, total_quantity: float}
+     * @return array{available_products: int, low_stock_products: int, negative_products: int, total_kilograms: float}
      */
     public function getSummary(Warehouse $warehouse): array
     {
@@ -75,8 +79,15 @@ class WarehouseStockService
             'available_products' => (clone $stocks)->where('quantity', '>', 0)->count(),
             'low_stock_products' => $this->countLowStock(warehouse: $warehouse),
             'negative_products' => (clone $stocks)->where('quantity', '<', 0)->count(),
-            'total_quantity' => (float)(clone $stocks)->where('quantity', '>', 0)->sum('quantity'),
+            'total_kilograms' => (float)(clone $stocks)->where('quantity', '>', 0)
+                ->whereNotIn('product_id', WarehouseProductUnit::where('unit', WarehouseUnit::Piece)->select('product_id'))
+                ->sum('quantity'),
         ];
+    }
+
+    public function setUnit(int $productId, WarehouseUnit $unit): void
+    {
+        WarehouseProductUnit::updateOrCreate(['product_id' => $productId], ['unit' => $unit]);
     }
 
     /**

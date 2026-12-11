@@ -21,6 +21,7 @@ trait InteractsWithWarehouse
         'database/migrations/2026_12_11_100003_create_warehouse_order_dispatches_table.php',
         'database/migrations/2026_12_12_100000_add_warehouse_id_to_delivery_men_table.php',
         'database/migrations/2026_12_12_110000_create_warehouse_product_components_table.php',
+        'database/migrations/2026_12_12_120000_create_warehouse_product_units_table.php',
     ];
 
     private function createWarehouseTables(): void

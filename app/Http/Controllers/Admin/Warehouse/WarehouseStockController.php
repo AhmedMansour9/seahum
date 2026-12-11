@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Contracts\Repositories\WarehouseStockMovementRepositoryInterface;
 use App\Enums\Warehouse\WarehouseMovementType;
+use App\Enums\Warehouse\WarehouseUnit;
 use App\Http\Controllers\BaseController;
 use App\Http\Requests\Admin\WarehouseLowStockAlertRequest;
+use App\Http\Requests\Admin\WarehouseProductUnitRequest;
 use App\Http\Requests\Admin\WarehouseStockAdjustRequest;
 use App\Http\Requests\Admin\WarehouseStockInRequest;
 use App\Models\Warehouse;
@@ -92,6 +94,13 @@ class WarehouseStockController extends BaseController
         return back();
     }
 
+    public function updateUnit(WarehouseProductUnitRequest $request): RedirectResponse
+    {
+        $this->warehouseStockService->setUnit(productId: (int)$request['product_id'], unit: WarehouseUnit::from($request['unit']));
+        ToastMagic::success(translate('warehouse_unit_updated'));
+        return back();
+    }
+
     public function updateLowStockAlert(WarehouseLowStockAlertRequest $request): RedirectResponse
     {
         $this->warehouseStockService->updateLowStockAlert(
@@ -116,7 +125,7 @@ class WarehouseStockController extends BaseController
             'movements' => $this->warehouseStockMovementRepo->getListWhere(
                 orderBy: ['id' => 'desc'],
                 filters: $filters,
-                relations: ['warehouse:id,name', 'product:id,name', 'admin:id,name'],
+                relations: ['warehouse:id,name', 'product:id,name', 'product.warehouseUnit', 'admin:id,name'],
                 dataLimit: getWebConfig(name: 'pagination_limit'),
             ),
             'filters' => $filters,
