@@ -46,6 +46,18 @@ class WarehouseAdminTest extends TestCase
         $this->assertSame(3.5, $warehouseStockService->getSummary(warehouse: $this->mainWarehouse())['total_kilograms']);
     }
 
+    public function test_stock_list_shows_and_searches_the_arabic_product_name(): void
+    {
+        session(['local' => 'eg']);
+        $this->createProduct('Black Russian Caviar 50g', arabicName: 'كافيار روسي أسود 50 جرام');
+        $this->createProduct('Sardines', arabicName: 'سردين');
+
+        $products = app(WarehouseStockService::class)->getStockList(warehouse: $this->mainWarehouse(), searchValue: 'كافيار')->items();
+
+        $this->assertCount(1, $products);
+        $this->assertSame('كافيار روسي أسود 50 جرام', $products[0]->localized_name);
+    }
+
     public function test_unit_must_be_kilogram_or_piece(): void
     {
         $caviarTin = $this->createProduct('Caviar 50 g');

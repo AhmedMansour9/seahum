@@ -29,7 +29,7 @@
                         <select name="product_id" class="form-select w-auto max-w-280" aria-label="{{ translate('product') }}">
                             <option value="">{{ translate('all_products') }}</option>
                             @foreach($products as $productOption)
-                                <option value="{{ $productOption->id }}" {{ (string)$filters['product_id'] === (string)$productOption->id ? 'selected' : '' }}>{{ $productOption->name }}</option>
+                                <option value="{{ $productOption->id }}" {{ (string)$filters['product_id'] === (string)$productOption->id ? 'selected' : '' }}>{{ $productOption->localized_name }}</option>
                             @endforeach
                         </select>
                         <select name="type" class="form-select w-auto" aria-label="{{ translate('type') }}">
@@ -64,7 +64,7 @@
                                     <div class="fs-12 text-body-light" dir="ltr">{{ $movement->created_at?->format('h:i A') }}</div>
                                 </td>
                                 <td>
-                                    <div class="max-w-200 text-truncate" title="{{ $movement->product?->name }}">{{ $movement->product?->name ?? translate('deleted_product') }}</div>
+                                    <div class="max-w-200 text-truncate" title="{{ $movement->product?->localized_name }}">{{ $movement->product?->localized_name ?? translate('deleted_product') }}</div>
                                     @if($warehouses->count() > 1)
                                         <div class="fs-12 text-body-light">{{ $movement->warehouse?->name }}</div>
                                     @endif

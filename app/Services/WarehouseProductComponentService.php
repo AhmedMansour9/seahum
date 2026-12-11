@@ -68,7 +68,7 @@ class WarehouseProductComponentService
         return Product::withoutGlobalScopes()
             ->where(function ($query) use ($searchValue) {
                 if ($searchValue) {
-                    $query->where('name', 'like', "%$searchValue%");
+                    $query->whereNameLike(searchValue: $searchValue);
                     return;
                 }
                 $query->whereIn('id', WarehouseProductComponent::select('product_id'))
@@ -76,9 +76,14 @@ class WarehouseProductComponentService
             })
             ->when($onlyUndefined, fn ($query) => $query->whereNotIn('id', WarehouseProductComponent::select('product_id')))
             ->withCount('warehouseComponents')
-            ->with(['warehouseComponents.componentProduct:id,name', 'warehouseComponents.componentProduct.warehouseUnit'])
-            ->orderBy('name')
-            ->paginate($dataLimit, ['id', 'name', 'thumbnail', 'thumbnail_storage_type', 'status'])
+            ->with([
+                'warehouseComponents.componentProduct' => fn ($query) => $query->select(['products.id', 'products.name'])->withLocalizedName(),
+                'warehouseComponents.componentProduct.warehouseUnit',
+            ])
+            ->select(['products.id', 'products.name', 'products.thumbnail', 'products.thumbnail_storage_type', 'products.status'])
+            ->withLocalizedName()
+            ->orderByRaw('COALESCE(localized_name, products.name)')
+            ->paginate($dataLimit)
             ->appends(['searchValue' => $searchValue, 'undefined' => $onlyUndefined ? 1 : null]);
     }
 
@@ -134,8 +139,10 @@ class WarehouseProductComponentService
             ->where('product_type', 'physical')
             ->whereNotIn('id', WarehouseProductComponent::select('product_id'))
             ->with('warehouseUnit')
-            ->orderBy('name')
-            ->get(['id', 'name']);
+            ->select(['products.id', 'products.name'])
+            ->withLocalizedName()
+            ->orderByRaw('COALESCE(localized_name, products.name)')
+            ->get();
     }
 
     private function getOffersCategoryId(): ?int

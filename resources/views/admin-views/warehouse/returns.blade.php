@@ -42,7 +42,7 @@
                                 <td>
                                     <ul class="list-unstyled mb-0">
                                         @foreach($pendingReturn['items'] as $item)
-                                            <li>{{ $item['product']?->name ?? translate('deleted_product') }} — <span dir="ltr">{{ WarehouseStock::formatQuantity($item['quantity']) }}</span> {{ WarehouseUnit::ofProduct($item['product'])->label() }}</li>
+                                            <li>{{ $item['product']?->localized_name ?? translate('deleted_product') }} — <span dir="ltr">{{ WarehouseStock::formatQuantity($item['quantity']) }}</span> {{ WarehouseUnit::ofProduct($item['product'])->label() }}</li>
                                         @endforeach
                                     </ul>
                                 </td>

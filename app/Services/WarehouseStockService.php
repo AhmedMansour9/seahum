@@ -44,7 +44,7 @@ class WarehouseStockService
             ->leftJoin('warehouse_product_units', 'warehouse_product_units.product_id', '=', 'products.id')
             ->where('products.product_type', 'physical')
             ->whereNotIn('products.id', WarehouseProductComponent::select('product_id'))
-            ->when($searchValue, fn ($query) => $query->where('products.name', 'like', "%$searchValue%"))
+            ->when($searchValue, fn ($query) => $query->whereNameLike(searchValue: $searchValue))
             ->when($stockFilter === self::STOCK_FILTER_LOW, function ($query) use ($quantity, $lowStockAlert) {
                 return $query->where(function ($query) use ($quantity, $lowStockAlert) {
                     $query->where($quantity, '<', 0)
@@ -63,7 +63,8 @@ class WarehouseStockService
                 DB::raw('COALESCE(warehouse_stocks.low_stock_alert, 0) as warehouse_low_stock_alert'),
                 DB::raw("COALESCE(warehouse_product_units.unit, '" . WarehouseUnit::Kilogram->value . "') as warehouse_unit"),
             ])
-            ->orderBy('products.name')
+            ->withLocalizedName()
+            ->orderByRaw('COALESCE(localized_name, products.name)')
             ->paginate($dataLimit)
             ->appends(['searchValue' => $searchValue, 'stock_filter' => $stockFilter, 'warehouse_id' => $warehouse->id]);
     }

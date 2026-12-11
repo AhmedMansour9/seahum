@@ -50,7 +50,7 @@
                             @foreach($offers as $offer)
                                 @php($components = $offer->warehouseComponents->map(fn ($component) => ['product_id' => $component->component_product_id, 'quantity' => WarehouseStock::formatQuantity($component->quantity)])->values())
                                 <tr>
-                                    <td class="fw-semibold">{{ $offer->name }}</td>
+                                    <td class="fw-semibold">{{ $offer->localized_name }}</td>
                                     <td>
                                         @if($offer->warehouseComponents->isEmpty())
                                             <span class="badge badge-warning text-bg-warning">{{ translate('not_defined_yet') }}</span>
@@ -58,7 +58,7 @@
                                         @else
                                             <ul class="list-unstyled mb-0">
                                                 @foreach($offer->warehouseComponents as $component)
-                                                    <li>{{ $component->componentProduct?->name ?? translate('deleted_product') }} — <span dir="ltr">{{ WarehouseStock::formatQuantity($component->quantity) }}</span> {{ WarehouseUnit::ofProduct($component->componentProduct)->label() }}</li>
+                                                    <li>{{ $component->componentProduct?->localized_name ?? translate('deleted_product') }} — <span dir="ltr">{{ WarehouseStock::formatQuantity($component->quantity) }}</span> {{ WarehouseUnit::ofProduct($component->componentProduct)->label() }}</li>
                                                 @endforeach
                                             </ul>
                                         @endif
@@ -67,7 +67,7 @@
                                         <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#warehouse-components-modal"
                                                 data-action="{{ route('admin.warehouse.components.update', ['productId' => $offer->id]) }}"
                                                 data-offer-id="{{ $offer->id }}"
-                                                data-offer-name="{{ $offer->name }}"
+                                                data-offer-name="{{ $offer->localized_name }}"
                                                 data-components="{{ $components->toJson() }}">
                                             {{ $offer->warehouseComponents->isEmpty() ? translate('define_components') : translate('edit') }}
                                         </button>
@@ -114,7 +114,7 @@
             <select class="form-select" data-field="product_id" required aria-label="{{ translate('component') }}">
                 <option value="">{{ translate('select_product') }}</option>
                 @foreach($componentOptions as $componentOption)
-                    <option value="{{ $componentOption->id }}" data-unit="{{ WarehouseUnit::ofProduct($componentOption)->label() }}">{{ $componentOption->name }}</option>
+                    <option value="{{ $componentOption->id }}" data-unit="{{ WarehouseUnit::ofProduct($componentOption)->label() }}">{{ $componentOption->localized_name }}</option>
                 @endforeach
             </select>
             <input type="number" class="form-control w-auto" data-field="quantity" min="0.001" step="0.001" required
