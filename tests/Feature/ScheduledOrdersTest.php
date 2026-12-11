@@ -193,14 +193,20 @@ class ScheduledOrdersTest extends TestCase
         $this->artisan('orders:start-postponed')->expectsOutput('0 postponed orders moved to processing.')->assertSuccessful();
     }
 
-    public function test_start_postponed_command_is_scheduled_at_cairo_midnight(): void
+    public function test_postponed_orders_are_started_then_staff_notified_at_cairo_midnight(): void
     {
         $this->artisan('schedule:list')->assertSuccessful();
-        $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains($event->command, 'orders:start-postponed'));
+        $events = collect(app(Schedule::class)->events())->values();
+        $startIndex = $events->search(fn ($event) => str_contains($event->command, 'orders:start-postponed'));
+        $notifyIndex = $events->search(fn ($event) => str_contains($event->command, 'orders:notify-postponed-due-today'));
 
-        $this->assertNotNull($event);
-        $this->assertSame('0 0 * * *', $event->expression);
-        $this->assertSame('Africa/Cairo', $event->timezone);
+        $this->assertNotFalse($startIndex);
+        $this->assertNotFalse($notifyIndex);
+        $this->assertLessThan($notifyIndex, $startIndex);
+        foreach ([$events[$startIndex], $events[$notifyIndex]] as $event) {
+            $this->assertSame('0 0 * * *', $event->expression);
+            $this->assertSame('Africa/Cairo', $event->timezone);
+        }
     }
 
     public function test_postponed_and_governorates_counters_cover_every_date(): void
