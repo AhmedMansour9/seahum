@@ -120,6 +120,20 @@ class EasyOrdersCustomerLinkTest extends TestCase
         $this->assertSame($guestId, (int) DB::table('orders')->where('id', 22)->value('customer_id'));
     }
 
+    public function test_linking_an_old_delivered_order_keeps_its_last_update_date(): void
+    {
+        $customerId = DB::table('users')->insertGetId(['phone' => '01001234567']);
+        DB::table('orders')->insert([
+            'id' => 40, 'order_source' => 'easy_orders', 'is_guest' => 1, 'order_status' => 'delivered',
+            'shipping_address_data' => json_encode(['phone' => '01001234567']), 'updated_at' => '2026-11-24 19:34:25',
+        ]);
+
+        $this->linkService->linkOrdersToCustomer(customer: User::find($customerId));
+
+        $this->assertSame($customerId, (int) DB::table('orders')->where('id', 40)->value('customer_id'));
+        $this->assertSame('2026-11-24 19:34:25', DB::table('orders')->where('id', 40)->value('updated_at'));
+    }
+
     public function test_customer_logged_in_from_the_app_gets_guest_orders_linked(): void
     {
         $customerId = DB::table('users')->insertGetId(['phone' => '01001234567']);

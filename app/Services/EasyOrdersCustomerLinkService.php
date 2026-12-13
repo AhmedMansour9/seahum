@@ -48,6 +48,8 @@ class EasyOrdersCustomerLinkService
 
     /**
      * The app's api guard resolves customers as App\User, the web side as App\Models\User.
+     * Leaves updated_at alone: the delivery app dates orders by it, so linking an old delivered
+     * order must not make it look delivered today.
      */
     public function linkOrdersToCustomer(User|ApiUser $customer): int
     {
@@ -61,6 +63,7 @@ class EasyOrdersCustomerLinkService
                 ->orWhere(fn ($websiteGuestQuery) => $websiteGuestQuery->where('order_source', OrderSource::Website->value)->where('is_guest', 1));
         })
             ->whereIn('shipping_address_data->phone', $phoneVariants)
+            ->toBase()
             ->update(['customer_id' => $customer['id'], 'is_guest' => 0]);
     }
 }
