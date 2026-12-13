@@ -21,11 +21,13 @@ use App\Models\OrderEditHistory;
 use App\Models\Review;
 use App\Traits\CommonTrait;
 use App\Models\User;
+use App\Enums\DeliveryManAppRole;
 use App\Enums\OrderSource;
 use App\Services\DeliveryManOrderDisplayService;
 use App\Services\EasyOrdersWebhookService;
 use App\Services\OrderPaymentProofService;
 use App\Services\OrderStatusUpdateService;
+use App\Services\WhatsAppConfirmationLogService;
 use App\Utils\CustomerManager;
 use App\Utils\Helpers;
 use App\Utils\ImageManager;
@@ -48,6 +50,7 @@ class DeliveryManController extends Controller
         private OrderPaymentProofService $orderPaymentProofService,
         private OrderStatusUpdateService $orderStatusUpdateService,
         private EasyOrdersWebhookService $easyOrdersWebhookService,
+        private WhatsAppConfirmationLogService $whatsAppConfirmationLogService,
     )
     {
 
@@ -473,6 +476,34 @@ class DeliveryManController extends Controller
         }
 
         return response()->json(['message' => translate('Payment status updated')], 200);
+    }
+
+    /**
+     * The app reports that its user opened WhatsApp with the order confirmation message; it is posted to the staff Telegram group.
+     * Delivery men can report only their own orders, staff any order.
+     */
+    public function whatsAppConfirmationSent(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|integer',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
+        }
+
+        $sender = $request['delivery_man'];
+        $isStaff = ($sender['app_role'] ?? DeliveryManAppRole::DeliveryMan)->isStaff();
+        $order = Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])
+            ->when(!$isStaff, fn ($query) => $query->where('delivery_man_id', $sender['id']))
+            ->first();
+        if (empty($order)) {
+            return response()->json(['errors' => [['code' => 'order', 'message' => translate('not found!')]]], 404);
+        }
+
+        $message = $this->whatsAppConfirmationLogService->buildMessage(order: $order, sender: $sender, sentAt: now());
+        dispatch(fn () => app(WhatsAppConfirmationLogService::class)->send(message: $message))->afterResponse();
+
+        return response()->json(['message' => 'ok'], 200);
     }
 
     public function order_payment_status_update(Request $request):JsonResponse
