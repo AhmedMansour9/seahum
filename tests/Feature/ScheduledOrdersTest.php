@@ -138,18 +138,31 @@ class ScheduledOrdersTest extends TestCase
         $this->assertSame([$alexandria, $aswan], Order::governorate()->orderBy('id')->pluck('id')->all());
     }
 
-    public function test_pending_governorate_orders_are_counted_only_under_governorates(): void
+    public function test_open_governorate_orders_are_listed_and_counted_only_under_governorates(): void
     {
         $cairoPending = $this->createOrder(status: 'pending', scheduledFor: null);
-        $governoratePending = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'order_status' => 'pending']);
-        $governorateConfirmed = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'order_status' => 'confirmed']);
+        foreach (['pending', 'confirmed', 'processing', 'out_for_delivery'] as $openStatus) {
+            DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => $openStatus]);
+        }
+        $governorateDelivered = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'order_status' => 'delivered']);
 
-        $this->assertSame([$cairoPending, $governorateConfirmed], Order::withoutPendingGovernorateOrders()->orderBy('id')->pluck('id')->all());
+        $this->assertSame([$cairoPending, $governorateDelivered], Order::withoutOpenGovernorateOrders()->orderBy('id')->pluck('id')->all());
 
         $service = app(DeliveryAppStaffService::class);
-        $this->assertSame(['confirmed' => 1, 'pending' => 1], $service->getStatusCounts(filters: [])->sortKeys()->all());
-        $this->assertSame(['confirmed' => 1, 'pending' => 1], $service->getStatusCounts(filters: ['governorates' => '1'])->sortKeys()->all());
-        $this->assertContains($governoratePending, Order::governorate()->pluck('id')->all());
+        $this->assertSame(['delivered' => 1, 'pending' => 1], $service->getStatusCounts(filters: [])->sortKeys()->all());
+        $this->assertSame(['confirmed' => 1, 'out_for_delivery' => 1, 'pending' => 1, 'processing' => 1], $service->getStatusCounts(filters: ['governorates' => '1'])->sortKeys()->all());
+        $this->assertSame(4, $service->getGovernoratesCount(filters: []));
+    }
+
+    public function test_a_delivery_man_filter_shows_his_governorate_orders_too(): void
+    {
+        DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'confirmed', 'delivery_man_id' => 7]);
+        DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'confirmed', 'delivery_man_id' => 8]);
+
+        $service = app(DeliveryAppStaffService::class);
+
+        $this->assertSame(['confirmed' => 1], $service->getStatusCounts(filters: ['delivery_man_id' => 7])->all());
+        $this->assertSame([], $service->getStatusCounts(filters: [])->all());
     }
 
     public function test_staff_service_assigns_and_clears_governorate_but_ignores_pos_orders(): void

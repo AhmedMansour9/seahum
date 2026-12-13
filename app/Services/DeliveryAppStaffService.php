@@ -60,7 +60,6 @@ class DeliveryAppStaffService
     public function getStatusCounts(array $filters): Collection
     {
         return $this->getOrdersQuery(filters: Arr::except($filters, ['status']))
-            ->when(empty($filters['governorates']), fn ($query) => $query->withoutPendingGovernorateOrders())
             ->selectRaw('order_status, count(*) as total')
             ->groupBy('order_status')
             ->pluck('total', 'order_status')
@@ -86,9 +85,7 @@ class DeliveryAppStaffService
      */
     public function getGovernoratesCount(array $filters): int
     {
-        return $this->getOrdersQuery(filters: Arr::except($filters, self::ALL_DATES_COUNTER_IGNORED_FILTERS))
-            ->governorate()
-            ->whereIn('order_status', self::OPEN_ORDER_STATUSES)
+        return $this->getOrdersQuery(filters: [...Arr::except($filters, self::ALL_DATES_COUNTER_IGNORED_FILTERS), 'governorates' => true])
             ->count();
     }
 
@@ -140,7 +137,7 @@ class DeliveryAppStaffService
             ->when(!empty($filters['status']), fn ($query) => $query->where('order_status', $filters['status']))
             ->when(!empty($filters['postponed']), fn ($query) => $query->postponed())
             ->when(!empty($filters['governorates']), fn ($query) => $query->governorate()->whereIn('order_status', self::OPEN_ORDER_STATUSES))
-            ->when(($filters['status'] ?? null) === 'pending' && empty($filters['governorates']), fn ($query) => $query->withoutPendingGovernorateOrders())
+            ->when(empty($filters['governorates']) && empty($filters['delivery_man_id']), fn ($query) => $query->withoutOpenGovernorateOrders())
             ->when(!empty($filters['order_source']), fn ($query) => $query->where('order_source', $filters['order_source']))
             ->when(!empty($filters['delivery_man_id']), fn ($query) => $query->where('delivery_man_id', $filters['delivery_man_id']))
             ->when(($filters['date_type'] ?? null) === 'today', fn ($query) => $query->whereBetween('updated_at', BusinessDay::todayRange()))
