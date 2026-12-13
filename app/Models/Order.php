@@ -322,14 +322,15 @@ class Order extends Model
     }
 
     /**
-     * Hides pending governorate orders: in the delivery app they are listed only under Governorates.
+     * Hides open governorate orders: in the delivery app they are listed only under Governorates.
+     * Once delivered, canceled, returned or failed they show again under their status.
      *
      * @param Builder<Order> $query
      * @return Builder<Order>
      */
-    public function scopeWithoutPendingGovernorateOrders(Builder $query): Builder
+    public function scopeWithoutOpenGovernorateOrders(Builder $query): Builder
     {
-        return $query->where(fn (Builder $query) => $query->where('order_status', '!=', 'pending')->orWhereNull('governorate'));
+        return $query->where(fn (Builder $query) => $query->whereNotIn('order_status', self::OPEN_ORDER_STATUSES)->orWhereNull('governorate'));
     }
 
     /* order_status_history -> orderStatusHistory */
