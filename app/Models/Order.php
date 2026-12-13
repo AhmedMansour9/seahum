@@ -321,6 +321,17 @@ class Order extends Model
         return $query->whereNotNull('governorate');
     }
 
+    /**
+     * Hides pending governorate orders: in the delivery app they are listed only under Governorates.
+     *
+     * @param Builder<Order> $query
+     * @return Builder<Order>
+     */
+    public function scopeWithoutPendingGovernorateOrders(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $query) => $query->where('order_status', '!=', 'pending')->orWhereNull('governorate'));
+    }
+
     /* order_status_history -> orderStatusHistory */
     public function orderStatusHistory(): HasMany
     {
