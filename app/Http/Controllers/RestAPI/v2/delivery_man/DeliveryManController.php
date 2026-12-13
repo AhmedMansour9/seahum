@@ -21,8 +21,11 @@ use App\Models\OrderEditHistory;
 use App\Models\Review;
 use App\Traits\CommonTrait;
 use App\Models\User;
+use App\Enums\OrderSource;
 use App\Services\DeliveryManOrderDisplayService;
+use App\Services\EasyOrdersWebhookService;
 use App\Services\OrderPaymentProofService;
+use App\Services\OrderStatusUpdateService;
 use App\Utils\CustomerManager;
 use App\Utils\Helpers;
 use App\Utils\ImageManager;
@@ -43,6 +46,8 @@ class DeliveryManController extends Controller
         private Order $order,
         private DeliveryManOrderDisplayService $deliveryManOrderDisplayService,
         private OrderPaymentProofService $orderPaymentProofService,
+        private OrderStatusUpdateService $orderStatusUpdateService,
+        private EasyOrdersWebhookService $easyOrdersWebhookService,
     )
     {
 
@@ -429,6 +434,42 @@ class DeliveryManController extends Controller
 
         if ($order['order_status'] === 'delivered') {
             OrderManager::generateReferBonusForFirstOrder(orderId: $order['id']);
+        }
+
+        return response()->json(['message' => translate('Payment status updated')], 200);
+    }
+
+    /**
+     * The assigned delivery man flips a paid order back to unpaid, the same way admin does from the delivery app.
+     * Marking paid stays on markOrderPaid, which requires the transfer screenshot.
+     */
+    public function markOrderUnpaid(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|integer',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
+        }
+
+        $order = Order::where(['delivery_man_id' => $request['delivery_man']['id'], 'id' => $request['order_id']])->first();
+        if (empty($order)) {
+            return response()->json(['errors' => [['code' => 'order', 'message' => translate('not found!')]]], 404);
+        }
+
+        if ($order['payment_status'] !== 'paid') {
+            return response()->json(['message' => translate('Payment status updated')], 200);
+        }
+
+        if ($order['order_source'] === OrderSource::EasyOrders) {
+            $this->easyOrdersWebhookService->updateAdminOrderPaymentStatus(orderId: $order['id'], paymentStatus: 'unpaid');
+
+            return response()->json(['message' => translate('Payment status updated')], 200);
+        }
+
+        $result = $this->orderStatusUpdateService->updatePaymentStatus(orderId: $order['id'], paymentStatus: 'unpaid');
+        if ($result['status'] === 0) {
+            return response()->json(['errors' => [['code' => 'order', 'message' => $result['message']]]], 403);
         }
 
         return response()->json(['message' => translate('Payment status updated')], 200);

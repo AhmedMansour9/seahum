@@ -77,6 +77,21 @@ class DeliveryManKeepsPaymentStatusTest extends TestCase
         }
     }
 
+    public function test_the_delivery_man_can_mark_only_his_own_order_unpaid(): void
+    {
+        $controller = $this->deliveryManController();
+        $start = strpos($controller, 'public function markOrderUnpaid');
+        $this->assertNotFalse($start);
+        $endpoint = substr($controller, $start, strpos($controller, 'public function', $start + 10) - $start);
+
+        $this->assertStringContainsString("'delivery_man_id' => \$request['delivery_man']['id']", $endpoint, 'Only the assigned delivery man can mark the order unpaid.');
+        $this->assertStringContainsString("updateAdminOrderPaymentStatus(orderId: \$order['id'], paymentStatus: 'unpaid')", $endpoint, 'EasyOrders orders change the same way as from admin.');
+        $this->assertStringContainsString("orderStatusUpdateService->updatePaymentStatus(orderId: \$order['id'], paymentStatus: 'unpaid')", $endpoint);
+        $this->assertStringNotContainsString("paymentStatus: 'paid'", $endpoint, 'Marking paid stays on markOrderPaid with the screenshot.');
+
+        $this->assertStringContainsString("Route::put('mark-order-unpaid', 'markOrderUnpaid');", file_get_contents(base_path('routes/rest_api/v2/api.php')));
+    }
+
     public function test_staff_marking_paid_keeps_the_transfer_screenshot(): void
     {
         $controller = file_get_contents(app_path('Http/Controllers/RestAPI/v2/delivery_man/StaffOrderController.php'));
