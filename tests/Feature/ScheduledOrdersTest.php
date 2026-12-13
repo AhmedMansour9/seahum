@@ -162,7 +162,7 @@ class ScheduledOrdersTest extends TestCase
         $service = app(DeliveryAppStaffService::class);
 
         $this->assertSame(['confirmed' => 1], $service->getStatusCounts(filters: ['delivery_man_id' => 7])->all());
-        $this->assertSame([], $service->getStatusCounts(filters: [])->all());
+        $this->assertSame([], $service->getStatusCounts(filters: [])->all());
     }
 
     public function test_staff_service_assigns_and_clears_governorate_but_ignores_pos_orders(): void
