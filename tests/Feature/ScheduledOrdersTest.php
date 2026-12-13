@@ -138,6 +138,20 @@ class ScheduledOrdersTest extends TestCase
         $this->assertSame([$alexandria, $aswan], Order::governorate()->orderBy('id')->pluck('id')->all());
     }
 
+    public function test_pending_governorate_orders_are_counted_only_under_governorates(): void
+    {
+        $cairoPending = $this->createOrder(status: 'pending', scheduledFor: null);
+        $governoratePending = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'order_status' => 'pending']);
+        $governorateConfirmed = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'order_status' => 'confirmed']);
+
+        $this->assertSame([$cairoPending, $governorateConfirmed], Order::withoutPendingGovernorateOrders()->orderBy('id')->pluck('id')->all());
+
+        $service = app(DeliveryAppStaffService::class);
+        $this->assertSame(['confirmed' => 1, 'pending' => 1], $service->getStatusCounts(filters: [])->sortKeys()->all());
+        $this->assertSame(['confirmed' => 1, 'pending' => 1], $service->getStatusCounts(filters: ['governorates' => '1'])->sortKeys()->all());
+        $this->assertContains($governoratePending, Order::governorate()->pluck('id')->all());
+    }
+
     public function test_staff_service_assigns_and_clears_governorate_but_ignores_pos_orders(): void
     {
         $orderId = $this->createOrder(status: 'pending', scheduledFor: null);
