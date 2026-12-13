@@ -154,6 +154,17 @@ class ScheduledOrdersTest extends TestCase
         $this->assertSame(4, $service->getGovernoratesCount(filters: []));
     }
 
+    public function test_a_delivery_man_filter_shows_his_governorate_orders_too(): void
+    {
+        DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'confirmed', 'delivery_man_id' => 7]);
+        DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'confirmed', 'delivery_man_id' => 8]);
+
+        $service = app(DeliveryAppStaffService::class);
+
+        $this->assertSame(['confirmed' => 1], $service->getStatusCounts(filters: ['delivery_man_id' => 7])->all());
+        $this->assertSame([], $service->getStatusCounts(filters: [])->all());
+    }
+
     public function test_staff_service_assigns_and_clears_governorate_but_ignores_pos_orders(): void
     {
         $orderId = $this->createOrder(status: 'pending', scheduledFor: null);
