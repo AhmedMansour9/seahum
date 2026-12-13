@@ -48,4 +48,10 @@ return [
         'redirect' => env('TWITTER_SERVICE_CALLBACK'),
     ],
 
+    // Bot that posts staff actions to a private Telegram group (e.g. who sent the WhatsApp order confirmation).
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'whatsapp_chat_id' => env('TELEGRAM_WHATSAPP_CHAT_ID'),
+    ],
+
 ];
