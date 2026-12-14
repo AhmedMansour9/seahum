@@ -99,7 +99,7 @@ class DeliveryAppStaffService
      * Cairo or Giza is selected, per area of it (key "none" = no area yet).
      *
      * @param array<string, mixed> $filters
-     * @return array{governorates: Collection<string, int>, areas: Collection<string, int>}
+     * @return array{governorates: Collection<string, int>, areas: Collection<string, int>, greater_cairo: array<int, string>}
      */
     public function getRegionCounts(array $filters): array
     {
@@ -108,6 +108,7 @@ class DeliveryAppStaffService
         return [
             'governorates' => $this->countOrdersBy(column: 'governorate', filters: Arr::except($filters, ['governorate', 'area'])),
             'areas' => $isGreaterCairoSelected ? $this->countOrdersBy(column: 'area', filters: Arr::except($filters, ['area'])) : collect(),
+            'greater_cairo' => Order::getGreaterCairoGovernorates(),
         ];
     }
 

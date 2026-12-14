@@ -218,6 +218,7 @@ class ScheduledOrdersTest extends TestCase
         $regionCounts = $service->getRegionCounts(filters: ['governorate' => 'القاهرة', 'status' => 'pending']);
         $this->assertSame(['none' => 1, 'الجيزة' => 1, 'القاهرة' => 2], $regionCounts['governorates']->sortKeys()->all());
         $this->assertSame(['none' => 1, 'المعادي' => 1], $regionCounts['areas']->sortKeys()->all());
+        $this->assertSame(['القاهرة', 'الجيزة'], $regionCounts['greater_cairo']);
 
         $this->assertSame([$maadi], $service->getOrders(filters: ['governorate' => 'القاهرة', 'area' => 'المعادي', 'status' => 'confirmed'], limit: 20, offset: 1)->getCollection()->pluck('id')->all());
         $this->assertSame([$cairoWithoutArea], $service->getOrders(filters: ['governorate' => 'القاهرة', 'area' => 'none'], limit: 20, offset: 1)->getCollection()->pluck('id')->all());
