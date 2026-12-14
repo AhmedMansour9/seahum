@@ -38,6 +38,11 @@ class DeliveryAppStaffService
     public const NO_REGION = 'none';
 
     /**
+     * Regions started being set on this day; older orders with no region are not counted or listed as needing one.
+     */
+    public const REGION_TRACKING_STARTED_AT = '2026-12-12 00:00:00';
+
+    /**
      * The postponed and governorates counters cover every date, so staff never lose sight of the orders still waiting.
      */
     private const ALL_DATES_COUNTER_IGNORED_FILTERS = ['status', 'postponed', 'governorates', 'governorate', 'area', 'date_type', 'date_from', 'date_to'];
@@ -192,7 +197,9 @@ class DeliveryAppStaffService
      */
     private function whereColumnOrNone(Builder $query, string $column, string $value): Builder
     {
-        return $value === self::NO_REGION ? $query->whereNull($column) : $query->where($column, $value);
+        return $value === self::NO_REGION
+            ? $query->whereNull($column)->where('created_at', '>=', self::REGION_TRACKING_STARTED_AT)
+            : $query->where($column, $value);
     }
 
     /**
@@ -202,6 +209,7 @@ class DeliveryAppStaffService
     private function countOrdersBy(string $column, array $filters): Collection
     {
         return $this->getOrdersQuery(filters: $filters)
+            ->where(fn (Builder $query) => $query->whereNotNull($column)->orWhere('created_at', '>=', self::REGION_TRACKING_STARTED_AT))
             ->selectRaw($column . ' as region, count(*) as total')
             ->groupBy($column)
             ->get()

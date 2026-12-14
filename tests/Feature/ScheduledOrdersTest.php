@@ -60,6 +60,7 @@ class ScheduledOrdersTest extends TestCase
             'order_status' => $status,
             'order_type' => $type,
             'scheduled_for' => $scheduledFor,
+            'created_at' => now(),
         ]);
     }
 
@@ -218,7 +219,7 @@ class ScheduledOrdersTest extends TestCase
         });
         $maadi = DB::table('orders')->insertGetId(['governorate' => 'القاهرة', 'area' => 'المعادي', 'order_status' => 'confirmed']);
         DB::table('orders')->insert(['governorate' => 'القاهرة', 'area' => 'المعادي', 'order_status' => 'pending']);
-        $cairoWithoutArea = DB::table('orders')->insertGetId(['governorate' => 'القاهرة', 'order_status' => 'pending']);
+        $cairoWithoutArea = DB::table('orders')->insertGetId(['governorate' => 'القاهرة', 'order_status' => 'pending', 'created_at' => now()]);
         DB::table('orders')->insert(['governorate' => 'الجيزة', 'area' => 'فيصل', 'order_status' => 'pending']);
         $unassigned = $this->createOrder(status: 'pending', scheduledFor: null);
         $service = app(DeliveryAppStaffService::class);
@@ -232,6 +233,22 @@ class ScheduledOrdersTest extends TestCase
         $this->assertSame([$cairoWithoutArea], $service->getOrders(filters: ['governorate' => 'القاهرة', 'area' => 'none'], limit: 20, offset: 1)->getCollection()->pluck('id')->all());
         $this->assertSame([$unassigned], $service->getOrders(filters: ['governorate' => 'none'], limit: 20, offset: 1)->getCollection()->pluck('id')->all());
         $this->assertSame([], $service->getRegionCounts(filters: ['governorate' => 'none'])['areas']->all());
+    }
+
+    public function test_orders_from_before_regions_were_tracked_never_count_as_needing_one(): void
+    {
+        Schema::create('order_details', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('order_id');
+            $table->unsignedBigInteger('seller_id')->default(0);
+        });
+        $recentWithoutRegion = DB::table('orders')->insertGetId(['order_status' => 'delivered', 'created_at' => '2026-12-12 10:00:00']);
+        DB::table('orders')->insert(['order_status' => 'delivered', 'created_at' => '2026-12-11 23:00:00']);
+        DB::table('orders')->insert(['order_status' => 'delivered', 'governorate' => 'الجيزة', 'created_at' => '2026-11-01 10:00:00']);
+        $service = app(DeliveryAppStaffService::class);
+
+        $this->assertSame(['none' => 1, 'الجيزة' => 1], $service->getRegionCounts(filters: [])['governorates']->sortKeys()->all());
+        $this->assertSame([$recentWithoutRegion], $service->getOrders(filters: ['governorate' => 'none'], limit: 20, offset: 1)->getCollection()->pluck('id')->all());
     }
 
     public function test_staff_service_keeps_an_area_only_inside_its_governorate(): void
