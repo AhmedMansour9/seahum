@@ -23,6 +23,8 @@ class ScheduledOrdersTest extends TestCase
     {
         parent::setUp();
 
+        (require base_path('database/migrations/2026_11_28_065306_create_order_activity_logs_table.php'))->up();
+
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
             $table->string('order_type')->default('default_type');

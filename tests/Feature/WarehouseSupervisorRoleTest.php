@@ -52,6 +52,8 @@ class WarehouseSupervisorRoleTest extends TestCase
     {
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('orders'));
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('update-order-status'));
+        $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('order-activity'));
+        $this->assertSame(['admin', 'customer_service'], $this->allowedRoles('order-contact'));
         $this->assertSame(['admin', 'warehouse_supervisor'], $this->allowedRoles('assign-delivery-man'));
         $this->assertSame(['admin', 'warehouse_supervisor'], $this->allowedRoles('delivery-men'));
         foreach (['update-order', 'update-easy-orders-order', 'update-payment-status', 'create-order', 'update-governorate', 'update-scheduled-for'] as $editRoute) {

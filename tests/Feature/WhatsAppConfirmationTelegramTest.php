@@ -140,5 +140,6 @@ class WhatsAppConfirmationTelegramTest extends TestCase
         });
 
         (require base_path('database/migrations/2026_10_29_002728_create_delivery_man_devices_table.php'))->up();
+        (require base_path('database/migrations/2026_11_28_065306_create_order_activity_logs_table.php'))->up();
     }
 }

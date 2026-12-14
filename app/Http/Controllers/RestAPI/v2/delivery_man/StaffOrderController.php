@@ -5,6 +5,7 @@ namespace App\Http\Controllers\RestAPI\v2\delivery_man;
 use App\Enums\DeliveryManAppRole;
 use App\Enums\OrderSource;
 use App\Http\Controllers\Controller;
+use App\Models\DeliveryMan;
 use App\Models\Order;
 use App\Services\DeliveryAppStaffOrderCreateService;
 use App\Services\DeliveryAppStaffOrderEditService;
@@ -12,6 +13,7 @@ use App\Services\DeliveryAppStaffService;
 use App\Services\DeliveryManAssignmentService;
 use App\Services\EasyOrdersOrderEditService;
 use App\Services\EasyOrdersWebhookService;
+use App\Services\OrderContactService;
 use App\Services\OrderInvoicePdfService;
 use App\Services\OrderPaymentProofService;
 use App\Services\OrderStatusUpdateService;
@@ -36,6 +38,7 @@ class StaffOrderController extends Controller
         private readonly DeliveryManAssignmentService $deliveryManAssignmentService,
         private readonly OrderPaymentProofService     $orderPaymentProofService,
         private readonly WarehouseOrderService        $warehouseOrderService,
+        private readonly OrderContactService          $orderContactService,
     )
     {
     }
@@ -74,7 +77,7 @@ class StaffOrderController extends Controller
             'postponed_count' => $this->deliveryAppStaffService->getPostponedCount(filters: $filters),
             'governorates_count' => $this->deliveryAppStaffService->getGovernoratesCount(filters: $filters),
             'region_counts' => $this->deliveryAppStaffService->getRegionCounts(filters: $filters),
-            'orders' => $orders->getCollection()->map(fn (Order $order) => $this->deliveryAppStaffService->formatOrderListItem(order: $order))->values(),
+            'orders' => $this->deliveryAppStaffService->formatOrderList(orders: $orders->getCollection()),
         ]);
     }
 
@@ -175,6 +178,7 @@ class StaffOrderController extends Controller
         $validator = Validator::make($request->all(), [
             'order_id' => 'required|integer',
             'status' => ['required', Rule::in(getOrderStatusList())],
+            'cancel_reason' => 'nullable|string|max:150',
         ]);
         if ($validator->fails()) {
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
@@ -191,32 +195,97 @@ class StaffOrderController extends Controller
             return response()->json(['status' => 0, 'message' => translate('your_role_cannot_set_this_order_status')], 403);
         }
 
+        return response()->json($this->changeOrderStatus(order: $order, status: $request['status'], staff: $staff, cancelReason: $request['cancel_reason']));
+    }
+
+    /**
+     * Customer service logs what happened when reaching the customer; confirming, postponing and canceling also update the order.
+     */
+    public function recordCustomerContact(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|integer',
+            'result' => ['required', Rule::in(config('order_contact.results'))],
+            'note' => 'nullable|string|max:500',
+            'scheduled_for' => 'required_if:result,postponed|nullable|date_format:Y-m-d',
+            'cancel_reason' => 'required_if:result,cancel_requested|nullable|string|max:150',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
+        }
+
+        $order = Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->first();
+        if (!$order) {
+            return $this->orderNotFoundResponse();
+        }
+
+        $statusResult = match ($request['result']) {
+            'confirmed' => $order['order_status'] === 'pending'
+                ? $this->changeOrderStatus(order: $order, status: 'confirmed', staff: $request['delivery_man'])
+                : ['status' => 1],
+            'cancel_requested' => $this->changeOrderStatus(order: $order, status: 'canceled', staff: $request['delivery_man'], cancelReason: $request['cancel_reason']),
+            default => ['status' => 1],
+        };
+        if (!$statusResult['status']) {
+            return response()->json($statusResult);
+        }
+
+        if ($request['result'] === 'postponed') {
+            $this->deliveryAppStaffService->updateScheduledFor(orderId: $order['id'], scheduledFor: $request['scheduled_for']);
+        }
+        $this->orderContactService->record(orderId: $order['id'], result: $request['result'], note: $request['note']);
+
+        return response()->json(['status' => 1, 'message' => translate('successfully_updated')]);
+    }
+
+    public function getOrderActivity(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), ['order_id' => 'required|integer']);
+        if ($validator->fails()) {
+            return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
+        }
+
+        if (!Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->exists()) {
+            return $this->orderNotFoundResponse();
+        }
+
+        return response()->json(['activity' => $this->orderContactService->getTimeline(orderId: (int)$request['order_id'])]);
+    }
+
+    /**
+     * @return array{status: int, message: string}
+     */
+    private function changeOrderStatus(Order $order, string $status, DeliveryMan $staff, ?string $cancelReason = null): array
+    {
         if ($order['order_source'] === OrderSource::EasyOrders) {
-            $dispatchBlockingMessage = $this->warehouseOrderService->getDispatchBlockingMessage(order: $order, newStatus: $request['status']);
+            $dispatchBlockingMessage = $this->warehouseOrderService->getDispatchBlockingMessage(order: $order, newStatus: $status);
             if ($dispatchBlockingMessage) {
-                return response()->json(['status' => 0, 'message' => $dispatchBlockingMessage]);
+                return ['status' => 0, 'message' => $dispatchBlockingMessage];
             }
 
             $this->easyOrdersWebhookService->updateAdminOrderStatus(
                 orderId: $order['id'],
-                status: $request['status'],
+                status: $status,
                 adminId: $staff['id'],
                 userType: 'delivery_man',
             );
-
-            return response()->json(['status' => 1, 'message' => translate('status_change_successfully')]);
+            $result = ['status' => 1, 'message' => translate('status_change_successfully')];
+        } elseif ($order['order_status'] === $status) {
+            $result = ['status' => 1, 'message' => translate('status_change_successfully')];
+        } else {
+            $result = $this->orderStatusUpdateService->updateStatus(
+                orderId: $order['id'],
+                status: $status,
+                userId: $staff['id'],
+                userType: 'delivery_man',
+            );
         }
 
-        if ($order['order_status'] === $request['status']) {
-            return response()->json(['status' => 1, 'message' => translate('status_change_successfully')]);
+        if ($result['status'] && $status === 'canceled' && filled($cancelReason)) {
+            $this->deliveryAppStaffService->setCancelReason(orderId: $order['id'], reason: $cancelReason);
         }
 
-        return response()->json($this->orderStatusUpdateService->updateStatus(
-            orderId: $order['id'],
-            status: $request['status'],
-            userId: $staff['id'],
-            userType: 'delivery_man',
-        ));
+        return $result;
     }
 
     public function updateEasyOrdersOrder(Request $request, EasyOrdersOrderEditService $easyOrdersOrderEditService): JsonResponse
