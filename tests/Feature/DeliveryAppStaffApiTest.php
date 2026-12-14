@@ -72,6 +72,21 @@ class DeliveryAppStaffApiTest extends TestCase
             ->assertJsonPath('orders.0.id', $confirmedOrderId);
     }
 
+    public function test_each_order_shows_when_its_status_last_changed(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $changedOrderId = $this->createOrder(status: 'confirmed');
+        $untouchedOrderId = $this->createOrder(status: 'pending');
+        foreach (['pending' => '2026-12-14 09:00:00', 'confirmed' => '2026-12-14 11:30:00'] as $status => $changedAt) {
+            DB::table('order_status_histories')->insert(['order_id' => $changedOrderId, 'user_id' => 1, 'user_type' => 'admin', 'status' => $status, 'created_at' => $changedAt]);
+        }
+
+        $orders = collect($this->getJson(self::STAFF_ENDPOINT.'orders', $this->authHeader($token))->assertOk()->json('orders'))->keyBy('id');
+
+        $this->assertStringStartsWith('2026-12-14T11:30:00', $orders[$changedOrderId]['status_changed_at']);
+        $this->assertNull($orders[$untouchedOrderId]['status_changed_at']);
+    }
+
     public function test_admin_sees_the_orders_of_one_delivery_man_filtered_by_date_with_status_counts(): void
     {
         $token = $this->createAccount(role: DeliveryManAppRole::Admin);

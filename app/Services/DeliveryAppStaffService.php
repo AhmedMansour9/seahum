@@ -218,11 +218,34 @@ class DeliveryAppStaffService
     public function formatOrderList(Collection $orders): Collection
     {
         $contactSummaries = $this->orderContactService->getSummaries(orderIds: $orders->pluck('id')->all());
+        $statusChangedAt = $this->getStatusChangedAt(orderIds: $orders->pluck('id')->all());
 
         return $orders->map(fn (Order $order): array => [
             ...$this->formatOrderListItem(order: $order),
             'contact' => $contactSummaries[$order['id']] ?? null,
+            'status_changed_at' => $statusChangedAt[$order['id']] ?? null,
         ])->values();
+    }
+
+    /**
+     * When each order last changed status, from its status history; orders never moved past their first status are left out.
+     *
+     * @param  array<int, int>  $orderIds
+     * @return array<int, string>
+     */
+    private function getStatusChangedAt(array $orderIds): array
+    {
+        if (empty($orderIds)) {
+            return [];
+        }
+
+        return OrderStatusHistory::whereIn('order_id', $orderIds)
+            ->orderBy('id')
+            ->get(['order_id', 'created_at'])
+            ->groupBy('order_id')
+            ->map(fn (Collection $histories): ?string => $histories->last()['created_at']?->toIso8601String())
+            ->filter()
+            ->all();
     }
 
     public function formatOrderListItem(Order $order): array
