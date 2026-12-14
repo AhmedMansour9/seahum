@@ -242,8 +242,8 @@ class ScheduledOrdersTest extends TestCase
             $table->unsignedBigInteger('order_id');
             $table->unsignedBigInteger('seller_id')->default(0);
         });
-        $recentWithoutRegion = DB::table('orders')->insertGetId(['order_status' => 'delivered', 'created_at' => '2026-12-13 10:00:00']);
-        DB::table('orders')->insert(['order_status' => 'delivered', 'created_at' => '2026-12-12 23:00:00']);
+        $recentWithoutRegion = DB::table('orders')->insertGetId(['order_status' => 'delivered', 'created_at' => '2026-12-14 10:00:00']);
+        DB::table('orders')->insert(['order_status' => 'delivered', 'created_at' => '2026-12-13 23:00:00']);
         DB::table('orders')->insert(['order_status' => 'delivered', 'governorate' => 'الجيزة', 'created_at' => '2026-11-01 10:00:00']);
         $service = app(DeliveryAppStaffService::class);
 

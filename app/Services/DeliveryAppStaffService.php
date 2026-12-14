@@ -40,7 +40,7 @@ class DeliveryAppStaffService
     /**
      * Regions started being set on this day; older orders with no region are not counted or listed as needing one.
      */
-    public const REGION_TRACKING_STARTED_AT = '2026-12-13 00:00:00';
+    public const REGION_TRACKING_STARTED_AT = '2026-12-14 00:00:00';
 
     /**
      * The postponed and governorates counters cover every date, so staff never lose sight of the orders still waiting.
