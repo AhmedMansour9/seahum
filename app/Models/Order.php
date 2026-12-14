@@ -290,6 +290,19 @@ class Order extends Model
     }
 
     /**
+     * Hides postponed orders: in the delivery app they are listed only under Postponed until their day comes.
+     *
+     * @param Builder<Order> $query
+     * @return Builder<Order>
+     */
+    public function scopeWithoutPostponed(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $query) => $query->whereNull('scheduled_for')
+            ->orWhereDate('scheduled_for', '<=', now(config('order_regions.timezone'))->toDateString())
+            ->orWhereNotIn('order_status', self::OPEN_ORDER_STATUSES));
+    }
+
+    /**
      * Open orders postponed to today (Cairo day).
      *
      * @param Builder<Order> $query
