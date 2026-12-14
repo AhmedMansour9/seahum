@@ -83,7 +83,7 @@
                                         <label class="form-label fw-semibold fs-12 mb-2" for="order_governorate">{{ translate('governorate') }}</label>
                                         <select id="order_governorate" name="governorate" class="form-select" data-order-id="{{ $order['id'] }}">
                                             <option value="">{{ translate('not_a_governorate_order') }}</option>
-                                            @foreach(config('order_regions.governorates') as $governorateName)
+                                            @foreach(\App\Models\Order::getAssignableGovernorates() as $governorateName)
                                                 <option value="{{ $governorateName }}" {{ $order['governorate'] === $governorateName ? 'selected' : '' }}>{{ $governorateName }}</option>
                                             @endforeach
                                         </select>

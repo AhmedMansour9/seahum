@@ -40,6 +40,7 @@ class OrderActivityLogService
         'shipping_address_data',
         'billing_address_data',
         'governorate',
+        'area',
         'delivery_type',
         'delivery_service_name',
         'third_party_delivery_tracking_id',

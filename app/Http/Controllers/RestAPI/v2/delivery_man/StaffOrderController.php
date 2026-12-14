@@ -48,6 +48,8 @@ class StaffOrderController extends Controller
             'date_type' => 'nullable|in:today',
             'postponed' => 'nullable|boolean',
             'governorates' => 'nullable|boolean',
+            'governorate' => 'nullable|string|max:100',
+            'area' => 'nullable|string|max:100',
             'delivery_man_id' => 'nullable|integer',
             'date_from' => 'nullable|date_format:Y-m-d',
             'date_to' => 'nullable|date_format:Y-m-d|after_or_equal:date_from',
@@ -61,7 +63,7 @@ class StaffOrderController extends Controller
 
         $limit = (int)($request['limit'] ?? 20);
         $offset = (int)($request['offset'] ?? 1);
-        $filters = $request->only(['status', 'search', 'order_source', 'date_type', 'delivery_man_id', 'date_from', 'date_to', 'postponed', 'governorates']);
+        $filters = $request->only(['status', 'search', 'order_source', 'date_type', 'delivery_man_id', 'date_from', 'date_to', 'postponed', 'governorates', 'governorate', 'area']);
         $orders = $this->deliveryAppStaffService->getOrders(filters: $filters, limit: $limit, offset: $offset);
 
         return response()->json([
@@ -71,6 +73,7 @@ class StaffOrderController extends Controller
             'status_counts' => $this->deliveryAppStaffService->getStatusCounts(filters: $filters),
             'postponed_count' => $this->deliveryAppStaffService->getPostponedCount(filters: $filters),
             'governorates_count' => $this->deliveryAppStaffService->getGovernoratesCount(filters: $filters),
+            'region_counts' => $this->deliveryAppStaffService->getRegionCounts(filters: $filters),
             'orders' => $orders->getCollection()->map(fn (Order $order) => $this->deliveryAppStaffService->formatOrderListItem(order: $order))->values(),
         ]);
     }
@@ -112,7 +115,8 @@ class StaffOrderController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'order_id' => 'required|integer',
-            'governorate' => ['nullable', Rule::in(config('order_regions.governorates'))],
+            'governorate' => ['nullable', Rule::in(Order::getAssignableGovernorates())],
+            'area' => ['nullable', Rule::in(Order::getGovernorateAreas(governorate: $request['governorate']))],
         ]);
         if ($validator->fails()) {
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
@@ -122,7 +126,7 @@ class StaffOrderController extends Controller
             return $this->orderNotFoundResponse();
         }
 
-        $this->deliveryAppStaffService->updateGovernorate(orderId: $request['order_id'], governorate: $request['governorate']);
+        $this->deliveryAppStaffService->updateGovernorate(orderId: $request['order_id'], governorate: $request['governorate'], area: $request['area']);
 
         return response()->json(['status' => 1, 'message' => translate('successfully_updated')]);
     }

@@ -15,6 +15,7 @@ use App\Events\AddFundToWalletEvent;
 use App\Events\OrderEditReturnPaymentEvent;
 use App\Events\RefundEvent;
 use App\Http\Requests\Admin\RefundStatusRequest;
+use App\Models\Order;
 use App\Models\OrderEditHistory;
 use App\Services\EasyOrdersOrderEditService;
 use App\Services\CustomerWalletService;
@@ -729,10 +730,15 @@ class OrderController extends BaseController
     {
         $validated = $request->validate([
             'order_id' => 'required|exists:orders,id',
-            'governorate' => ['nullable', Rule::in(config('order_regions.governorates'))],
+            'governorate' => ['nullable', Rule::in(Order::getAssignableGovernorates())],
         ]);
 
-        $this->orderRepo->update(id: $validated['order_id'], data: ['governorate' => $validated['governorate'] ?? null]);
+        $governorate = $validated['governorate'] ?? null;
+        $area = $this->orderRepo->getFirstWhere(params: ['id' => $validated['order_id']])?->area;
+        $this->orderRepo->update(id: $validated['order_id'], data: [
+            'governorate' => $governorate,
+            'area' => in_array($area, Order::getGovernorateAreas(governorate: $governorate), true) ? $area : null,
+        ]);
 
         return response()->json(['status' => true, 'message' => translate('successfully_updated')]);
     }

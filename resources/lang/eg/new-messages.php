@@ -9654,6 +9654,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"order_activity_field_shipping_address_data" => "عنوان التوصيل",
 	"order_activity_field_billing_address_data" => "عنوان الفاتورة",
 	"order_activity_field_governorate" => "المحافظة",
+	"order_activity_field_area" => "المنطقة",
 	"order_activity_field_delivery_type" => "نوع التوصيل",
 	"order_activity_field_delivery_service_name" => "شركة الشحن",
 	"order_activity_field_third_party_delivery_tracking_id" => "رقم التتبع",
