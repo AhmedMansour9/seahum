@@ -61,7 +61,7 @@ class OrderCustomerContactTest extends TestCase
         $this->withoutMiddleware(ActivationCheckMiddleware::class);
     }
 
-    public function test_no_answer_attempts_and_notes_show_on_the_list_and_in_the_timeline(): void
+    public function test_no_answer_attempts_and_notes_show_on_the_list_and_in_the_admin_only_timeline(): void
     {
         $token = $this->createStaff(firstName: 'Mona');
         $orderId = DB::table('orders')->insertGetId([]);
@@ -74,7 +74,9 @@ class OrderCustomerContactTest extends TestCase
         $this->assertSame(2, $summary['no_answer_count']);
         $this->assertSame('Mona Staff', $summary['last_by']);
 
-        $timeline = $this->getJson('/api/v2/delivery-man/staff/order-activity?order_id='.$orderId, $this->authHeader($token))->assertOk()->json('activity');
+        $timelineUri = '/api/v2/delivery-man/staff/order-activity?order_id='.$orderId;
+        $this->getJson($timelineUri, $this->authHeader($token))->assertForbidden();
+        $timeline = $this->getJson($timelineUri, $this->authHeader($this->createStaff(firstName: 'Admin', role: DeliveryManAppRole::Admin)))->assertOk()->json('activity');
         $this->assertSame(['customer_contact_note', 'customer_contact', 'customer_contact'], array_column($timeline, 'field'));
         $this->assertSame('هيرد بعد المغرب', $timeline[0]['new_value']);
         $this->assertSame(DeliveryManAppRole::CustomerService->value, $timeline[0]['actor_role']);
@@ -144,9 +146,9 @@ class OrderCustomerContactTest extends TestCase
         return ['Authorization' => 'Bearer '.$token];
     }
 
-    private function createStaff(string $firstName = 'Omar'): string
+    private function createStaff(string $firstName = 'Omar', DeliveryManAppRole $role = DeliveryManAppRole::CustomerService): string
     {
-        $accountId = DB::table('delivery_men')->insertGetId(['f_name' => $firstName, 'l_name' => 'Staff', 'app_role' => DeliveryManAppRole::CustomerService->value]);
+        $accountId = DB::table('delivery_men')->insertGetId(['f_name' => $firstName, 'l_name' => 'Staff', 'app_role' => $role->value]);
         $token = Str::random(50);
         DB::table('delivery_man_devices')->insert(['delivery_man_id' => $accountId, 'auth_token' => $token]);
 

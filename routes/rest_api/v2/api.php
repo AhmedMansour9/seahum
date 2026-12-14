@@ -190,7 +190,6 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::group(['middleware' => ['delivery_man_role:admin,customer_service,warehouse_supervisor']], function () {
                         Route::get('orders', 'getOrders');
                         Route::put('update-order-status', 'updateOrderStatus');
-                        Route::get('order-activity', 'getOrderActivity');
                         Route::put('update-order-ranks', 'updateOrderRanks');
                     });
 
@@ -211,6 +210,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                         Route::put('update-payment-status', 'updatePaymentStatus');
 
                         Route::get('dashboard-stats', 'getDashboardStats')->middleware('delivery_man_role:admin');
+                        Route::get('order-activity', 'getOrderActivity')->middleware('delivery_man_role:admin');
                     });
                 });
             });

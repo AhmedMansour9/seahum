@@ -52,7 +52,7 @@ class WarehouseSupervisorRoleTest extends TestCase
     {
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('orders'));
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('update-order-status'));
-        $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('order-activity'));
+        $this->assertContains('delivery_man_role:admin', $this->routeMiddleware('order-activity'));
         $this->assertSame(['admin', 'customer_service'], $this->allowedRoles('order-contact'));
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('update-order-ranks'));
         $this->assertSame(['admin', 'warehouse_supervisor'], $this->allowedRoles('assign-delivery-man'));
@@ -94,6 +94,14 @@ class WarehouseSupervisorRoleTest extends TestCase
         $message = app(WhatsAppConfirmationLogService::class)->buildMessage(order: Order::findOrFail($orderId), sender: $supervisor, sentAt: Carbon::now());
 
         $this->assertStringContainsString('بواسطة: Mona Ali — مشرف مخزن', $message);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function routeMiddleware(string $uri): array
+    {
+        return collect(Route::getRoutes()->getRoutes())->first(fn ($route) => $route->uri() === self::STAFF_PREFIX.$uri)->gatherMiddleware();
     }
 
     /**
