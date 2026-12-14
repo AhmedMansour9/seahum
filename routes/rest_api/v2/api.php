@@ -187,9 +187,17 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::get('order-details', 'getOrderDetails');
                     Route::get('order-invoice', 'getOrderInvoice');
 
-                    Route::group(['middleware' => ['delivery_man_role:admin,customer_service']], function () {
+                    Route::group(['middleware' => ['delivery_man_role:admin,customer_service,warehouse_supervisor']], function () {
                         Route::get('orders', 'getOrders');
                         Route::put('update-order-status', 'updateOrderStatus');
+                    });
+
+                    Route::group(['middleware' => ['delivery_man_role:admin,warehouse_supervisor']], function () {
+                        Route::put('assign-delivery-man', 'assignDeliveryMan');
+                        Route::get('delivery-men', 'getDeliveryMen');
+                    });
+
+                    Route::group(['middleware' => ['delivery_man_role:admin,customer_service']], function () {
                         Route::put('update-scheduled-for', 'updateScheduledFor');
                         Route::put('update-governorate', 'updateGovernorate');
                         Route::put('update-order-ranks', 'updateOrderRanks');
@@ -200,11 +208,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                         Route::post('create-order', 'createOrder');
                         Route::put('update-payment-status', 'updatePaymentStatus');
 
-                        Route::group(['middleware' => ['delivery_man_role:admin']], function () {
-                            Route::put('assign-delivery-man', 'assignDeliveryMan');
-                            Route::get('delivery-men', 'getDeliveryMen');
-                            Route::get('dashboard-stats', 'getDashboardStats');
-                        });
+                        Route::get('dashboard-stats', 'getDashboardStats')->middleware('delivery_man_role:admin');
                     });
                 });
             });
