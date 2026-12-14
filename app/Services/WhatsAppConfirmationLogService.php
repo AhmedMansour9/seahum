@@ -77,6 +77,7 @@ class WhatsAppConfirmationLogService
         return match ($role) {
             DeliveryManAppRole::Admin => 'أدمن',
             DeliveryManAppRole::CustomerService => 'خدمة عملاء',
+            DeliveryManAppRole::WarehouseSupervisor => 'مشرف مخزن',
             DeliveryManAppRole::DeliveryMan => 'مندوب',
         };
     }

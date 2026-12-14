@@ -186,6 +186,11 @@ class StaffOrderController extends Controller
         }
 
         $staff = $request['delivery_man'];
+        $allowedStatuses = $staff->app_role->getAllowedOrderStatuses();
+        if ($allowedStatuses !== null && !in_array($request['status'], $allowedStatuses, true)) {
+            return response()->json(['status' => 0, 'message' => translate('your_role_cannot_set_this_order_status')], 403);
+        }
+
         if ($order['order_source'] === OrderSource::EasyOrders) {
             $dispatchBlockingMessage = $this->warehouseOrderService->getDispatchBlockingMessage(order: $order, newStatus: $request['status']);
             if ($dispatchBlockingMessage) {
