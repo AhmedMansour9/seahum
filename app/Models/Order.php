@@ -58,6 +58,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property DateTime $expected_delivery_date
  * @property Carbon|null $scheduled_for
  * @property string|null $governorate
+ * @property string|null $area
  * @property int|null $manual_rank
  * @property string $order_note
  * @property int $billing_address
@@ -126,6 +127,7 @@ class Order extends Model
         'expected_delivery_date',
         'scheduled_for',
         'governorate',
+        'area',
         'manual_rank',
         'order_note',
         'billing_address',
@@ -311,26 +313,57 @@ class Order extends Model
     }
 
     /**
-     * Orders the admin or customer service assigned to a governorate.
+     * Cairo and Giza: delivered directly, their orders are assigned an area.
+     *
+     * @return array<int, string>
+     */
+    public static function getGreaterCairoGovernorates(): array
+    {
+        return array_keys(config('order_regions.greater_cairo'));
+    }
+
+    /**
+     * Every governorate an order can be assigned to: Cairo and Giza first, then the others.
+     *
+     * @return array<int, string>
+     */
+    public static function getAssignableGovernorates(): array
+    {
+        return [...self::getGreaterCairoGovernorates(), ...config('order_regions.governorates')];
+    }
+
+    /**
+     * @return array<int, string> the areas of Cairo or Giza; empty for the other governorates
+     */
+    public static function getGovernorateAreas(?string $governorate): array
+    {
+        return config('order_regions.greater_cairo')[$governorate] ?? [];
+    }
+
+    /**
+     * Orders the admin or customer service assigned to a governorate outside Cairo and Giza.
      *
      * @param Builder<Order> $query
      * @return Builder<Order>
      */
     public function scopeGovernorate(Builder $query): Builder
     {
-        return $query->whereNotNull('governorate');
+        return $query->whereIn('governorate', config('order_regions.governorates'));
     }
 
     /**
      * Hides open governorate orders: in the delivery app they are listed only under Governorates.
      * Once delivered, canceled, returned or failed they show again under their status.
+     * Cairo and Giza orders always stay in the main list.
      *
      * @param Builder<Order> $query
      * @return Builder<Order>
      */
     public function scopeWithoutOpenGovernorateOrders(Builder $query): Builder
     {
-        return $query->where(fn (Builder $query) => $query->whereNotIn('order_status', self::OPEN_ORDER_STATUSES)->orWhereNull('governorate'));
+        return $query->where(fn (Builder $query) => $query->whereNotIn('order_status', self::OPEN_ORDER_STATUSES)
+            ->orWhereNull('governorate')
+            ->orWhereIn('governorate', self::getGreaterCairoGovernorates()));
     }
 
     /* order_status_history -> orderStatusHistory */

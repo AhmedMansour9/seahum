@@ -34,6 +34,7 @@ class ScheduledOrdersTest extends TestCase
             $table->text('shipping_address_data')->nullable();
             $table->date('scheduled_for')->nullable();
             $table->string('governorate', 100)->nullable();
+            $table->string('area', 100)->nullable();
             $table->timestamps();
         });
         Schema::create('delivery_men', function (Blueprint $table) {
@@ -187,6 +188,67 @@ class ScheduledOrdersTest extends TestCase
         $this->assertContains('الإسكندرية', $options);
         $this->assertNotContains('القاهرة', $options);
         $this->assertNotContains('الجيزة', $options);
+    }
+
+    public function test_cairo_and_giza_orders_stay_in_the_main_list_and_never_count_as_governorates(): void
+    {
+        $cairo = DB::table('orders')->insertGetId(['governorate' => 'القاهرة', 'area' => 'المعادي', 'order_status' => 'confirmed']);
+        $giza = DB::table('orders')->insertGetId(['governorate' => 'الجيزة', 'order_status' => 'pending']);
+        DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'pending']);
+
+        $this->assertSame([$cairo, $giza], Order::withoutOpenGovernorateOrders()->orderBy('id')->pluck('id')->all());
+        $this->assertSame(1, Order::governorate()->count());
+        $this->assertSame(1, app(DeliveryAppStaffService::class)->getGovernoratesCount(filters: []));
+    }
+
+    public function test_staff_orders_filter_and_count_by_governorate_and_area(): void
+    {
+        Schema::create('order_details', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('order_id');
+            $table->unsignedBigInteger('seller_id')->default(0);
+        });
+        $maadi = DB::table('orders')->insertGetId(['governorate' => 'القاهرة', 'area' => 'المعادي', 'order_status' => 'confirmed']);
+        DB::table('orders')->insert(['governorate' => 'القاهرة', 'area' => 'المعادي', 'order_status' => 'pending']);
+        $cairoWithoutArea = DB::table('orders')->insertGetId(['governorate' => 'القاهرة', 'order_status' => 'pending']);
+        DB::table('orders')->insert(['governorate' => 'الجيزة', 'area' => 'فيصل', 'order_status' => 'pending']);
+        $unassigned = $this->createOrder(status: 'pending', scheduledFor: null);
+        $service = app(DeliveryAppStaffService::class);
+
+        $regionCounts = $service->getRegionCounts(filters: ['governorate' => 'القاهرة', 'status' => 'pending']);
+        $this->assertSame(['none' => 1, 'الجيزة' => 1, 'القاهرة' => 2], $regionCounts['governorates']->sortKeys()->all());
+        $this->assertSame(['none' => 1, 'المعادي' => 1], $regionCounts['areas']->sortKeys()->all());
+
+        $this->assertSame([$maadi], $service->getOrders(filters: ['governorate' => 'القاهرة', 'area' => 'المعادي', 'status' => 'confirmed'], limit: 20, offset: 1)->getCollection()->pluck('id')->all());
+        $this->assertSame([$cairoWithoutArea], $service->getOrders(filters: ['governorate' => 'القاهرة', 'area' => 'none'], limit: 20, offset: 1)->getCollection()->pluck('id')->all());
+        $this->assertSame([$unassigned], $service->getOrders(filters: ['governorate' => 'none'], limit: 20, offset: 1)->getCollection()->pluck('id')->all());
+        $this->assertSame([], $service->getRegionCounts(filters: ['governorate' => 'none'])['areas']->all());
+    }
+
+    public function test_staff_service_keeps_an_area_only_inside_its_governorate(): void
+    {
+        $orderId = $this->createOrder(status: 'pending', scheduledFor: null);
+        $service = app(DeliveryAppStaffService::class);
+
+        $service->updateGovernorate(orderId: $orderId, governorate: 'الجيزة', area: 'فيصل');
+        $this->assertSame(['الجيزة', 'فيصل'], [Order::findOrFail($orderId)['governorate'], Order::findOrFail($orderId)['area']]);
+
+        $service->updateGovernorate(orderId: $orderId, governorate: 'القاهرة', area: 'فيصل');
+        $this->assertSame(['القاهرة', null], [Order::findOrFail($orderId)['governorate'], Order::findOrFail($orderId)['area']]);
+
+        $service->updateGovernorate(orderId: $orderId, governorate: 'أسوان', area: 'المعادي');
+        $this->assertNull(Order::findOrFail($orderId)['area']);
+    }
+
+    public function test_every_greater_cairo_area_list_is_unique_and_cairo_and_giza_are_assignable(): void
+    {
+        $this->assertSame(['القاهرة', 'الجيزة'], array_slice(Order::getAssignableGovernorates(), 0, 2));
+        foreach (Order::getGreaterCairoGovernorates() as $governorate) {
+            $areas = Order::getGovernorateAreas(governorate: $governorate);
+            $this->assertNotEmpty($areas);
+            $this->assertSame($areas, array_values(array_unique($areas)));
+        }
+        $this->assertSame([], Order::getGovernorateAreas(governorate: 'أسوان'));
     }
 
     public function test_open_unconfirmed_orders_postponed_to_today_are_started(): void

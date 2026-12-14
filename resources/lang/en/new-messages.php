@@ -2926,6 +2926,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"order_activity_field_shipping_address_data" => "Shipping address",
 	"order_activity_field_billing_address_data" => "Billing address",
 	"order_activity_field_governorate" => "Governorate",
+	"order_activity_field_area" => "Area",
 	"order_activity_field_delivery_type" => "Delivery type",
 	"order_activity_field_delivery_service_name" => "Delivery company",
 	"order_activity_field_third_party_delivery_tracking_id" => "Tracking number",

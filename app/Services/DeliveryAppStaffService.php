@@ -32,9 +32,14 @@ class DeliveryAppStaffService
     private const OPEN_ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'out_for_delivery'];
 
     /**
+     * Filter value and count key for orders with no governorate or no area yet.
+     */
+    public const NO_REGION = 'none';
+
+    /**
      * The postponed and governorates counters cover every date, so staff never lose sight of the orders still waiting.
      */
-    private const ALL_DATES_COUNTER_IGNORED_FILTERS = ['status', 'postponed', 'governorates', 'date_type', 'date_from', 'date_to'];
+    private const ALL_DATES_COUNTER_IGNORED_FILTERS = ['status', 'postponed', 'governorates', 'governorate', 'area', 'date_type', 'date_from', 'date_to'];
 
     /**
      * @param array{status?: string|null, search?: string|null, order_source?: string|null, date_type?: string|null, delivery_man_id?: string|int|null, date_from?: string|null, date_to?: string|null} $filters
@@ -89,10 +94,33 @@ class DeliveryAppStaffService
             ->count();
     }
 
-    public function updateGovernorate(string|int $orderId, ?string $governorate): bool
+    /**
+     * Number of orders per governorate for the same filters (key "none" = no governorate yet) and, while
+     * Cairo or Giza is selected, per area of it (key "none" = no area yet).
+     *
+     * @param array<string, mixed> $filters
+     * @return array{governorates: Collection<string, int>, areas: Collection<string, int>}
+     */
+    public function getRegionCounts(array $filters): array
+    {
+        $isGreaterCairoSelected = in_array($filters['governorate'] ?? null, Order::getGreaterCairoGovernorates(), true);
+
+        return [
+            'governorates' => $this->countOrdersBy(column: 'governorate', filters: Arr::except($filters, ['governorate', 'area'])),
+            'areas' => $isGreaterCairoSelected ? $this->countOrdersBy(column: 'area', filters: Arr::except($filters, ['area'])) : collect(),
+        ];
+    }
+
+    /**
+     * Sets the governorate and, for Cairo or Giza, the area; an area outside the governorate is cleared.
+     */
+    public function updateGovernorate(string|int $orderId, ?string $governorate, ?string $area = null): bool
     {
         return (bool)Order::where(['id' => $orderId, 'order_type' => 'default_type'])
-            ->update(['governorate' => $governorate]);
+            ->update([
+                'governorate' => $governorate,
+                'area' => in_array($area, Order::getGovernorateAreas(governorate: $governorate), true) ? $area : null,
+            ]);
     }
 
     /**
@@ -138,6 +166,8 @@ class DeliveryAppStaffService
             ->when(!empty($filters['postponed']), fn ($query) => $query->postponed())
             ->when(!empty($filters['governorates']), fn ($query) => $query->governorate()->whereIn('order_status', self::OPEN_ORDER_STATUSES))
             ->when(empty($filters['governorates']) && empty($filters['delivery_man_id']), fn ($query) => $query->withoutOpenGovernorateOrders())
+            ->when(!empty($filters['governorate']), fn ($query) => $this->whereColumnOrNone(query: $query, column: 'governorate', value: $filters['governorate']))
+            ->when(!empty($filters['area']), fn ($query) => $this->whereColumnOrNone(query: $query, column: 'area', value: $filters['area']))
             ->when(!empty($filters['order_source']), fn ($query) => $query->where('order_source', $filters['order_source']))
             ->when(!empty($filters['delivery_man_id']), fn ($query) => $query->where('delivery_man_id', $filters['delivery_man_id']))
             ->when(($filters['date_type'] ?? null) === 'today', fn ($query) => $query->whereBetween('updated_at', BusinessDay::todayRange()))
@@ -152,6 +182,28 @@ class DeliveryAppStaffService
                         ->orWhere('shipping_address_data', 'like', "%{$search}%");
                 });
             });
+    }
+
+    /**
+     * @param Builder<Order> $query
+     * @return Builder<Order>
+     */
+    private function whereColumnOrNone(Builder $query, string $column, string $value): Builder
+    {
+        return $value === self::NO_REGION ? $query->whereNull($column) : $query->where($column, $value);
+    }
+
+    /**
+     * @param array<string, mixed> $filters
+     * @return Collection<string, int>
+     */
+    private function countOrdersBy(string $column, array $filters): Collection
+    {
+        return $this->getOrdersQuery(filters: $filters)
+            ->selectRaw($column . ' as region, count(*) as total')
+            ->groupBy($column)
+            ->get()
+            ->mapWithKeys(fn ($row) => [($row->region ?? self::NO_REGION) => (int)$row->total]);
     }
 
     /**
@@ -177,6 +229,7 @@ class DeliveryAppStaffService
             ] : null,
             'scheduled_for' => $order['scheduled_for']?->format('Y-m-d'),
             'governorate' => $order['governorate'],
+            'area' => $order['area'],
             'manual_rank' => $order['manual_rank'],
             'is_postponed' => $order['scheduled_for'] !== null && in_array($order['order_status'], self::OPEN_ORDER_STATUSES, true),
             'created_at' => $order['created_at'],
@@ -201,6 +254,7 @@ class DeliveryAppStaffService
         return array_merge($this->formatOrderListItem(order: $order), [
             'order_note' => $order['order_note'],
             'governorate_options' => config('order_regions.governorates'),
+            'greater_cairo_areas' => config('order_regions.greater_cairo'),
             'discount_amount' => (float)$order['discount_amount'],
             ...$this->getEditState(order: $order),
             'whatsapp_message' => getOrderWhatsAppMessage(order: $order),
