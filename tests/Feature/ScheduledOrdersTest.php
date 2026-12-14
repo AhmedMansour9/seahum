@@ -252,6 +252,26 @@ class ScheduledOrdersTest extends TestCase
         $this->assertSame([], Order::getGovernorateAreas(governorate: 'أسوان'));
     }
 
+    public function test_postponed_orders_are_listed_and_counted_only_under_postponed(): void
+    {
+        $tomorrow = now(config('order_regions.timezone'))->addDay()->format('Y-m-d');
+        $regular = $this->createOrder(status: 'confirmed', scheduledFor: null);
+        $postponed = $this->createOrder(status: 'confirmed', scheduledFor: $tomorrow);
+        $postponedGovernorate = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'order_status' => 'pending', 'scheduled_for' => $tomorrow]);
+        DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'pending']);
+        DB::table('orders')->insert(['order_status' => 'confirmed', 'scheduled_for' => $tomorrow, 'delivery_man_id' => 7]);
+        $service = app(DeliveryAppStaffService::class);
+
+        $this->assertSame(['confirmed' => 1], $service->getStatusCounts(filters: [])->all());
+        $this->assertSame(1, $service->getGovernoratesCount(filters: []));
+        $this->assertSame(3, $service->getPostponedCount(filters: []));
+        $this->assertSame(['confirmed' => 2, 'pending' => 1], $service->getStatusCounts(filters: ['postponed' => '1'])->sortKeys()->all());
+        $this->assertSame(['confirmed' => 1], $service->getStatusCounts(filters: ['delivery_man_id' => 7])->all());
+        $this->assertNotContains($postponed, Order::withoutPostponed()->pluck('id')->all());
+        $this->assertContains($regular, Order::withoutPostponed()->pluck('id')->all());
+        $this->assertNotContains($postponedGovernorate, Order::withoutPostponed()->pluck('id')->all());
+    }
+
     public function test_open_unconfirmed_orders_postponed_to_today_are_started(): void
     {
         $today = now(config('order_regions.timezone'))->format('Y-m-d');

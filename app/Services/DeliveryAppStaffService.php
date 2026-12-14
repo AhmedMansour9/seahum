@@ -78,8 +78,7 @@ class DeliveryAppStaffService
      */
     public function getPostponedCount(array $filters): int
     {
-        return $this->getOrdersQuery(filters: Arr::except($filters, self::ALL_DATES_COUNTER_IGNORED_FILTERS))
-            ->postponed()
+        return $this->getOrdersQuery(filters: [...Arr::except($filters, self::ALL_DATES_COUNTER_IGNORED_FILTERS), 'postponed' => true])
             ->count();
     }
 
@@ -166,7 +165,8 @@ class DeliveryAppStaffService
             ->when(!empty($filters['status']), fn ($query) => $query->where('order_status', $filters['status']))
             ->when(!empty($filters['postponed']), fn ($query) => $query->postponed())
             ->when(!empty($filters['governorates']), fn ($query) => $query->governorate()->whereIn('order_status', self::OPEN_ORDER_STATUSES))
-            ->when(empty($filters['governorates']) && empty($filters['delivery_man_id']), fn ($query) => $query->withoutOpenGovernorateOrders())
+            ->when(empty($filters['postponed']) && empty($filters['delivery_man_id']), fn ($query) => $query->withoutPostponed())
+            ->when(empty($filters['governorates']) && empty($filters['postponed']) && empty($filters['delivery_man_id']), fn ($query) => $query->withoutOpenGovernorateOrders())
             ->when(!empty($filters['governorate']), fn ($query) => $this->whereColumnOrNone(query: $query, column: 'governorate', value: $filters['governorate']))
             ->when(!empty($filters['area']), fn ($query) => $this->whereColumnOrNone(query: $query, column: 'area', value: $filters['area']))
             ->when(!empty($filters['order_source']), fn ($query) => $query->where('order_source', $filters['order_source']))
