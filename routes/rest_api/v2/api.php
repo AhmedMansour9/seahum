@@ -191,6 +191,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                         Route::get('orders', 'getOrders');
                         Route::put('update-order-status', 'updateOrderStatus');
                         Route::get('order-activity', 'getOrderActivity');
+                        Route::put('update-order-ranks', 'updateOrderRanks');
                     });
 
                     Route::group(['middleware' => ['delivery_man_role:admin,warehouse_supervisor']], function () {
@@ -202,7 +203,6 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                         Route::put('order-contact', 'recordCustomerContact');
                         Route::put('update-scheduled-for', 'updateScheduledFor');
                         Route::put('update-governorate', 'updateGovernorate');
-                        Route::put('update-order-ranks', 'updateOrderRanks');
                         Route::put('update-easy-orders-order', 'updateEasyOrdersOrder');
                         Route::get('edit-products', 'getEditProducts');
                         Route::post('edit-order-preview', 'previewOrderEdit');

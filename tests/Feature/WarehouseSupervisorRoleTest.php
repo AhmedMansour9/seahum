@@ -48,12 +48,13 @@ class WarehouseSupervisorRoleTest extends TestCase
         $this->withoutMiddleware(ActivationCheckMiddleware::class);
     }
 
-    public function test_staff_routes_give_the_supervisor_orders_status_and_assignment_but_not_editing(): void
+    public function test_staff_routes_give_the_supervisor_orders_status_route_order_and_assignment_but_not_editing(): void
     {
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('orders'));
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('update-order-status'));
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('order-activity'));
         $this->assertSame(['admin', 'customer_service'], $this->allowedRoles('order-contact'));
+        $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('update-order-ranks'));
         $this->assertSame(['admin', 'warehouse_supervisor'], $this->allowedRoles('assign-delivery-man'));
         $this->assertSame(['admin', 'warehouse_supervisor'], $this->allowedRoles('delivery-men'));
         foreach (['update-order', 'update-easy-orders-order', 'update-payment-status', 'create-order', 'update-governorate', 'update-scheduled-for'] as $editRoute) {
