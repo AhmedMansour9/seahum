@@ -14,6 +14,7 @@
             'delivery_man_id' => trim(($activityDeliveryMen[$value]->f_name ?? '').' '.($activityDeliveryMen[$value]->l_name ?? '')) ?: '#'.$value,
             'is_pause', 'verification_status' => $value === '1' ? translate('yes') : translate('no'),
             'shipping_address_data', 'billing_address_data' => translate('order_activity_address_updated'),
+            'customer_contact' => translate('customer_contact_'.$value),
             default => \Illuminate\Support\Str::limit($value, 120),
         };
     };

@@ -25,6 +25,7 @@ class DeliveryAppStaffService
     public function __construct(
         private readonly EasyOrdersOrderEditService       $easyOrdersOrderEditService,
         private readonly DeliveryAppStaffOrderEditService $deliveryAppStaffOrderEditService,
+        private readonly OrderContactService              $orderContactService,
     )
     {
     }
@@ -210,6 +211,20 @@ class DeliveryAppStaffService
     /**
      * @return array<string, mixed>
      */
+    /**
+     * @param  Collection<int, Order>  $orders
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function formatOrderList(Collection $orders): Collection
+    {
+        $contactSummaries = $this->orderContactService->getSummaries(orderIds: $orders->pluck('id')->all());
+
+        return $orders->map(fn (Order $order): array => [
+            ...$this->formatOrderListItem(order: $order),
+            'contact' => $contactSummaries[$order['id']] ?? null,
+        ])->values();
+    }
+
     public function formatOrderListItem(Order $order): array
     {
         return [
@@ -233,6 +248,7 @@ class DeliveryAppStaffService
             'area' => $order['area'],
             'manual_rank' => $order['manual_rank'],
             'is_postponed' => $order['scheduled_for'] !== null && in_array($order['order_status'], self::OPEN_ORDER_STATUSES, true),
+            'cancel_reason' => $order['order_status'] === 'canceled' ? $order['cause'] : null,
             'created_at' => $order['created_at'],
             'updated_at' => $order['updated_at'],
         ];
@@ -252,7 +268,8 @@ class DeliveryAppStaffService
             return null;
         }
 
-        return array_merge($this->formatOrderListItem(order: $order), [
+        return array_merge($this->formatOrderList(orders: collect([$order]))->first(), [
+            'cancel_reasons' => config('order_contact.cancel_reasons'),
             'order_note' => $order['order_note'],
             'governorate_options' => config('order_regions.governorates'),
             'greater_cairo_areas' => config('order_regions.greater_cairo'),
@@ -341,7 +358,30 @@ class DeliveryAppStaffService
             'open_orders' => (int)Order::where('order_type', 'default_type')->whereIn('order_status', self::OPEN_ORDER_STATUSES)->count(),
             'unassigned_open_orders' => (int)Order::where('order_type', 'default_type')->whereIn('order_status', self::OPEN_ORDER_STATUSES)->whereNull('delivery_man_id')->count(),
             'online_delivery_men' => (int)DeliveryMan::where(['seller_id' => 0, 'is_online' => 1, 'app_role' => DeliveryManAppRole::DeliveryMan->value])->count(),
+            'cancel_reasons' => $this->getCancelReasonCounts(periodOrders: clone $periodOrders),
         ];
+    }
+
+    /**
+     * Canceled orders of the period per reason, most common first; reason null counts the ones canceled without one.
+     *
+     * @param  Builder<Order>  $periodOrders
+     * @return array<int, array{reason: ?string, count: int}>
+     */
+    private function getCancelReasonCounts(Builder $periodOrders): array
+    {
+        return $periodOrders->where('order_status', 'canceled')
+            ->get(['cause'])
+            ->countBy(fn (Order $order): string => trim((string)$order['cause']))
+            ->sortDesc()
+            ->map(fn (int $count, string $reason): array => ['reason' => $reason === '' ? null : $reason, 'count' => $count])
+            ->values()
+            ->all();
+    }
+
+    public function setCancelReason(string|int $orderId, string $reason): void
+    {
+        Order::where(['id' => $orderId, 'order_type' => 'default_type'])->update(['cause' => $reason]);
     }
 
     /**

@@ -27,6 +27,7 @@ class StaffStatsPaymentSplitTest extends TestCase
             $table->decimal('order_amount', 24, 3)->default(0);
             $table->decimal('shipping_cost', 24, 3)->default(0);
             $table->unsignedBigInteger('delivery_man_id')->nullable();
+            $table->string('cause')->nullable();
             $table->timestamps();
         });
         Schema::create('order_status_histories', function (Blueprint $table) {

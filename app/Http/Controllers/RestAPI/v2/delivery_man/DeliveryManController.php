@@ -27,6 +27,7 @@ use App\Services\DeliveryManOrderDisplayService;
 use App\Services\EasyOrdersWebhookService;
 use App\Services\OrderPaymentProofService;
 use App\Services\OrderStatusUpdateService;
+use App\Services\OrderContactService;
 use App\Services\WhatsAppConfirmationLogService;
 use App\Utils\CustomerManager;
 use App\Utils\Helpers;
@@ -51,6 +52,7 @@ class DeliveryManController extends Controller
         private OrderStatusUpdateService $orderStatusUpdateService,
         private EasyOrdersWebhookService $easyOrdersWebhookService,
         private WhatsAppConfirmationLogService $whatsAppConfirmationLogService,
+        private OrderContactService $orderContactService,
     )
     {
 
@@ -500,6 +502,7 @@ class DeliveryManController extends Controller
             return response()->json(['errors' => [['code' => 'order', 'message' => translate('not found!')]]], 404);
         }
 
+        $this->orderContactService->record(orderId: $order['id'], result: 'whatsapp_sent');
         $message = $this->whatsAppConfirmationLogService->buildMessage(order: $order, sender: $sender, sentAt: now());
         dispatch(fn () => app(WhatsAppConfirmationLogService::class)->send(message: $message))->afterResponse();
 
