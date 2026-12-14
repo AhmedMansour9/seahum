@@ -736,6 +736,10 @@ class DeliveryAppStaffApiTest extends TestCase
             $table->decimal('shipping_cost', 40, 20)->default(0);
             $table->decimal('discount_amount', 40, 20)->default(0);
             $table->unsignedBigInteger('delivery_man_id')->nullable();
+            $table->string('governorate', 100)->nullable();
+            $table->string('area', 100)->nullable();
+            $table->date('scheduled_for')->nullable();
+            $table->unsignedInteger('manual_rank')->nullable();
             $table->string('delivery_type')->nullable();
             $table->string('delivery_service_name')->nullable();
             $table->string('third_party_delivery_tracking_id')->nullable();
