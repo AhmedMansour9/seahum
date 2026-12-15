@@ -11,6 +11,7 @@ use App\Services\DeliveryAppStaffOrderCreateService;
 use App\Services\DeliveryAppStaffOrderEditService;
 use App\Services\DeliveryAppStaffService;
 use App\Services\DeliveryManAssignmentService;
+use App\Services\DeliveryManLocationService;
 use App\Services\EasyOrdersOrderEditService;
 use App\Services\EasyOrdersWebhookService;
 use App\Services\OrderContactService;
@@ -32,15 +33,42 @@ use Illuminate\Validation\Rule;
 class StaffOrderController extends Controller
 {
     public function __construct(
-        private readonly DeliveryAppStaffService      $deliveryAppStaffService,
-        private readonly OrderStatusUpdateService     $orderStatusUpdateService,
-        private readonly EasyOrdersWebhookService     $easyOrdersWebhookService,
+        private readonly DeliveryAppStaffService $deliveryAppStaffService,
+        private readonly OrderStatusUpdateService $orderStatusUpdateService,
+        private readonly EasyOrdersWebhookService $easyOrdersWebhookService,
         private readonly DeliveryManAssignmentService $deliveryManAssignmentService,
-        private readonly OrderPaymentProofService     $orderPaymentProofService,
-        private readonly WarehouseOrderService        $warehouseOrderService,
-        private readonly OrderContactService          $orderContactService,
-    )
+        private readonly OrderPaymentProofService $orderPaymentProofService,
+        private readonly WarehouseOrderService $warehouseOrderService,
+        private readonly OrderContactService $orderContactService,
+        private readonly DeliveryManLocationService $deliveryManLocationService,
+    ) {}
+
+    /**
+     * Admin view of one delivery man's all-day track: current location, today's path and distance travelled.
+     */
+    public function getDeliveryManLocation(Request $request): JsonResponse
     {
+        $validator = Validator::make($request->all(), [
+            'delivery_man_id' => 'required|integer',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
+        }
+
+        $deliveryMan = DeliveryMan::query()->find((int) $request['delivery_man_id']);
+        if (! $deliveryMan) {
+            return response()->json(['errors' => [['code' => 'delivery_man', 'message' => translate('not_found')]]], 404);
+        }
+
+        $track = $this->deliveryManLocationService->getTodayTrack($deliveryMan->id);
+        $track['delivery_man'] = [
+            'id' => $deliveryMan->id,
+            'name' => trim($deliveryMan->f_name.' '.$deliveryMan->l_name),
+            'is_online' => (int) $deliveryMan->is_online === 1,
+        ];
+
+        return response()->json($track, 200);
     }
 
     public function getOrders(Request $request): JsonResponse
@@ -64,8 +92,8 @@ class StaffOrderController extends Controller
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
         }
 
-        $limit = (int)($request['limit'] ?? 20);
-        $offset = (int)($request['offset'] ?? 1);
+        $limit = (int) ($request['limit'] ?? 20);
+        $offset = (int) ($request['offset'] ?? 1);
         $filters = $request->only(['status', 'search', 'order_source', 'date_type', 'delivery_man_id', 'date_from', 'date_to', 'postponed', 'governorates', 'governorate', 'area']);
         $orders = $this->deliveryAppStaffService->getOrders(filters: $filters, limit: $limit, offset: $offset);
 
@@ -85,10 +113,10 @@ class StaffOrderController extends Controller
     {
         $staff = $request['delivery_man'];
         $order = $this->deliveryAppStaffService->getOrderDetails(
-            orderId: (int)$request['order_id'],
+            orderId: (int) $request['order_id'],
             deliveryManId: $staff->app_role->isStaff() ? null : $staff['id'],
         );
-        if (!$order) {
+        if (! $order) {
             return $this->orderNotFoundResponse();
         }
 
@@ -101,16 +129,16 @@ class StaffOrderController extends Controller
     public function getOrderInvoice(Request $request, OrderInvoicePdfService $orderInvoicePdfService): Response|JsonResponse
     {
         $staff = $request['delivery_man'];
-        $order = Order::where(['id' => (int)$request['order_id'], 'order_type' => 'default_type'])
-            ->when(!$staff->app_role->isStaff(), fn ($query) => $query->where('delivery_man_id', $staff['id']))
+        $order = Order::where(['id' => (int) $request['order_id'], 'order_type' => 'default_type'])
+            ->when(! $staff->app_role->isStaff(), fn ($query) => $query->where('delivery_man_id', $staff['id']))
             ->first();
-        if (!$order) {
+        if (! $order) {
             return $this->orderNotFoundResponse();
         }
 
         return response($orderInvoicePdfService->renderInvoicePdf(order: $order), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="' . $orderInvoicePdfService->getInvoiceFileName(order: $order) . '"',
+            'Content-Disposition' => 'inline; filename="'.$orderInvoicePdfService->getInvoiceFileName(order: $order).'"',
         ]);
     }
 
@@ -125,7 +153,7 @@ class StaffOrderController extends Controller
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
         }
 
-        if (!Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->exists()) {
+        if (! Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->exists()) {
             return $this->orderNotFoundResponse();
         }
 
@@ -164,7 +192,7 @@ class StaffOrderController extends Controller
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
         }
 
-        if (!Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->exists()) {
+        if (! Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->exists()) {
             return $this->orderNotFoundResponse();
         }
 
@@ -185,13 +213,13 @@ class StaffOrderController extends Controller
         }
 
         $order = Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->first();
-        if (!$order) {
+        if (! $order) {
             return $this->orderNotFoundResponse();
         }
 
         $staff = $request['delivery_man'];
         $allowedStatuses = $staff->app_role->getAllowedOrderStatuses();
-        if ($allowedStatuses !== null && !in_array($request['status'], $allowedStatuses, true)) {
+        if ($allowedStatuses !== null && ! in_array($request['status'], $allowedStatuses, true)) {
             return response()->json(['status' => 0, 'message' => translate('your_role_cannot_set_this_order_status')], 403);
         }
 
@@ -215,7 +243,7 @@ class StaffOrderController extends Controller
         }
 
         $order = Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->first();
-        if (!$order) {
+        if (! $order) {
             return $this->orderNotFoundResponse();
         }
 
@@ -226,7 +254,7 @@ class StaffOrderController extends Controller
             'cancel_requested' => $this->changeOrderStatus(order: $order, status: 'canceled', staff: $request['delivery_man'], cancelReason: $request['cancel_reason']),
             default => ['status' => 1],
         };
-        if (!$statusResult['status']) {
+        if (! $statusResult['status']) {
             return response()->json($statusResult);
         }
 
@@ -245,11 +273,11 @@ class StaffOrderController extends Controller
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
         }
 
-        if (!Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->exists()) {
+        if (! Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->exists()) {
             return $this->orderNotFoundResponse();
         }
 
-        return response()->json(['activity' => $this->orderContactService->getTimeline(orderId: (int)$request['order_id'])]);
+        return response()->json(['activity' => $this->orderContactService->getTimeline(orderId: (int) $request['order_id'])]);
     }
 
     /**
@@ -296,7 +324,7 @@ class StaffOrderController extends Controller
         }
 
         $result = $easyOrdersOrderEditService->updateOrder(orderId: $request['order_id'], data: $validator->validated());
-        if (!$result['status']) {
+        if (! $result['status']) {
             return response()->json(['errors' => [['code' => 'order_id', 'message' => $result['message']]]], 403);
         }
 
@@ -311,7 +339,7 @@ class StaffOrderController extends Controller
         }
 
         $result = $deliveryAppStaffOrderCreateService->createOrder(data: $validator->validated(), staff: $request['delivery_man']);
-        if (!$result['status']) {
+        if (! $result['status']) {
             return response()->json(['errors' => [['code' => 'products', 'message' => $result['message']]]], 403);
         }
 
@@ -373,13 +401,13 @@ class StaffOrderController extends Controller
         }
 
         $order = Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->first();
-        if (!$order) {
+        if (! $order) {
             return $this->orderNotFoundResponse();
         }
 
         $staff = $request['delivery_man'];
         $isMarkingPaid = $request['payment_status'] === 'paid' && $order['payment_status'] !== 'paid';
-        if ($isMarkingPaid && $staff->app_role !== DeliveryManAppRole::Admin && !$request->hasFile('payment_proof')) {
+        if ($isMarkingPaid && $staff->app_role !== DeliveryManAppRole::Admin && ! $request->hasFile('payment_proof')) {
             return response()->json(['message' => translate('please_upload_the_transfer_screenshot')], 403);
         }
 
@@ -416,7 +444,7 @@ class StaffOrderController extends Controller
         }
 
         $order = Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->first();
-        if (!$order) {
+        if (! $order) {
             return $this->orderNotFoundResponse();
         }
 
@@ -429,7 +457,7 @@ class StaffOrderController extends Controller
             return response()->json(['status' => 1, 'message' => translate('Delivery_man_removed_successfully')]);
         }
 
-        if (!$this->deliveryAppStaffService->isAssignableDeliveryMan(deliveryManId: $request['delivery_man_id'])) {
+        if (! $this->deliveryAppStaffService->isAssignableDeliveryMan(deliveryManId: $request['delivery_man_id'])) {
             return response()->json([
                 'errors' => [['code' => 'delivery_man_id', 'message' => translate('Delivery_man_not_found')]],
             ], 404);
@@ -462,11 +490,11 @@ class StaffOrderController extends Controller
     }
 
     /**
-     * @param array{status: bool, message: string} $result
+     * @param  array{status: bool, message: string}  $result
      */
     private function orderEditResponse(array $result): JsonResponse
     {
-        if (!$result['status']) {
+        if (! $result['status']) {
             return response()->json(['errors' => [['code' => 'order', 'message' => $result['message']]]], 403);
         }
 

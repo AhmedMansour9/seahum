@@ -1,16 +1,16 @@
 <?php
 
-use App\Http\Controllers\RestAPI\v2\delivery_man\ChatController as DeliveryChatController;
-use App\Http\Controllers\RestAPI\v2\seller\auth\ForgotPasswordController;
-use App\Http\Controllers\RestAPI\v2\seller\auth\LoginController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\auth\LoginController as DeliveryManLoginController;
-use App\Http\Controllers\RestAPI\v2\seller\auth\RegisterController;
-use App\Http\Controllers\RestAPI\v2\seller\ChatController as VendorChatController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\ChatController as DeliveryChatController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffOrderController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WeeklyBonusController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WithdrawController;
+use App\Http\Controllers\RestAPI\v2\seller\auth\ForgotPasswordController;
+use App\Http\Controllers\RestAPI\v2\seller\auth\LoginController;
+use App\Http\Controllers\RestAPI\v2\seller\auth\RegisterController;
 use App\Http\Controllers\RestAPI\v2\seller\BrandController;
+use App\Http\Controllers\RestAPI\v2\seller\ChatController as VendorChatController;
 use App\Http\Controllers\RestAPI\v2\seller\OrderController;
 use App\Http\Controllers\RestAPI\v2\seller\ProductController;
 use App\Http\Controllers\RestAPI\v2\seller\RefundController;
@@ -117,7 +117,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
         });
 
         Route::group(['prefix' => 'auth', 'namespace' => 'auth'], function () {
-            Route::post('login', [LoginController::class,'login']);
+            Route::post('login', [LoginController::class, 'login']);
             Route::controller(ForgotPasswordController::class)->group(function () {
                 Route::post('forgot-password', 'reset_password_request');
                 Route::post('verify-otp', 'otp_verification_submit');
@@ -150,6 +150,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                 Route::get('current-orders', 'get_current_orders');
                 Route::get('all-orders', 'get_all_orders');
                 Route::post('record-location-data', 'record_location_data');
+                Route::post('record-day-location', 'record_day_location');
                 Route::get('order-delivery-history', 'get_order_history');
                 Route::put('update-order-status', 'update_order_status');
                 Route::put('update-expected-delivery', 'update_expected_delivery');
@@ -198,6 +199,8 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                         Route::get('delivery-men', 'getDeliveryMen');
                     });
 
+                    Route::get('delivery-man-location', 'getDeliveryManLocation')->middleware('delivery_man_role:admin');
+
                     Route::group(['middleware' => ['delivery_man_role:admin,customer_service']], function () {
                         Route::put('order-contact', 'recordCustomerContact');
                         Route::put('update-scheduled-for', 'updateScheduledFor');
@@ -232,4 +235,3 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
 
     });
 });
-
