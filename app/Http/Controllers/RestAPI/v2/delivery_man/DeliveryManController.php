@@ -23,6 +23,7 @@ use App\Traits\CommonTrait;
 use App\Models\User;
 use App\Enums\DeliveryManAppRole;
 use App\Enums\OrderSource;
+use App\Services\DeliveryAppStaffService;
 use App\Services\DeliveryManOrderDisplayService;
 use App\Services\EasyOrdersWebhookService;
 use App\Services\OrderPaymentProofService;
@@ -53,6 +54,7 @@ class DeliveryManController extends Controller
         private EasyOrdersWebhookService $easyOrdersWebhookService,
         private WhatsAppConfirmationLogService $whatsAppConfirmationLogService,
         private OrderContactService $orderContactService,
+        private DeliveryAppStaffService $deliveryAppStaffService,
     )
     {
 
@@ -83,6 +85,11 @@ class DeliveryManController extends Controller
         $request['delivery_man']['pause_delivery'] = $pause_delivery;
         $request['delivery_man']['total_deposit'] = $total_deposit;
         $request['delivery_man']['average_rating'] = count($delivery_man->rating) > 0 ? number_format($delivery_man->rating[0]->average, 2, '.', ' ') : 0;
+        $today = now(config('order_regions.timezone'))->startOfDay();
+        $request['delivery_man']['day_summaries'] = [
+            'today' => $this->deliveryAppStaffService->getDeliveryManDaySummary(deliveryManId: (int)$d_man['id'], day: $today),
+            'yesterday' => $this->deliveryAppStaffService->getDeliveryManDaySummary(deliveryManId: (int)$d_man['id'], day: $today->copy()->subDay()),
+        ];
 
         return response()->json($request['delivery_man'], 200);
     }
