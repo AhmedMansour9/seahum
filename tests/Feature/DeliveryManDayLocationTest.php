@@ -49,6 +49,18 @@ class DeliveryManDayLocationTest extends TestCase
         $this->assertSame(30.02, $track['last_location']['latitude']);
     }
 
+    public function test_track_times_read_in_the_business_timezone(): void
+    {
+        $deliveryManId = $this->createDeliveryMan('500000011');
+        $recordedAt = Carbon::now(config('order_regions.timezone'))->setTime(2, 30);
+        $this->insertPoint($deliveryManId, 30.0, 31.0, $recordedAt->copy()->setTimezone(config('app.timezone')));
+
+        $track = app(DeliveryManLocationService::class)->getTodayTrack($deliveryManId);
+
+        $this->assertSame($recordedAt->toDateTimeString(), $track['last_location']['recorded_at']);
+        $this->assertSame($recordedAt->toDateTimeString(), $track['path'][0]['recorded_at']);
+    }
+
     public function test_gps_jitter_below_the_threshold_adds_no_distance(): void
     {
         $deliveryManId = $this->createDeliveryMan('500000011');

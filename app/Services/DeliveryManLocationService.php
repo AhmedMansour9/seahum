@@ -90,7 +90,7 @@ class DeliveryManLocationService
             $path[] = [
                 'latitude' => (float) $point->latitude,
                 'longitude' => (float) $point->longitude,
-                'recorded_at' => $point->recorded_at->toDateTimeString(),
+                'recorded_at' => $this->toBusinessTime($point->recorded_at),
             ];
         }
 
@@ -103,7 +103,7 @@ class DeliveryManLocationService
                 'latitude' => (float) $last->latitude,
                 'longitude' => (float) $last->longitude,
                 'accuracy' => $last->accuracy !== null ? (float) $last->accuracy : null,
-                'recorded_at' => $last->recorded_at->toDateTimeString(),
+                'recorded_at' => $this->toBusinessTime($last->recorded_at),
             ] : null,
             'path' => $path,
         ];
@@ -124,6 +124,14 @@ class DeliveryManLocationService
      *
      * @param  array<int, DeliveryManLocation>  $points
      */
+    /**
+     * A stored time as the clock reads in the business timezone (Cairo); the app timezone is a different one.
+     */
+    private function toBusinessTime(Carbon $time): string
+    {
+        return $time->copy()->setTimezone(config('order_regions.timezone'))->toDateTimeString();
+    }
+
     private function distanceInMeters(array $points): float
     {
         $total = 0.0;
