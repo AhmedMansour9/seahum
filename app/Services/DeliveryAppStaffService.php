@@ -38,6 +38,11 @@ class DeliveryAppStaffService
     public const NO_REGION = 'none';
 
     /**
+     * An order's total with shipping, which EasyOrders orders keep outside order_amount; binds the EasyOrders source.
+     */
+    private const ORDER_TOTAL_EXPRESSION = 'order_amount + (case when order_source = ? then shipping_cost else 0 end)';
+
+    /**
      * Regions started being set on this day; older orders with no region are not counted or listed as needing one.
      */
     public const REGION_TRACKING_STARTED_AT = '2026-12-14 00:00:00';
@@ -343,20 +348,38 @@ class DeliveryAppStaffService
     }
 
     /**
-     * Sales are the orders delivered inside the period, with shipping, which EasyOrders orders keep outside order_amount.
-     * They split into paid online (payment marked paid) and offline (still unpaid, collected in cash).
+     * One delivery man's delivered orders of [$day]: cash he collected (cash on delivery, or no payment method) and prepaid.
      *
-     * @return array<string, mixed>
+     * @return array{delivered_count: int, cash_count: int, cash_amount: float, prepaid_count: int, prepaid_amount: float}
      */
-    public function getStats(Carbon $dateFrom, Carbon $dateTo): array
+    public function getDeliveryManDaySummary(int $deliveryManId, Carbon $day): array
     {
-        $orderTotalExpression = 'order_amount + (case when order_source = ? then shipping_cost else 0 end)';
-        $periodOrders = Order::where('order_type', 'default_type')->whereDate('updated_at', '>=', $dateFrom)->whereDate('updated_at', '<=', $dateTo);
-        $statusCounts = (clone $periodOrders)
-            ->selectRaw('order_status, count(*) as total')
-            ->groupBy('order_status')
-            ->pluck('total', 'order_status');
-        $deliveredOrders = Order::where('order_type', 'default_type')
+        $byPayment = $this->getDeliveredOrdersQuery(dateFrom: $day, dateTo: $day)
+            ->where('delivery_man_id', $deliveryManId)
+            ->selectRaw("coalesce(payment_method, '') in ('', 'cash_on_delivery') as is_cash, count(*) as orders_count, sum(" . self::ORDER_TOTAL_EXPRESSION . ') as amount', [OrderSource::EasyOrders->value])
+            ->groupByRaw("coalesce(payment_method, '') in ('', 'cash_on_delivery')")
+            ->get()
+            ->keyBy(fn ($row) => (int)$row->is_cash);
+        $cash = $byPayment->get(1);
+        $prepaid = $byPayment->get(0);
+
+        return [
+            'delivered_count' => (int)($cash?->orders_count ?? 0) + (int)($prepaid?->orders_count ?? 0),
+            'cash_count' => (int)($cash?->orders_count ?? 0),
+            'cash_amount' => (float)($cash?->amount ?? 0),
+            'prepaid_count' => (int)($prepaid?->orders_count ?? 0),
+            'prepaid_amount' => (float)($prepaid?->amount ?? 0),
+        ];
+    }
+
+    /**
+     * Orders delivered inside the period: by the day they were marked delivered, or their last update when that was never recorded.
+     *
+     * @return Builder<Order>
+     */
+    private function getDeliveredOrdersQuery(Carbon $dateFrom, Carbon $dateTo): Builder
+    {
+        return Order::where('order_type', 'default_type')
             ->where('order_status', 'delivered')
             ->where(function ($query) use ($dateFrom, $dateTo) {
                 $query->whereIn('id', OrderStatusHistory::where('status', 'delivered')->whereDate('created_at', '>=', $dateFrom)->whereDate('created_at', '<=', $dateTo)->select('order_id'))
@@ -365,6 +388,23 @@ class DeliveryAppStaffService
                         ->whereDate('updated_at', '>=', $dateFrom)
                         ->whereDate('updated_at', '<=', $dateTo));
             });
+    }
+
+    /**
+     * Sales are the orders delivered inside the period, with shipping, which EasyOrders orders keep outside order_amount.
+     * They split into paid online (payment marked paid) and offline (still unpaid, collected in cash).
+     *
+     * @return array<string, mixed>
+     */
+    public function getStats(Carbon $dateFrom, Carbon $dateTo): array
+    {
+        $orderTotalExpression = self::ORDER_TOTAL_EXPRESSION;
+        $periodOrders = Order::where('order_type', 'default_type')->whereDate('updated_at', '>=', $dateFrom)->whereDate('updated_at', '<=', $dateTo);
+        $statusCounts = (clone $periodOrders)
+            ->selectRaw('order_status, count(*) as total')
+            ->groupBy('order_status')
+            ->pluck('total', 'order_status');
+        $deliveredOrders = $this->getDeliveredOrdersQuery(dateFrom: $dateFrom, dateTo: $dateTo);
 
         $deliveredByPayment = (clone $deliveredOrders)
             ->selectRaw("payment_status = 'paid' as is_paid, count(*) as orders_count, sum({$orderTotalExpression}) as amount", [OrderSource::EasyOrders->value])

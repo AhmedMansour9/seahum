@@ -24,6 +24,7 @@ class StaffStatsPaymentSplitTest extends TestCase
             $table->string('order_status')->default('pending');
             $table->string('payment_status')->default('unpaid');
             $table->string('order_source')->nullable();
+            $table->string('payment_method')->nullable();
             $table->decimal('order_amount', 24, 3)->default(0);
             $table->decimal('shipping_cost', 24, 3)->default(0);
             $table->unsignedBigInteger('delivery_man_id')->nullable();
@@ -71,6 +72,24 @@ class StaffStatsPaymentSplitTest extends TestCase
         $this->assertSame(2, $stats['online_paid_orders_count']);
         $this->assertEquals(300, $stats['offline_amount']);
         $this->assertSame(1, $stats['offline_orders_count']);
+    }
+
+    public function test_a_delivery_man_day_splits_his_delivered_orders_into_cash_and_prepaid(): void
+    {
+        $deliveredOn = '2026-12-15 13:00:00';
+        foreach ([['cash_on_delivery', 300, 7], [null, 200, 7], ['paymob', 500, 7], ['cash_on_delivery', 999, 8]] as [$paymentMethod, $amount, $deliveryManId]) {
+            $orderId = DB::table('orders')->insertGetId(['order_status' => 'delivered', 'payment_method' => $paymentMethod, 'order_amount' => $amount, 'delivery_man_id' => $deliveryManId, 'updated_at' => $deliveredOn]);
+            DB::table('order_status_histories')->insert(['order_id' => $orderId, 'status' => 'delivered', 'created_at' => $deliveredOn]);
+        }
+        $this->createDeliveredOrder(paymentStatus: 'unpaid', amount: 400, deliveredOn: '2026-12-14 13:00:00');
+
+        $summary = app(DeliveryAppStaffService::class)->getDeliveryManDaySummary(deliveryManId: 7, day: Carbon::parse('2026-12-15'));
+
+        $this->assertSame(3, $summary['delivered_count']);
+        $this->assertSame(2, $summary['cash_count']);
+        $this->assertEquals(500, $summary['cash_amount']);
+        $this->assertSame(1, $summary['prepaid_count']);
+        $this->assertEquals(500, $summary['prepaid_amount']);
     }
 
     public function test_split_is_zero_without_delivered_orders(): void
