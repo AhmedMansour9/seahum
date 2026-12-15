@@ -28,6 +28,7 @@ class StaffStatsPaymentSplitTest extends TestCase
             $table->decimal('order_amount', 24, 3)->default(0);
             $table->decimal('shipping_cost', 24, 3)->default(0);
             $table->unsignedBigInteger('delivery_man_id')->nullable();
+            $table->timestamp('deliveryman_assigned_at')->nullable();
             $table->string('cause')->nullable();
             $table->timestamps();
         });
@@ -90,6 +91,21 @@ class StaffStatsPaymentSplitTest extends TestCase
         $this->assertEquals(500, $summary['cash_amount']);
         $this->assertSame(1, $summary['prepaid_count']);
         $this->assertEquals(500, $summary['prepaid_amount']);
+    }
+
+    public function test_a_delivery_man_day_counts_orders_assigned_to_him_that_day(): void
+    {
+        DB::table('orders')->insert([
+            ['delivery_man_id' => 7, 'deliveryman_assigned_at' => '2026-12-15 09:00:00', 'created_at' => '2026-12-10 09:00:00'],
+            ['delivery_man_id' => 7, 'deliveryman_assigned_at' => null, 'created_at' => '2026-12-15 11:00:00'],
+            ['delivery_man_id' => 7, 'deliveryman_assigned_at' => '2026-12-14 09:00:00', 'created_at' => '2026-12-14 08:00:00'],
+            ['delivery_man_id' => 8, 'deliveryman_assigned_at' => '2026-12-15 09:00:00', 'created_at' => '2026-12-15 08:00:00'],
+        ]);
+
+        $summary = app(DeliveryAppStaffService::class)->getDeliveryManDaySummary(deliveryManId: 7, day: Carbon::parse('2026-12-15'));
+
+        $this->assertSame(2, $summary['assigned_count']);
+        $this->assertSame(0, $summary['delivered_count']);
     }
 
     public function test_split_is_zero_without_delivered_orders(): void

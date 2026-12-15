@@ -88,6 +88,7 @@ class DeliveryManController extends Controller
         $request['delivery_man']['day_summaries'] = [
             'today' => $this->deliveryAppStaffService->getDeliveryManDaySummary(deliveryManId: (int) $d_man['id'], day: $today),
             'yesterday' => $this->deliveryAppStaffService->getDeliveryManDaySummary(deliveryManId: (int) $d_man['id'], day: $today->copy()->subDay()),
+            'day_before_yesterday' => $this->deliveryAppStaffService->getDeliveryManDaySummary(deliveryManId: (int) $d_man['id'], day: $today->copy()->subDays(2)),
         ];
 
         return response()->json($request['delivery_man'], 200);

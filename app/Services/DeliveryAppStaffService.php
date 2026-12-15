@@ -348,9 +348,10 @@ class DeliveryAppStaffService
     }
 
     /**
-     * One delivery man's delivered orders of [$day]: cash he collected (cash on delivery, or no payment method) and prepaid.
+     * One delivery man's [$day]: orders assigned to him that day, and his delivered orders split into
+     * cash he collected (cash on delivery, or no payment method) and prepaid.
      *
-     * @return array{delivered_count: int, cash_count: int, cash_amount: float, prepaid_count: int, prepaid_amount: float}
+     * @return array{assigned_count: int, delivered_count: int, cash_count: int, cash_amount: float, prepaid_count: int, prepaid_amount: float}
      */
     public function getDeliveryManDaySummary(int $deliveryManId, Carbon $day): array
     {
@@ -364,12 +365,24 @@ class DeliveryAppStaffService
         $prepaid = $byPayment->get(0);
 
         return [
+            'assigned_count' => $this->countOrdersAssignedOnDay(deliveryManId: $deliveryManId, day: $day),
             'delivered_count' => (int)($cash?->orders_count ?? 0) + (int)($prepaid?->orders_count ?? 0),
             'cash_count' => (int)($cash?->orders_count ?? 0),
             'cash_amount' => (float)($cash?->amount ?? 0),
             'prepaid_count' => (int)($prepaid?->orders_count ?? 0),
             'prepaid_amount' => (float)($prepaid?->amount ?? 0),
         ];
+    }
+
+    /**
+     * Orders handed to the delivery man on [$day]; older orders that never recorded the assignment time count by the day they were placed.
+     */
+    private function countOrdersAssignedOnDay(int $deliveryManId, Carbon $day): int
+    {
+        return Order::where('order_type', 'default_type')
+            ->where('delivery_man_id', $deliveryManId)
+            ->whereRaw('date(coalesce(deliveryman_assigned_at, created_at)) = ?', [$day->toDateString()])
+            ->count();
     }
 
     /**
