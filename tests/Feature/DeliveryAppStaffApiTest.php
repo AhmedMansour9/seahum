@@ -475,18 +475,20 @@ class DeliveryAppStaffApiTest extends TestCase
     public function test_customer_service_cannot_use_admin_only_endpoints(): void
     {
         $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
-        $orderId = $this->createOrder();
 
-        $this->putJson(self::STAFF_ENDPOINT . 'assign-delivery-man', ['order_id' => $orderId, 'delivery_man_id' => 1], $this->authHeader($token))->assertForbidden();
         $this->getJson(self::STAFF_ENDPOINT . 'dashboard-stats', $this->authHeader($token))->assertForbidden();
     }
 
-    public function test_customer_service_sees_the_delivery_men(): void
+    public function test_customer_service_sees_the_delivery_men_and_assigns_them(): void
     {
         $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
-        $this->createDeliveryMan(phone: '500000009');
+        $deliveryManId = $this->createDeliveryMan(phone: '500000009');
+        $orderId = $this->createOrder();
 
         $this->getJson(self::STAFF_ENDPOINT . 'delivery-men', $this->authHeader($token))->assertOk();
+        $this->putJson(self::STAFF_ENDPOINT . 'assign-delivery-man', ['order_id' => $orderId, 'delivery_man_id' => $deliveryManId], $this->authHeader($token))
+            ->assertOk();
+        $this->assertSame($deliveryManId, (int)Order::findOrFail($orderId)->delivery_man_id);
     }
 
     public function test_admin_assigns_only_active_delivery_men(): void

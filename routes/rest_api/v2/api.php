@@ -192,9 +192,6 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                         Route::put('update-order-status', 'updateOrderStatus');
                         Route::put('update-order-ranks', 'updateOrderRanks');
                         Route::get('delivery-men', 'getDeliveryMen');
-                    });
-
-                    Route::group(['middleware' => ['delivery_man_role:admin,warehouse_supervisor']], function () {
                         Route::put('assign-delivery-man', 'assignDeliveryMan');
                     });
 
