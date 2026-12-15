@@ -478,8 +478,15 @@ class DeliveryAppStaffApiTest extends TestCase
         $orderId = $this->createOrder();
 
         $this->putJson(self::STAFF_ENDPOINT . 'assign-delivery-man', ['order_id' => $orderId, 'delivery_man_id' => 1], $this->authHeader($token))->assertForbidden();
-        $this->getJson(self::STAFF_ENDPOINT . 'delivery-men', $this->authHeader($token))->assertForbidden();
         $this->getJson(self::STAFF_ENDPOINT . 'dashboard-stats', $this->authHeader($token))->assertForbidden();
+    }
+
+    public function test_customer_service_sees_the_delivery_men(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $this->createDeliveryMan(phone: '500000009');
+
+        $this->getJson(self::STAFF_ENDPOINT . 'delivery-men', $this->authHeader($token))->assertOk();
     }
 
     public function test_admin_assigns_only_active_delivery_men(): void
