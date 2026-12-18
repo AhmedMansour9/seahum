@@ -110,13 +110,15 @@
     </div>
 
     <template id="warehouse-component-row-template">
-        <div class="d-flex gap-2 align-items-center" data-component-row>
+        <div class="d-flex flex-wrap gap-2 align-items-center" data-component-row>
+            <div style="flex: 1 1 14rem; min-width: 0">
             <select class="form-select" data-field="product_id" required aria-label="{{ translate('component') }}">
                 <option value="">{{ translate('select_product') }}</option>
                 @foreach($componentOptions as $componentOption)
-                    <option value="{{ $componentOption->id }}" data-unit="{{ WarehouseUnit::ofProduct($componentOption)->label() }}">{{ $componentOption->localized_name }}</option>
+                    <option value="{{ $componentOption->id }}" data-other-name="{{ $componentOption->name }}" data-unit="{{ WarehouseUnit::ofProduct($componentOption)->label() }}">{{ $componentOption->localized_name }}</option>
                 @endforeach
             </select>
+            </div>
             <input type="number" class="form-control w-auto" data-field="quantity" min="0.001" step="0.001" required
                    placeholder="{{ translate('quantity') }}" aria-label="{{ translate('quantity') }}" style="max-width: 120px">
             <span class="fs-12 text-body-light text-nowrap" data-component-unit style="min-width: 2.5rem"></span>
@@ -153,11 +155,22 @@
                     row.querySelector('[data-component-unit]').textContent = productSelect.selectedOptions[0]?.dataset.unit ?? '';
                 };
                 productSelect.value = component?.product_id ?? '';
-                productSelect.addEventListener('change', showUnit);
-                showUnit();
                 row.querySelector('[data-field="quantity"]').value = component?.quantity ?? '';
                 rows.appendChild(row);
+                $(productSelect).select2({
+                    dropdownParent: $(modal),
+                    width: '100%',
+                    dir: document.documentElement.dir || 'ltr',
+                    placeholder: productSelect.options[0].textContent,
+                    matcher: function (params, data) {
+                        const searchValue = (params.term || '').trim().toLowerCase();
+                        const searchableText = (data.text + ' ' + (data.element?.dataset.otherName ?? '')).toLowerCase();
+                        return !searchValue || searchableText.includes(searchValue) ? data : null;
+                    },
+                }).on('change', showUnit);
+                showUnit();
                 renumberRows();
+                return productSelect;
             }
 
             modal.addEventListener('show.bs.modal', function (event) {
@@ -171,7 +184,7 @@
             });
 
             modal.querySelector('#warehouse-components-add').addEventListener('click', function () {
-                addRow(null);
+                $(addRow(null)).select2('open');
             });
 
             rows.addEventListener('click', function (event) {
