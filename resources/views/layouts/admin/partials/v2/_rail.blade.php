@@ -3,7 +3,7 @@
     $v2HasHome     = true;
     $v2HasCatalog  = Helpers::module_permission_check('catalog');
     $v2HasOrders   = Helpers::module_permission_check('orders');
-    $v2HasWarehouse = Helpers::module_permission_check('warehouse');
+    $v2HasWarehouse = Helpers::module_permission_check('warehouse') || Helpers::module_permission_check('warehouse_costs');
     $v2HasAuction  = function_exists('getCheckAddonPublishedStatus') && getCheckAddonPublishedStatus(moduleName: 'Auction');
     $v2HasMarketing = Helpers::module_permission_check('marketing');
     $v2HasPeople   = Helpers::module_permission_check('people');

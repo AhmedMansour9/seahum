@@ -1292,6 +1292,7 @@ enum GlobalConstant
         'catalog' => 'catalog',
         'orders' => 'orders',
         'warehouse' => 'warehouse',
+        'warehouse_costs' => 'warehouse_costs',
         'marketing' => 'marketing',
         'people' => 'people',
         'reports' => 'reports',

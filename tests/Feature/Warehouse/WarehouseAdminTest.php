@@ -8,6 +8,7 @@ use App\Http\Middleware\ActivationCheckMiddleware;
 use App\Models\Warehouse;
 use App\Models\WarehouseStock;
 use App\Models\WarehouseStockMovement;
+use App\Services\WarehouseProductCostService;
 use App\Services\WarehouseStockService;
 use Tests\TestCase;
 
@@ -67,14 +68,15 @@ class WarehouseAdminTest extends TestCase
             ->assertSessionHasErrors('unit');
     }
 
-    public function test_admin_adds_goods_with_their_cost_and_date(): void
+    public function test_admin_adds_goods_with_their_date_and_the_product_cost_is_recorded_on_its_own(): void
     {
         $seaBass = $this->createProduct('Sea bass');
         $admin = $this->createAdmin();
+        app(WarehouseProductCostService::class)->setCost(productId: $seaBass, unitCost: 320, adminId: null);
 
         $this->actingAs($admin, 'admin')
             ->from(route('admin.warehouse.stock'))
-            ->post(route('admin.warehouse.stock-in'), $this->stockInPayload(productId: $seaBass, quantity: '2.5', unitCost: '320'))
+            ->post(route('admin.warehouse.stock-in'), [...$this->stockInPayload(productId: $seaBass, quantity: '2.5'), 'unit_cost' => '999'])
             ->assertRedirect(route('admin.warehouse.stock'));
         $this->actingAs($admin, 'admin')
             ->post(route('admin.warehouse.stock-in'), $this->stockInPayload(productId: $seaBass, quantity: '1.25'));
@@ -168,13 +170,12 @@ class WarehouseAdminTest extends TestCase
         $this->assertSame(1, Warehouse::count());
     }
 
-    private function stockInPayload(int $productId, string $quantity, ?string $unitCost = null): array
+    private function stockInPayload(int $productId, string $quantity): array
     {
         return [
             'warehouse_id' => $this->mainWarehouse()->id,
             'product_id' => $productId,
             'quantity' => $quantity,
-            'unit_cost' => $unitCost,
             'movement_date' => '2026-12-01',
             'note' => 'From the market',
         ];

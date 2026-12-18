@@ -328,6 +328,11 @@ class Product extends Model
         return $this->hasOne(WarehouseProductUnit::class, 'product_id');
     }
 
+    public function warehouseCost(): HasOne
+    {
+        return $this->hasOne(WarehouseProductCost::class, 'product_id');
+    }
+
     /**
      * Adds the product name in the panel's current language as `localized_name`.
      */

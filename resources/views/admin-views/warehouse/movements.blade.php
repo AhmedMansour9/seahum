@@ -1,6 +1,10 @@
 @php
     use App\Enums\Warehouse\WarehouseUnit;
     use App\Models\WarehouseStock;
+    use App\Services\WarehouseProductCostService;
+    use App\Utils\Helpers;
+
+    $canSeeCosts = Helpers::module_permission_check(WarehouseProductCostService::MODULE_PERMISSION);
 @endphp
 @extends('layouts.admin.app')
 
@@ -81,7 +85,7 @@
                                     @if($movement->order_id)
                                         <a href="{{ route('admin.orders.details', ['id' => $movement->order_id]) }}">{{ translate('order') }} #{{ $movement->order_id }}</a>
                                     @endif
-                                    @if($movement->unit_cost !== null)
+                                    @if($movement->unit_cost !== null && $canSeeCosts)
                                         <div>{{ translate('cost_per') }} {{ WarehouseUnit::ofProduct($movement->product)->label() }}: {{ setCurrencySymbol(amount: $movement->unit_cost, currencyCode: getCurrencyCode()) }}</div>
                                     @endif
                                     @if($movement->note)

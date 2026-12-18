@@ -12,6 +12,7 @@ use App\Http\Requests\Admin\WarehouseStockAdjustRequest;
 use App\Http\Requests\Admin\WarehouseStockInRequest;
 use App\Models\Warehouse;
 use App\Services\WarehouseOrderService;
+use App\Services\WarehouseProductCostService;
 use App\Services\WarehouseProductComponentService;
 use App\Services\WarehouseService;
 use App\Services\WarehouseStockService;
@@ -28,6 +29,7 @@ class WarehouseStockController extends BaseController
         private readonly WarehouseStockService                     $warehouseStockService,
         private readonly WarehouseOrderService                     $warehouseOrderService,
         private readonly WarehouseProductComponentService          $warehouseProductComponentService,
+        private readonly WarehouseProductCostService               $warehouseProductCostService,
     )
     {
     }
@@ -61,7 +63,7 @@ class WarehouseStockController extends BaseController
             warehouse: $warehouse,
             productId: (int)$request['product_id'],
             quantity: (float)$request['quantity'],
-            unitCost: $request->filled('unit_cost') ? (float)$request['unit_cost'] : null,
+            unitCost: $this->warehouseProductCostService->getUnitCost(productId: (int)$request['product_id']),
             movementDate: $request['movement_date'],
             note: $request['note'],
             adminId: auth('admin')->id(),
