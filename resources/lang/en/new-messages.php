@@ -3121,4 +3121,10 @@ ____________________________________________________on_search_engines_and_see_th
 	"came_back" => "Came back",
 	"partly_returned" => "Partly returned",
 	"if_only_part_came_back_change_the_quantity_the_rest_counts_as_lost" => "If only part came back, change the quantity; the rest counts as lost.",
+	"order_packing_list" => "Order packing list",
+	"confirmed_orders_not_out_yet_offers_are_shown_as_their_components" => "Confirmed orders not out yet; offers are shown as their components.",
+	"totals_per_product" => "Totals per product",
+	"no_confirmed_orders_to_pack" => "No confirmed orders to pack",
+	"no_delivery_man_yet" => "No delivery man yet",
+	"nothing_to_pack_check_the_easy_orders_links" => "Nothing to pack: check the EasyOrders links",
 ];

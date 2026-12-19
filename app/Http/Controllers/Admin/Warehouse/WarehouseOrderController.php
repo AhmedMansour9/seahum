@@ -41,6 +41,21 @@ class WarehouseOrderController extends Controller
         ]);
     }
 
+    public function getPackingView(Request $request): View|RedirectResponse
+    {
+        $warehouse = $this->warehouseService->resolveWarehouse(warehouseId: $request->get('warehouse_id'));
+        if (!$warehouse) {
+            return redirect()->route('admin.warehouse.warehouses');
+        }
+
+        return view('admin-views.warehouse.packing', [
+            'warehouse' => $warehouse,
+            'warehouses' => $this->warehouseService->getWarehouses(),
+            'packingOrders' => $this->warehouseOrderService->getPackingList(warehouse: $warehouse),
+            'pendingReturnsCount' => $this->warehouseOrderService->countPendingReturns(),
+        ]);
+    }
+
     public function getReturnsView(): View
     {
         return view('admin-views.warehouse.returns', [

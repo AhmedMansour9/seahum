@@ -293,6 +293,10 @@
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('full_stock_count') }}</span></span>
                     <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-full-count" aria-label="Pin"></button></div>
                 </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/packing') ? 'v2-is-active' : '' }}" data-item="warehouse-packing" href="{{ route('admin.warehouse.packing') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('order_packing_list') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-packing" aria-label="Pin"></button></div>
+                </a>
                 <a class="v2-nav-item {{ Request::is('admin/warehouse/shortages') ? 'v2-is-active' : '' }}" data-item="warehouse-shortages" href="{{ route('admin.warehouse.shortages') }}">
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('confirmed_orders_shortages') }}</span></span>
                     <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-shortages" aria-label="Pin"></button></div>

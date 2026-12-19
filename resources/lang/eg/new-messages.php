@@ -9848,4 +9848,10 @@ ____________________________________________________on_search_engines_and_see_th
 	"came_back" => "رجع",
 	"partly_returned" => "رجع جزء",
 	"if_only_part_came_back_change_the_quantity_the_rest_counts_as_lost" => "لو رجع جزء بس، غيّر الكمية؛ الباقي بيتحسب ضايع.",
+	"order_packing_list" => "تجهيز الأوردرات",
+	"confirmed_orders_not_out_yet_offers_are_shown_as_their_components" => "الأوردرات المأكدة اللي لسه ماطلعتش؛ العروض بتظهر بمكوناتها.",
+	"totals_per_product" => "الإجمالي لكل منتج",
+	"no_confirmed_orders_to_pack" => "مفيش أوردرات مأكدة محتاجة تجهيز",
+	"no_delivery_man_yet" => "لسه من غير مندوب",
+	"nothing_to_pack_check_the_easy_orders_links" => "مفيش حاجة تتجهز: راجع ربط منتجات إيزي أوردرز",
 ];

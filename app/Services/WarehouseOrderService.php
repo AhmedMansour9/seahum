@@ -266,19 +266,7 @@ class WarehouseOrderService
      */
     public function getShortages(Warehouse $warehouse): Collection
     {
-        $isMainWarehouse = $warehouse->id === $this->warehouseStockService->getMainWarehouse()?->id;
-        $orderIds = Order::whereIn('order_status', self::AWAITING_DISPATCH_STATUSES)
-            ->whereNotIn('id', WarehouseOrderDispatch::whereIn('status', [WarehouseDispatchStatus::Dispatched, WarehouseDispatchStatus::ReturnPending])->select('order_id'))
-            ->where(function ($query) use ($warehouse, $isMainWarehouse) {
-                $query->whereIn('delivery_man_id', DeliveryMan::where('warehouse_id', $warehouse->id)->select('id'));
-                if ($isMainWarehouse) {
-                    $query->orWhereNull('delivery_man_id')
-                        ->orWhereIn('delivery_man_id', DeliveryMan::whereNull('warehouse_id')->select('id'));
-                }
-            })
-            ->pluck('id');
-
-        $orderedLines = $this->getProductLines(orderIds: $orderIds);
+        $orderedLines = $this->getProductLines(orderIds: $this->getAwaitingOrderIds(warehouse: $warehouse));
         $componentsByProduct = $this->warehouseProductComponentService->getComponentsByProduct(productIds: $orderedLines->pluck('product_id')->unique()->all());
         $orderedLines = $orderedLines
             ->flatMap(function (array $line) use ($componentsByProduct) {
@@ -308,6 +296,56 @@ class WarehouseOrderService
             })
             ->sortByDesc('shortage')
             ->values();
+    }
+
+    /**
+     * The confirmed orders of this warehouse one by one, with what to pack for each: offers count as their components.
+     *
+     * @return Collection<int, array{order: Order, items: Collection<int, array{product_id: int, product: ?Product, quantity: float}>}>
+     */
+    public function getPackingList(Warehouse $warehouse): Collection
+    {
+        $orders = Order::with('deliveryMan:id,f_name,l_name')
+            ->whereIn('id', $this->getAwaitingOrderIds(warehouse: $warehouse))
+            ->orderBy('id')
+            ->get(['id', 'order_status', 'delivery_man_id', 'created_at']);
+        $linesByOrder = $this->getProductLines(orderIds: $orders->pluck('id'))->groupBy('order_id');
+        $componentsByProduct = $this->warehouseProductComponentService->getComponentsByProduct(
+            productIds: $linesByOrder->flatten(1)->pluck('product_id')->unique()->all(),
+        );
+        $packingQuantities = $linesByOrder->map(fn (Collection $lines) => $this->warehouseProductComponentService->expandToWarehouseQuantities(
+            orderedQuantities: $lines->groupBy('product_id')->map(fn (Collection $productLines) => round((float)$productLines->sum('qty'), 3))->all(),
+            componentsByProduct: $componentsByProduct,
+        ));
+        $products = $this->getProducts(productIds: $packingQuantities->flatMap(fn (array $quantities) => array_keys($quantities))->unique()->all());
+
+        return $orders->map(fn (Order $order) => [
+            'order' => $order,
+            'items' => collect($packingQuantities->get($order->id, []))
+                ->filter(fn (float $quantity) => $quantity > 0)
+                ->map(fn (float $quantity, int $productId) => ['product_id' => $productId, 'product' => $products->get($productId), 'quantity' => $quantity])
+                ->values(),
+        ]);
+    }
+
+    /**
+     * Confirmed orders not out yet that this warehouse prepares: those of its delivery men, and for the main warehouse also orders without a branch.
+     *
+     * @return Collection<int, int>
+     */
+    private function getAwaitingOrderIds(Warehouse $warehouse): Collection
+    {
+        $isMainWarehouse = $warehouse->id === $this->warehouseStockService->getMainWarehouse()?->id;
+        return Order::whereIn('order_status', self::AWAITING_DISPATCH_STATUSES)
+            ->whereNotIn('id', WarehouseOrderDispatch::whereIn('status', [WarehouseDispatchStatus::Dispatched, WarehouseDispatchStatus::ReturnPending])->select('order_id'))
+            ->where(function ($query) use ($warehouse, $isMainWarehouse) {
+                $query->whereIn('delivery_man_id', DeliveryMan::where('warehouse_id', $warehouse->id)->select('id'));
+                if ($isMainWarehouse) {
+                    $query->orWhereNull('delivery_man_id')
+                        ->orWhereIn('delivery_man_id', DeliveryMan::whereNull('warehouse_id')->select('id'));
+                }
+            })
+            ->pluck('id');
     }
 
     /**
