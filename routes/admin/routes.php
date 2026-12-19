@@ -105,6 +105,7 @@ use App\Http\Controllers\Admin\Warehouse\WarehouseOrderController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseProductComponentController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseProductCostController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseStockController;
+use App\Http\Controllers\Admin\Warehouse\WarehouseStockCountController;
 use App\Http\Controllers\FirebaseController;
 use App\Http\Controllers\SharedController;
 use Illuminate\Http\Request;
@@ -627,6 +628,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
     Route::group(['prefix' => 'warehouse/costs', 'as' => 'warehouse.costs', 'middleware' => ['module:warehouse_costs']], function () {
         Route::controller(WarehouseProductCostController::class)->group(function () {
             Route::get('/', 'index');
+            Route::get('report', 'getReportView')->name('.report');
             Route::post('{productId}', 'update')->name('.update');
         });
     });
@@ -636,12 +638,19 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::get('/', 'index')->name('stock');
             Route::post('stock-in', 'stockIn')->name('stock-in');
             Route::post('adjust', 'adjust')->name('adjust');
+            Route::post('transfer', 'transfer')->name('transfer');
             Route::post('low-stock-alert', 'updateLowStockAlert')->name('low-stock-alert');
             Route::post('unit', 'updateUnit')->name('unit');
             Route::get('movements', 'getMovementsView')->name('movements');
         });
+        Route::controller(WarehouseStockCountController::class)->group(function () {
+            Route::get('full-count', 'index')->name('full-count');
+            Route::post('full-count', 'save')->name('full-count.save');
+        });
         Route::controller(WarehouseOrderController::class)->group(function () {
             Route::get('shortages', 'getShortagesView')->name('shortages');
+            Route::get('packing', 'getPackingView')->name('packing');
+            Route::get('courier-custody', 'getCourierCustodyView')->name('courier-custody');
             Route::get('returns', 'getReturnsView')->name('returns');
             Route::post('returns/{id}/confirm', 'confirmReturn')->name('returns.confirm');
             Route::post('returns/{id}/not-returned', 'markNotReturned')->name('returns.not-returned');

@@ -76,6 +76,7 @@
                                 </div>
                             </div>
                         </form>
+                        <a href="{{ route('admin.warehouse.full-count', ['warehouse_id' => $warehouse->id]) }}" class="btn btn-outline-primary">{{ translate('full_stock_count') }}</a>
                         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#warehouse-stock-in-modal">
                             + {{ translate('add_goods') }}
                         </button>
@@ -166,6 +167,14 @@
                                                 data-quantity="{{ WarehouseStock::formatQuantity($quantity) }}" data-unit="{{ $unit->label() }}">
                                             {{ translate('waste_or_count') }}
                                         </button>
+                                        @if($warehouses->count() > 1)
+                                            <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap"
+                                                    data-bs-toggle="modal" data-bs-target="#warehouse-transfer-modal"
+                                                    data-product-id="{{ $product->id }}" data-product-name="{{ $product->localized_name }}"
+                                                    data-quantity="{{ WarehouseStock::formatQuantity($quantity) }}" data-unit="{{ $unit->label() }}">
+                                                {{ translate('transfer') }}
+                                            </button>
+                                        @endif
                                         <a class="btn btn-sm btn-outline-info icon-btn" title="{{ translate('stock_movements') }}"
                                            href="{{ route('admin.warehouse.movements', ['warehouse_id' => $warehouse->id, 'product_id' => $product->id]) }}">
                                             <i class="fi fi-rr-time-past"></i>
@@ -272,6 +281,47 @@
             </form>
         </div>
     </div>
+    @if($warehouses->count() > 1)
+        <div class="modal fade" id="warehouse-transfer-modal" tabindex="-1" aria-labelledby="warehouse-transfer-title" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form action="{{ route('admin.warehouse.transfer') }}" method="post" class="modal-content">
+                    @csrf
+                    <input type="hidden" name="warehouse_id" value="{{ $warehouse->id }}">
+                    <input type="hidden" name="product_id" id="warehouse-transfer-product">
+                    <div class="modal-header">
+                        <h3 class="modal-title" id="warehouse-transfer-title">{{ translate('transfer_from') }} {{ $warehouse->name }}</h3>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ translate('close') }}"></button>
+                    </div>
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div class="p-12 bg-section rounded">
+                            <div class="fw-semibold" id="warehouse-transfer-product-name"></div>
+                            <div class="fs-12">{{ translate('current_quantity') }}: <span id="warehouse-transfer-current-quantity" dir="ltr"></span> <span data-transfer-unit></span></div>
+                        </div>
+                        <div>
+                            <label class="form-label" for="warehouse-transfer-to">{{ translate('to_branch') }}</label>
+                            <select name="to_warehouse_id" id="warehouse-transfer-to" class="form-select" required>
+                                @foreach($warehouses->where('id', '!=', $warehouse->id) as $warehouseOption)
+                                    <option value="{{ $warehouseOption->id }}">{{ $warehouseOption->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label" for="warehouse-transfer-quantity">{{ translate('quantity') }} (<span data-transfer-unit></span>)</label>
+                            <input type="number" name="quantity" id="warehouse-transfer-quantity" class="form-control" min="0.001" step="0.001" required>
+                        </div>
+                        <div>
+                            <label class="form-label" for="warehouse-transfer-note">{{ translate('note') }}</label>
+                            <input type="text" name="note" id="warehouse-transfer-note" class="form-control" maxlength="200">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ translate('cancel') }}</button>
+                        <button type="submit" class="btn btn-primary">{{ translate('transfer') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 @endsection
 
 @push('script')
@@ -299,6 +349,16 @@
                 adjustModal.querySelector('#warehouse-adjust-product-name').textContent = trigger?.dataset.productName ?? '';
                 adjustModal.querySelector('#warehouse-adjust-current-quantity').textContent = trigger?.dataset.quantity ?? '0';
                 adjustModal.querySelectorAll('[data-adjust-unit]').forEach(element => element.textContent = trigger?.dataset.unit ?? '');
+            });
+
+            const transferModal = document.getElementById('warehouse-transfer-modal');
+            transferModal?.addEventListener('show.bs.modal', function (event) {
+                const trigger = event.relatedTarget;
+                transferModal.querySelector('form').reset();
+                transferModal.querySelector('#warehouse-transfer-product').value = trigger?.dataset.productId ?? '';
+                transferModal.querySelector('#warehouse-transfer-product-name').textContent = trigger?.dataset.productName ?? '';
+                transferModal.querySelector('#warehouse-transfer-current-quantity').textContent = trigger?.dataset.quantity ?? '0';
+                transferModal.querySelectorAll('[data-transfer-unit]').forEach(element => element.textContent = trigger?.dataset.unit ?? '');
             });
         })();
     </script>

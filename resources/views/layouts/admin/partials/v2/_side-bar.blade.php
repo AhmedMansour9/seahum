@@ -289,9 +289,21 @@
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('warehouse_stock') }}</span></span>
                     <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-stock" aria-label="Pin"></button></div>
                 </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/full-count') ? 'v2-is-active' : '' }}" data-item="warehouse-full-count" href="{{ route('admin.warehouse.full-count') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('full_stock_count') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-full-count" aria-label="Pin"></button></div>
+                </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/packing') ? 'v2-is-active' : '' }}" data-item="warehouse-packing" href="{{ route('admin.warehouse.packing') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('order_packing_list') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-packing" aria-label="Pin"></button></div>
+                </a>
                 <a class="v2-nav-item {{ Request::is('admin/warehouse/shortages') ? 'v2-is-active' : '' }}" data-item="warehouse-shortages" href="{{ route('admin.warehouse.shortages') }}">
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('confirmed_orders_shortages') }}</span></span>
                     <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-shortages" aria-label="Pin"></button></div>
+                </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/courier-custody') ? 'v2-is-active' : '' }}" data-item="warehouse-courier-custody" href="{{ route('admin.warehouse.courier-custody') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('delivery_men_custody') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-courier-custody" aria-label="Pin"></button></div>
                 </a>
                 <a class="v2-nav-item {{ Request::is('admin/warehouse/returns') ? 'v2-is-active' : '' }}" data-item="warehouse-returns" href="{{ route('admin.warehouse.returns') }}">
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('returns_to_confirm') }}</span></span>
@@ -333,6 +345,10 @@
                 <a class="v2-nav-item {{ Request::is('admin/warehouse/costs') ? 'v2-is-active' : '' }}" data-item="warehouse-costs" href="{{ route('admin.warehouse.costs') }}">
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('product_costs') }}</span></span>
                     <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-costs" aria-label="Pin"></button></div>
+                </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/costs/report') ? 'v2-is-active' : '' }}" data-item="warehouse-profit-report" href="{{ route('admin.warehouse.costs.report') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('profit_report') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-profit-report" aria-label="Pin"></button></div>
                 </a>
                 @endif
             </div>

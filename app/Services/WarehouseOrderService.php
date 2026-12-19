@@ -10,6 +10,7 @@ use App\Models\OrderDetail;
 use App\Models\Product;
 use App\Models\Warehouse;
 use App\Models\WarehouseOrderDispatch;
+use App\Models\WarehouseStock;
 use App\Models\WarehouseStockMovement;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -187,24 +188,34 @@ class WarehouseOrderService
     }
 
     /**
-     * Puts back into the warehouse what this order still has out of it.
+     * Puts back into the warehouse what came back of this order: everything still out, or the returned quantities given.
+     * What did not come back stays out of the warehouse, as lost.
+     *
+     * @param array<int, float>|null $returnedQuantities Product id => quantity that came back; null when everything came back.
      */
-    public function confirmReturn(WarehouseOrderDispatch $dispatch, ?int $adminId): bool
+    public function confirmReturn(WarehouseOrderDispatch $dispatch, ?int $adminId, ?array $returnedQuantities = null): bool
     {
-        return DB::transaction(function () use ($dispatch, $adminId) {
+        return DB::transaction(function () use ($dispatch, $adminId, $returnedQuantities) {
             $dispatch = WarehouseOrderDispatch::lockForUpdate()->find($dispatch->id);
             if ($dispatch?->status !== WarehouseDispatchStatus::ReturnPending) {
                 return false;
             }
 
-            foreach ($this->getQuantitiesStillOut(dispatch: $dispatch) as $productId => $quantity) {
+            foreach ($this->getQuantitiesStillOut(dispatch: $dispatch) as $productId => $quantityOut) {
+                $returnedQuantity = $returnedQuantities === null
+                    ? $quantityOut
+                    : round(min(max((float)($returnedQuantities[$productId] ?? 0), 0), $quantityOut), 3);
+                if ($returnedQuantity <= 0) {
+                    continue;
+                }
                 $this->warehouseStockService->applyMovement(
                     warehouseId: $dispatch->warehouse_id,
                     productId: $productId,
                     type: WarehouseMovementType::OrderReturn,
-                    quantityChange: $quantity,
+                    quantityChange: $returnedQuantity,
                     orderId: $dispatch->order_id,
                     adminId: $adminId,
+                    note: $returnedQuantity < $quantityOut ? translate('partly_returned') . ': ' . WarehouseStock::formatQuantity($returnedQuantity) . ' / ' . WarehouseStock::formatQuantity($quantityOut) : null,
                 );
             }
 
@@ -228,7 +239,7 @@ class WarehouseOrderService
     }
 
     /**
-     * @return Collection<int, array{dispatch: WarehouseOrderDispatch, items: Collection<int, array{product: ?Product, quantity: float}>}>
+     * @return Collection<int, array{dispatch: WarehouseOrderDispatch, items: Collection<int, array{product_id: int, product: ?Product, quantity: float}>}>
      */
     public function getPendingReturns(): Collection
     {
@@ -242,7 +253,7 @@ class WarehouseOrderService
         return $dispatches->map(fn (WarehouseOrderDispatch $dispatch) => [
             'dispatch' => $dispatch,
             'items' => collect($this->getQuantitiesStillOut(dispatch: $dispatch))
-                ->map(fn (float $quantity, int $productId) => ['product' => $products->get($productId), 'quantity' => $quantity])
+                ->map(fn (float $quantity, int $productId) => ['product_id' => $productId, 'product' => $products->get($productId), 'quantity' => $quantity])
                 ->values(),
         ]);
     }
@@ -255,19 +266,7 @@ class WarehouseOrderService
      */
     public function getShortages(Warehouse $warehouse): Collection
     {
-        $isMainWarehouse = $warehouse->id === $this->warehouseStockService->getMainWarehouse()?->id;
-        $orderIds = Order::whereIn('order_status', self::AWAITING_DISPATCH_STATUSES)
-            ->whereNotIn('id', WarehouseOrderDispatch::whereIn('status', [WarehouseDispatchStatus::Dispatched, WarehouseDispatchStatus::ReturnPending])->select('order_id'))
-            ->where(function ($query) use ($warehouse, $isMainWarehouse) {
-                $query->whereIn('delivery_man_id', DeliveryMan::where('warehouse_id', $warehouse->id)->select('id'));
-                if ($isMainWarehouse) {
-                    $query->orWhereNull('delivery_man_id')
-                        ->orWhereIn('delivery_man_id', DeliveryMan::whereNull('warehouse_id')->select('id'));
-                }
-            })
-            ->pluck('id');
-
-        $orderedLines = $this->getProductLines(orderIds: $orderIds);
+        $orderedLines = $this->getProductLines(orderIds: $this->getAwaitingOrderIds(warehouse: $warehouse));
         $componentsByProduct = $this->warehouseProductComponentService->getComponentsByProduct(productIds: $orderedLines->pluck('product_id')->unique()->all());
         $orderedLines = $orderedLines
             ->flatMap(function (array $line) use ($componentsByProduct) {
@@ -297,6 +296,105 @@ class WarehouseOrderService
             })
             ->sortByDesc('shortage')
             ->values();
+    }
+
+    /**
+     * The confirmed orders of this warehouse one by one, with what to pack for each: offers count as their components.
+     *
+     * @return Collection<int, array{order: Order, items: Collection<int, array{product_id: int, product: ?Product, quantity: float}>}>
+     */
+    public function getPackingList(Warehouse $warehouse): Collection
+    {
+        $orders = Order::with('deliveryMan:id,f_name,l_name')
+            ->whereIn('id', $this->getAwaitingOrderIds(warehouse: $warehouse))
+            ->orderBy('id')
+            ->get(['id', 'order_status', 'delivery_man_id', 'created_at']);
+        $linesByOrder = $this->getProductLines(orderIds: $orders->pluck('id'))->groupBy('order_id');
+        $componentsByProduct = $this->warehouseProductComponentService->getComponentsByProduct(
+            productIds: $linesByOrder->flatten(1)->pluck('product_id')->unique()->all(),
+        );
+        $packingQuantities = $linesByOrder->map(fn (Collection $lines) => $this->warehouseProductComponentService->expandToWarehouseQuantities(
+            orderedQuantities: $lines->groupBy('product_id')->map(fn (Collection $productLines) => round((float)$productLines->sum('qty'), 3))->all(),
+            componentsByProduct: $componentsByProduct,
+        ));
+        $products = $this->getProducts(productIds: $packingQuantities->flatMap(fn (array $quantities) => array_keys($quantities))->unique()->all());
+
+        return $orders->map(fn (Order $order) => [
+            'order' => $order,
+            'items' => collect($packingQuantities->get($order->id, []))
+                ->filter(fn (float $quantity) => $quantity > 0)
+                ->map(fn (float $quantity, int $productId) => ['product_id' => $productId, 'product' => $products->get($productId), 'quantity' => $quantity])
+                ->values(),
+        ]);
+    }
+
+    /**
+     * What each delivery man holds now: orders out for delivery, and canceled or returned orders whose goods he still has to bring back.
+     *
+     * @return Collection<int, array{delivery_man: ?DeliveryMan, warehouse: ?Warehouse, out_orders: Collection<int, int>, return_orders: Collection<int, int>, items: Collection<int, array{product_id: int, product: ?Product, out: float, to_return: float}>}>
+     */
+    public function getCourierCustody(): Collection
+    {
+        $dispatches = WarehouseOrderDispatch::with(['order:id,order_status,delivery_man_id', 'order.deliveryMan:id,f_name,l_name,warehouse_id', 'warehouse:id,name'])
+            ->where(function ($query) {
+                $query->where('status', WarehouseDispatchStatus::ReturnPending)
+                    ->orWhere(fn ($query) => $query->where('status', WarehouseDispatchStatus::Dispatched)
+                        ->whereHas('order', fn ($query) => $query->where('order_status', 'out_for_delivery')));
+            })
+            ->get();
+        $quantitiesOut = WarehouseStockMovement::whereIn('order_id', $dispatches->pluck('order_id'))
+            ->whereIn('type', [WarehouseMovementType::OrderOut, WarehouseMovementType::OrderReturn])
+            ->get(['order_id', 'warehouse_id', 'product_id', 'quantity'])
+            ->groupBy(fn (WarehouseStockMovement $movement) => $movement->order_id . '-' . $movement->warehouse_id);
+        $products = $this->getProducts(productIds: $quantitiesOut->flatten(1)->pluck('product_id')->unique()->all());
+
+        return $dispatches
+            ->groupBy(fn (WarehouseOrderDispatch $dispatch) => (int)$dispatch->order?->delivery_man_id)
+            ->map(function (Collection $courierDispatches) use ($quantitiesOut, $products) {
+                $items = [];
+                foreach ($courierDispatches as $dispatch) {
+                    $column = $dispatch->status === WarehouseDispatchStatus::ReturnPending ? 'to_return' : 'out';
+                    $orderMovements = $quantitiesOut->get($dispatch->order_id . '-' . $dispatch->warehouse_id, collect());
+                    foreach ($orderMovements->groupBy('product_id') as $productId => $movements) {
+                        $quantity = round(-$movements->sum('quantity'), 3);
+                        if ($quantity <= 0) {
+                            continue;
+                        }
+                        $items[$productId] ??= ['product_id' => (int)$productId, 'product' => $products->get($productId), 'out' => 0.0, 'to_return' => 0.0];
+                        $items[$productId][$column] = round($items[$productId][$column] + $quantity, 3);
+                    }
+                }
+                $firstDispatch = $courierDispatches->first();
+                return [
+                    'delivery_man' => $firstDispatch->order?->deliveryMan,
+                    'warehouse' => $firstDispatch->warehouse,
+                    'out_orders' => $courierDispatches->where('status', WarehouseDispatchStatus::Dispatched)->pluck('order_id')->sort()->values(),
+                    'return_orders' => $courierDispatches->where('status', WarehouseDispatchStatus::ReturnPending)->pluck('order_id')->sort()->values(),
+                    'items' => collect($items)->sortByDesc('to_return')->values(),
+                ];
+            })
+            ->sortByDesc(fn (array $custody) => $custody['return_orders']->count() * 1000 + $custody['out_orders']->count())
+            ->values();
+    }
+
+    /**
+     * Confirmed orders not out yet that this warehouse prepares: those of its delivery men, and for the main warehouse also orders without a branch.
+     *
+     * @return Collection<int, int>
+     */
+    private function getAwaitingOrderIds(Warehouse $warehouse): Collection
+    {
+        $isMainWarehouse = $warehouse->id === $this->warehouseStockService->getMainWarehouse()?->id;
+        return Order::whereIn('order_status', self::AWAITING_DISPATCH_STATUSES)
+            ->whereNotIn('id', WarehouseOrderDispatch::whereIn('status', [WarehouseDispatchStatus::Dispatched, WarehouseDispatchStatus::ReturnPending])->select('order_id'))
+            ->where(function ($query) use ($warehouse, $isMainWarehouse) {
+                $query->whereIn('delivery_man_id', DeliveryMan::where('warehouse_id', $warehouse->id)->select('id'));
+                if ($isMainWarehouse) {
+                    $query->orWhereNull('delivery_man_id')
+                        ->orWhereIn('delivery_man_id', DeliveryMan::whereNull('warehouse_id')->select('id'));
+                }
+            })
+            ->pluck('id');
     }
 
     /**
