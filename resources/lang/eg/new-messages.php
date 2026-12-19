@@ -9854,4 +9854,10 @@ ____________________________________________________on_search_engines_and_see_th
 	"no_confirmed_orders_to_pack" => "مفيش أوردرات مأكدة محتاجة تجهيز",
 	"no_delivery_man_yet" => "لسه من غير مندوب",
 	"nothing_to_pack_check_the_easy_orders_links" => "مفيش حاجة تتجهز: راجع ربط منتجات إيزي أوردرز",
+	"delivery_men_custody" => "عهدة المناديب",
+	"what_each_delivery_man_has_now_orders_out_for_delivery_and_goods_he_must_bring_back" => "اللي مع كل مندوب دلوقتي: أوردرات خارجة معاه، وبضاعة لازم يرجّعها.",
+	"no_goods_with_delivery_men_now" => "مفيش بضاعة مع المناديب دلوقتي",
+	"without_delivery_man_shipping_company" => "من غير مندوب (شركة شحن)",
+	"to_bring_back" => "لازم يرجّع",
+	"confirm_returns" => "أكّد المرتجعات",
 ];

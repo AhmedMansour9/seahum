@@ -301,6 +301,10 @@
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('confirmed_orders_shortages') }}</span></span>
                     <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-shortages" aria-label="Pin"></button></div>
                 </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/courier-custody') ? 'v2-is-active' : '' }}" data-item="warehouse-courier-custody" href="{{ route('admin.warehouse.courier-custody') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('delivery_men_custody') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-courier-custody" aria-label="Pin"></button></div>
+                </a>
                 <a class="v2-nav-item {{ Request::is('admin/warehouse/returns') ? 'v2-is-active' : '' }}" data-item="warehouse-returns" href="{{ route('admin.warehouse.returns') }}">
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('returns_to_confirm') }}</span></span>
                     <div class="v2-nav-right">

@@ -3127,4 +3127,10 @@ ____________________________________________________on_search_engines_and_see_th
 	"no_confirmed_orders_to_pack" => "No confirmed orders to pack",
 	"no_delivery_man_yet" => "No delivery man yet",
 	"nothing_to_pack_check_the_easy_orders_links" => "Nothing to pack: check the EasyOrders links",
+	"delivery_men_custody" => "Delivery men custody",
+	"what_each_delivery_man_has_now_orders_out_for_delivery_and_goods_he_must_bring_back" => "What each delivery man has now: orders out for delivery, and goods he must bring back.",
+	"no_goods_with_delivery_men_now" => "No goods with delivery men now",
+	"without_delivery_man_shipping_company" => "Without delivery man (shipping company)",
+	"to_bring_back" => "To bring back",
+	"confirm_returns" => "Confirm returns",
 ];

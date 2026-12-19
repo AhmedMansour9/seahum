@@ -649,6 +649,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
         Route::controller(WarehouseOrderController::class)->group(function () {
             Route::get('shortages', 'getShortagesView')->name('shortages');
             Route::get('packing', 'getPackingView')->name('packing');
+            Route::get('courier-custody', 'getCourierCustodyView')->name('courier-custody');
             Route::get('returns', 'getReturnsView')->name('returns');
             Route::post('returns/{id}/confirm', 'confirmReturn')->name('returns.confirm');
             Route::post('returns/{id}/not-returned', 'markNotReturned')->name('returns.not-returned');

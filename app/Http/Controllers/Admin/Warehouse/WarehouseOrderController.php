@@ -56,6 +56,14 @@ class WarehouseOrderController extends Controller
         ]);
     }
 
+    public function getCourierCustodyView(): View
+    {
+        return view('admin-views.warehouse.courier-custody', [
+            'custodies' => $this->warehouseOrderService->getCourierCustody(),
+            'pendingReturnsCount' => $this->warehouseOrderService->countPendingReturns(),
+        ]);
+    }
+
     public function getReturnsView(): View
     {
         return view('admin-views.warehouse.returns', [
