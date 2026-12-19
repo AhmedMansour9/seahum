@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\WarehouseLowStockAlertRequest;
 use App\Http\Requests\Admin\WarehouseProductUnitRequest;
 use App\Http\Requests\Admin\WarehouseStockAdjustRequest;
 use App\Http\Requests\Admin\WarehouseStockInRequest;
+use App\Http\Requests\Admin\WarehouseTransferRequest;
 use App\Models\Warehouse;
 use App\Services\WarehouseOrderService;
 use App\Services\WarehouseProductCostService;
@@ -93,6 +94,20 @@ class WarehouseStockController extends BaseController
             );
         }
         ToastMagic::success(translate('warehouse_stock_updated_successfully'));
+        return back();
+    }
+
+    public function transfer(WarehouseTransferRequest $request): RedirectResponse
+    {
+        $this->warehouseStockService->transfer(
+            fromWarehouse: Warehouse::findOrFail($request['warehouse_id']),
+            toWarehouse: Warehouse::findOrFail($request['to_warehouse_id']),
+            productId: (int)$request['product_id'],
+            quantity: (float)$request['quantity'],
+            note: $request['note'],
+            adminId: auth('admin')->id(),
+        );
+        ToastMagic::success(translate('goods_transferred'));
         return back();
     }
 

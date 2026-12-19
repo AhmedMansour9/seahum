@@ -9838,4 +9838,11 @@ ____________________________________________________on_search_engines_and_see_th
 	"counted_quantity_cannot_be_below_zero" => "الكمية ماينفعش تبقى أقل من صفر",
 	"products_that_will_change" => "المنتجات اللي هتتغير:",
 	"save_the_count" => "تحفظ الجرد؟",
+	"transfer" => "تحويل",
+	"transfer_from" => "تحويل من",
+	"to_branch" => "للفرع",
+	"goods_transferred" => "البضاعة اتحولت",
+	"choose_another_branch_to_transfer_to" => "اختار فرع تاني تحوّل له",
+	"warehouse_movement_transfer_out" => "اتحول لفرع تاني",
+	"warehouse_movement_transfer_in" => "جه من فرع تاني",
 ];

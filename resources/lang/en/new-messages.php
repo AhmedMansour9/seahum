@@ -3111,4 +3111,11 @@ ____________________________________________________on_search_engines_and_see_th
 	"counted_quantity_cannot_be_below_zero" => "Counted quantity cannot be below zero",
 	"products_that_will_change" => "Products that will change:",
 	"save_the_count" => "Save the count?",
+	"transfer" => "Transfer",
+	"transfer_from" => "Transfer from",
+	"to_branch" => "To branch",
+	"goods_transferred" => "Goods transferred",
+	"choose_another_branch_to_transfer_to" => "Choose another branch to transfer to",
+	"warehouse_movement_transfer_out" => "Transferred out",
+	"warehouse_movement_transfer_in" => "Transferred in",
 ];

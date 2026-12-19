@@ -14,6 +14,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Warehouse quantities, kept apart from the products' own current_stock: every change goes through a movement.
@@ -197,6 +198,31 @@ class WarehouseStockService
         });
     }
 
+    /**
+     * Moves goods from one branch to another: one movement out of the first and one into the second, both naming the other branch.
+     */
+    public function transfer(Warehouse $fromWarehouse, Warehouse $toWarehouse, int $productId, float $quantity, ?string $note, ?int $adminId): void
+    {
+        DB::transaction(function () use ($fromWarehouse, $toWarehouse, $productId, $quantity, $note, $adminId) {
+            $this->applyMovement(
+                warehouseId: $fromWarehouse->id,
+                productId: $productId,
+                type: WarehouseMovementType::TransferOut,
+                quantityChange: -$quantity,
+                adminId: $adminId,
+                note: $this->getTransferNote(otherWarehouse: $toWarehouse, note: $note),
+            );
+            $this->applyMovement(
+                warehouseId: $toWarehouse->id,
+                productId: $productId,
+                type: WarehouseMovementType::TransferIn,
+                quantityChange: $quantity,
+                adminId: $adminId,
+                note: $this->getTransferNote(otherWarehouse: $fromWarehouse, note: $note),
+            );
+        });
+    }
+
     public function updateLowStockAlert(Warehouse $warehouse, int $productId, float $lowStockAlert): void
     {
         WarehouseStock::updateOrCreate(
@@ -235,6 +261,11 @@ class WarehouseStockService
                 'movement_date' => $movementDate ?? now()->toDateString(),
             ]);
         });
+    }
+
+    private function getTransferNote(Warehouse $otherWarehouse, ?string $note): string
+    {
+        return Str::limit($otherWarehouse->name . ($note ? ' — ' . $note : ''), 250);
     }
 
     private function getLockedStock(int $warehouseId, int $productId): WarehouseStock
