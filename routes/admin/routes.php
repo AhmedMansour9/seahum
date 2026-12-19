@@ -628,6 +628,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
     Route::group(['prefix' => 'warehouse/costs', 'as' => 'warehouse.costs', 'middleware' => ['module:warehouse_costs']], function () {
         Route::controller(WarehouseProductCostController::class)->group(function () {
             Route::get('/', 'index');
+            Route::get('report', 'getReportView')->name('.report');
             Route::post('{productId}', 'update')->name('.update');
         });
     });

@@ -346,6 +346,10 @@
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('product_costs') }}</span></span>
                     <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-costs" aria-label="Pin"></button></div>
                 </a>
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/costs/report') ? 'v2-is-active' : '' }}" data-item="warehouse-profit-report" href="{{ route('admin.warehouse.costs.report') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('profit_report') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-profit-report" aria-label="Pin"></button></div>
+                </a>
                 @endif
             </div>
         </div>

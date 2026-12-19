@@ -7,6 +7,8 @@ use App\Http\Requests\Admin\WarehouseProductCostRequest;
 use App\Models\Product;
 use App\Services\WarehouseOrderService;
 use App\Services\WarehouseProductCostService;
+use App\Services\WarehouseProfitReportService;
+use Carbon\Carbon;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -17,6 +19,7 @@ class WarehouseProductCostController extends Controller
     public function __construct(
         private readonly WarehouseProductCostService $warehouseProductCostService,
         private readonly WarehouseOrderService       $warehouseOrderService,
+        private readonly WarehouseProfitReportService $warehouseProfitReportService,
     )
     {
     }
@@ -34,6 +37,27 @@ class WarehouseProductCostController extends Controller
         ]);
     }
 
+    public function getReportView(Request $request): View
+    {
+        $fromDate = $this->parseDate(value: $request->get('from'), default: now()->startOfMonth());
+        $toDate = $this->parseDate(value: $request->get('to'), default: now());
+        if ($fromDate->greaterThan($toDate)) {
+            [$fromDate, $toDate] = [$toDate, $fromDate];
+        }
+
+        return view('admin-views.warehouse.profit-report', [
+            'fromDate' => $fromDate,
+            'toDate' => $toDate,
+            'report' => $this->warehouseProfitReportService->getReport(
+                fromDate: $fromDate,
+                toDate: $toDate,
+                page: max((int)$request->get('page', 1), 1),
+                perPage: (int)getWebConfig(name: 'pagination_limit') ?: 15,
+            ),
+            'pendingReturnsCount' => $this->warehouseOrderService->countPendingReturns(),
+        ]);
+    }
+
     public function update(WarehouseProductCostRequest $request, int $productId): RedirectResponse
     {
         Product::withoutGlobalScopes()->findOrFail($productId);
@@ -44,5 +68,13 @@ class WarehouseProductCostController extends Controller
         );
         ToastMagic::success(translate('product_cost_saved'));
         return back();
+    }
+    private function parseDate(?string $value, Carbon $default): Carbon
+    {
+        try {
+            return $value ? Carbon::createFromFormat('Y-m-d', $value)->startOfDay() : $default->copy()->startOfDay();
+        } catch (\Throwable) {
+            return $default->copy()->startOfDay();
+        }
     }
 }
