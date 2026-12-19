@@ -10,6 +10,7 @@ use App\Models\OrderDetail;
 use App\Models\Product;
 use App\Models\Warehouse;
 use App\Models\WarehouseOrderDispatch;
+use App\Models\WarehouseStock;
 use App\Models\WarehouseStockMovement;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -187,24 +188,34 @@ class WarehouseOrderService
     }
 
     /**
-     * Puts back into the warehouse what this order still has out of it.
+     * Puts back into the warehouse what came back of this order: everything still out, or the returned quantities given.
+     * What did not come back stays out of the warehouse, as lost.
+     *
+     * @param array<int, float>|null $returnedQuantities Product id => quantity that came back; null when everything came back.
      */
-    public function confirmReturn(WarehouseOrderDispatch $dispatch, ?int $adminId): bool
+    public function confirmReturn(WarehouseOrderDispatch $dispatch, ?int $adminId, ?array $returnedQuantities = null): bool
     {
-        return DB::transaction(function () use ($dispatch, $adminId) {
+        return DB::transaction(function () use ($dispatch, $adminId, $returnedQuantities) {
             $dispatch = WarehouseOrderDispatch::lockForUpdate()->find($dispatch->id);
             if ($dispatch?->status !== WarehouseDispatchStatus::ReturnPending) {
                 return false;
             }
 
-            foreach ($this->getQuantitiesStillOut(dispatch: $dispatch) as $productId => $quantity) {
+            foreach ($this->getQuantitiesStillOut(dispatch: $dispatch) as $productId => $quantityOut) {
+                $returnedQuantity = $returnedQuantities === null
+                    ? $quantityOut
+                    : round(min(max((float)($returnedQuantities[$productId] ?? 0), 0), $quantityOut), 3);
+                if ($returnedQuantity <= 0) {
+                    continue;
+                }
                 $this->warehouseStockService->applyMovement(
                     warehouseId: $dispatch->warehouse_id,
                     productId: $productId,
                     type: WarehouseMovementType::OrderReturn,
-                    quantityChange: $quantity,
+                    quantityChange: $returnedQuantity,
                     orderId: $dispatch->order_id,
                     adminId: $adminId,
+                    note: $returnedQuantity < $quantityOut ? translate('partly_returned') . ': ' . WarehouseStock::formatQuantity($returnedQuantity) . ' / ' . WarehouseStock::formatQuantity($quantityOut) : null,
                 );
             }
 
@@ -228,7 +239,7 @@ class WarehouseOrderService
     }
 
     /**
-     * @return Collection<int, array{dispatch: WarehouseOrderDispatch, items: Collection<int, array{product: ?Product, quantity: float}>}>
+     * @return Collection<int, array{dispatch: WarehouseOrderDispatch, items: Collection<int, array{product_id: int, product: ?Product, quantity: float}>}>
      */
     public function getPendingReturns(): Collection
     {
@@ -242,7 +253,7 @@ class WarehouseOrderService
         return $dispatches->map(fn (WarehouseOrderDispatch $dispatch) => [
             'dispatch' => $dispatch,
             'items' => collect($this->getQuantitiesStillOut(dispatch: $dispatch))
-                ->map(fn (float $quantity, int $productId) => ['product' => $products->get($productId), 'quantity' => $quantity])
+                ->map(fn (float $quantity, int $productId) => ['product_id' => $productId, 'product' => $products->get($productId), 'quantity' => $quantity])
                 ->values(),
         ]);
     }

@@ -3118,4 +3118,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"choose_another_branch_to_transfer_to" => "Choose another branch to transfer to",
 	"warehouse_movement_transfer_out" => "Transferred out",
 	"warehouse_movement_transfer_in" => "Transferred in",
+	"came_back" => "Came back",
+	"partly_returned" => "Partly returned",
+	"if_only_part_came_back_change_the_quantity_the_rest_counts_as_lost" => "If only part came back, change the quantity; the rest counts as lost.",
 ];

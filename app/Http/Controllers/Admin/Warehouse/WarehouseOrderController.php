@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\WarehouseReturnRequest;
 use App\Models\WarehouseOrderDispatch;
 use App\Services\WarehouseOrderService;
 use App\Services\WarehouseService;
@@ -48,9 +49,13 @@ class WarehouseOrderController extends Controller
         ]);
     }
 
-    public function confirmReturn(int $id): RedirectResponse
+    public function confirmReturn(WarehouseReturnRequest $request, int $id): RedirectResponse
     {
-        $isConfirmed = $this->warehouseOrderService->confirmReturn(dispatch: WarehouseOrderDispatch::findOrFail($id), adminId: auth('admin')->id());
+        $isConfirmed = $this->warehouseOrderService->confirmReturn(
+            dispatch: WarehouseOrderDispatch::findOrFail($id),
+            adminId: auth('admin')->id(),
+            returnedQuantities: $request->getReturnedQuantities(),
+        );
         $isConfirmed
             ? ToastMagic::success(translate('order_goods_returned_to_warehouse'))
             : ToastMagic::error(translate('this_return_was_already_handled'));

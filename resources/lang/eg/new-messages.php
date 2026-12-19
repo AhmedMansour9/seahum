@@ -9845,4 +9845,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"choose_another_branch_to_transfer_to" => "اختار فرع تاني تحوّل له",
 	"warehouse_movement_transfer_out" => "اتحول لفرع تاني",
 	"warehouse_movement_transfer_in" => "جه من فرع تاني",
+	"came_back" => "رجع",
+	"partly_returned" => "رجع جزء",
+	"if_only_part_came_back_change_the_quantity_the_rest_counts_as_lost" => "لو رجع جزء بس، غيّر الكمية؛ الباقي بيتحسب ضايع.",
 ];
