@@ -24,6 +24,7 @@ use App\Models\ShippingMethod;
 use App\Models\ShippingType;
 use App\Models\User;
 use App\Services\OrderActivityLogService;
+use App\Services\WarehouseOrderService;
 use App\Utils\CartManager;
 use App\Utils\CustomerManager;
 use App\Utils\Helpers;
@@ -544,6 +545,7 @@ trait OrderEditManager
         }
 
         $orderActivityLogService->recordItemChanges(orderId: (int)$order['id'], itemsBefore: $orderItemsBefore);
+        app(WarehouseOrderService::class)->followOrderLineChanges(orderId: (int)$order['id']);
 
         return [
             'status' => 'success',

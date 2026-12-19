@@ -79,6 +79,7 @@ class WarehouseOrderService
     {
         if (in_array($status, self::DISPATCH_STATUSES, true)) {
             $this->dispatchOrder(orderId: $orderId, status: $status);
+            $this->reconcileDispatchedOrder(orderId: $orderId);
         } elseif (in_array($status, self::RETURN_STATUSES, true)) {
             $this->markReturnPending(orderId: $orderId);
         }
@@ -130,6 +131,52 @@ class WarehouseOrderService
                 ['order_id' => $orderId],
                 ['warehouse_id' => $warehouse->id, 'status' => WarehouseDispatchStatus::Dispatched, 'resolved_by' => null, 'resolved_at' => null],
             );
+        });
+    }
+
+    /**
+     * Called after the lines of an order were edited, once the surrounding transaction commits.
+     * An order already out of the warehouse takes out what was added and puts back what was removed straight away.
+     */
+    public function followOrderLineChanges(int $orderId): void
+    {
+        $adminId = auth('admin')->id();
+        DB::afterCommit(function () use ($orderId, $adminId) {
+            try {
+                $this->reconcileDispatchedOrder(orderId: $orderId, adminId: $adminId);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        });
+    }
+
+    /**
+     * Brings what a dispatched order has out of the warehouse in line with its current lines.
+     */
+    public function reconcileDispatchedOrder(int $orderId, ?int $adminId = null): void
+    {
+        DB::transaction(function () use ($orderId, $adminId) {
+            $dispatch = WarehouseOrderDispatch::where('order_id', $orderId)->lockForUpdate()->first();
+            if ($dispatch?->status !== WarehouseDispatchStatus::Dispatched) {
+                return;
+            }
+
+            $neededQuantities = $this->getOrderedQuantities(orderId: $orderId);
+            $quantitiesOut = $this->getQuantitiesStillOut(dispatch: $dispatch);
+            foreach (array_unique([...array_keys($neededQuantities), ...array_keys($quantitiesOut)]) as $productId) {
+                $missingQuantity = round(($neededQuantities[$productId] ?? 0) - ($quantitiesOut[$productId] ?? 0), 3);
+                if ($missingQuantity == 0) {
+                    continue;
+                }
+                $this->warehouseStockService->applyMovement(
+                    warehouseId: $dispatch->warehouse_id,
+                    productId: (int)$productId,
+                    type: $missingQuantity > 0 ? WarehouseMovementType::OrderOut : WarehouseMovementType::OrderReturn,
+                    quantityChange: -$missingQuantity,
+                    orderId: $orderId,
+                    adminId: $adminId,
+                );
+            }
         });
     }
 

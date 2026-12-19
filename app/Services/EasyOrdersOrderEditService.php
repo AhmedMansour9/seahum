@@ -115,6 +115,7 @@ class EasyOrdersOrderEditService
                 'order_amount' => OrderDetail::where('order_id', $order['id'])->get()->sum(fn (OrderDetail $detail) => $detail['price'] * $detail['qty']),
             ]);
             $this->orderActivityLogService->recordItemChanges(orderId: (int)$order['id'], itemsBefore: $orderItemsBefore);
+            app(WarehouseOrderService::class)->followOrderLineChanges(orderId: (int)$order['id']);
 
             return ['status' => true, 'message' => translate('Order_updated_successfully')];
         });
