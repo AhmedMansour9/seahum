@@ -133,6 +133,7 @@ class WarehouseEasyOrdersLinkService
     {
         return Product::withoutGlobalScopes()
             ->where('product_type', 'physical')
+            ->shownInWarehouse()
             ->with('warehouseUnit')
             ->select(['products.id', 'products.name'])
             ->withLocalizedName()

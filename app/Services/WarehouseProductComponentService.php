@@ -74,6 +74,7 @@ class WarehouseProductComponentService
                 $query->whereIn('id', WarehouseProductComponent::select('product_id'))
                     ->orWhere(fn ($query) => $this->whereOffer(query: $query));
             })
+            ->where('status', 1)
             ->when($onlyUndefined, fn ($query) => $query->whereNotIn('id', WarehouseProductComponent::select('product_id')))
             ->withCount('warehouseComponents')
             ->with([
@@ -91,6 +92,7 @@ class WarehouseProductComponentService
     {
         return Product::withoutGlobalScopes()
             ->where(fn ($query) => $this->whereOffer(query: $query))
+            ->where('status', 1)
             ->whereNotIn('id', WarehouseProductComponent::select('product_id'))
             ->count();
     }
@@ -138,6 +140,7 @@ class WarehouseProductComponentService
         return Product::withoutGlobalScopes()
             ->where('product_type', 'physical')
             ->whereNotIn('id', WarehouseProductComponent::select('product_id'))
+            ->shownInWarehouse()
             ->with('warehouseUnit')
             ->select(['products.id', 'products.name'])
             ->withLocalizedName()

@@ -25,6 +25,7 @@ class WarehouseProductCostService
             ->leftJoin('warehouse_product_costs', 'warehouse_product_costs.product_id', '=', 'products.id')
             ->where('products.product_type', 'physical')
             ->whereNotIn('products.id', WarehouseProductComponent::select('product_id'))
+            ->shownInWarehouse()
             ->when($searchValue, fn ($query) => $query->whereNameLike(searchValue: $searchValue))
             ->when($onlyMissingCost, fn ($query) => $query->whereNull('warehouse_product_costs.id'))
             ->with('warehouseUnit')

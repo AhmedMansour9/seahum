@@ -44,6 +44,7 @@ class WarehouseStockService
             ->leftJoin('warehouse_product_units', 'warehouse_product_units.product_id', '=', 'products.id')
             ->where('products.product_type', 'physical')
             ->whereNotIn('products.id', WarehouseProductComponent::select('product_id'))
+            ->shownInWarehouse()
             ->when($searchValue, fn ($query) => $query->whereNameLike(searchValue: $searchValue))
             ->when($stockFilter === self::STOCK_FILTER_LOW, function ($query) use ($quantity, $lowStockAlert) {
                 return $query->where(function ($query) use ($quantity, $lowStockAlert) {
