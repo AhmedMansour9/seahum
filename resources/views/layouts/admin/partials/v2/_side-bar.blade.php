@@ -274,7 +274,7 @@
         </div>
     @endif
 
-    @if (Helpers::module_permission_check('warehouse'))
+    @if (Helpers::module_permission_check('warehouse') || Helpers::module_permission_check('warehouse_costs'))
         <div class="v2-ctx-section" data-section="warehouse">
             <div class="v2-ctx-head"><div class="v2-ctx-title">{{ translate('warehouse') }}</div></div>
             <div class="v2-ctx-group v2-is-pinned" style="display:none;">
@@ -284,6 +284,7 @@
 
             <div class="v2-ctx-group">
                 <div class="v2-ctx-group-head"><span>{{ translate('warehouse') }}</span></div>
+                @if (Helpers::module_permission_check('warehouse'))
                 <a class="v2-nav-item {{ Request::is('admin/warehouse') ? 'v2-is-active' : '' }}" data-item="warehouse-stock" href="{{ route('admin.warehouse.stock') }}">
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('warehouse_stock') }}</span></span>
                     <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-stock" aria-label="Pin"></button></div>
@@ -327,6 +328,13 @@
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('warehouses') }}</span></span>
                     <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-list" aria-label="Pin"></button></div>
                 </a>
+                @endif
+                @if (Helpers::module_permission_check('warehouse_costs'))
+                <a class="v2-nav-item {{ Request::is('admin/warehouse/costs') ? 'v2-is-active' : '' }}" data-item="warehouse-costs" href="{{ route('admin.warehouse.costs') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('product_costs') }}</span></span>
+                    <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="warehouse-costs" aria-label="Pin"></button></div>
+                </a>
+                @endif
             </div>
         </div>
     @endif

@@ -24,6 +24,7 @@ trait InteractsWithWarehouse
         'database/migrations/2026_12_12_110000_create_warehouse_product_components_table.php',
         'database/migrations/2026_12_12_120000_create_warehouse_product_units_table.php',
         'database/migrations/2026_12_13_100000_create_warehouse_easy_orders_links_table.php',
+        'database/migrations/2026_12_18_100000_create_warehouse_product_costs_table.php',
     ];
 
     private function createWarehouseTables(): void

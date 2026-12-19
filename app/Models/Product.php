@@ -328,6 +328,23 @@ class Product extends Model
         return $this->hasOne(WarehouseProductUnit::class, 'product_id');
     }
 
+    public function warehouseCost(): HasOne
+    {
+        return $this->hasOne(WarehouseProductCost::class, 'product_id');
+    }
+
+    /**
+     * Products the warehouse screens list: active ones, plus hidden ones an offer takes out or that still hold stock.
+     */
+    public function scopeShownInWarehouse(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query) {
+            $query->where('products.status', 1)
+                ->orWhereIn('products.id', WarehouseProductComponent::select('component_product_id'))
+                ->orWhereIn('products.id', WarehouseStock::where('quantity', '!=', 0)->select('product_id'));
+        });
+    }
+
     /**
      * Adds the product name in the panel's current language as `localized_name`.
      */

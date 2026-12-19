@@ -103,6 +103,7 @@ use App\Http\Controllers\Admin\Warehouse\WarehouseController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseEasyOrdersLinkController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseOrderController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseProductComponentController;
+use App\Http\Controllers\Admin\Warehouse\WarehouseProductCostController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseStockController;
 use App\Http\Controllers\FirebaseController;
 use App\Http\Controllers\SharedController;
@@ -620,6 +621,13 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
                 Route::get('priority-setup', 'index')->name('priority-setup');
                 Route::post('priority-setup-config', 'updateConfig')->name('priority-setup-config');
             });
+        });
+    });
+
+    Route::group(['prefix' => 'warehouse/costs', 'as' => 'warehouse.costs', 'middleware' => ['module:warehouse_costs']], function () {
+        Route::controller(WarehouseProductCostController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('{productId}', 'update')->name('.update');
         });
     });
 

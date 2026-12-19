@@ -207,15 +207,9 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="row g-3">
-                        <div class="col-sm-6">
-                            <label class="form-label" for="warehouse-stock-in-quantity">{{ translate('quantity') }} (<span data-stock-in-unit>{{ WarehouseUnit::Kilogram->label() }}</span>)</label>
-                            <input type="number" name="quantity" id="warehouse-stock-in-quantity" class="form-control" min="0.001" step="0.001" required>
-                        </div>
-                        <div class="col-sm-6">
-                            <label class="form-label" for="warehouse-stock-in-cost">{{ translate('cost_per') }} <span data-stock-in-unit>{{ WarehouseUnit::Kilogram->label() }}</span> ({{ getCurrencySymbol(currencyCode: getCurrencyCode()) }})</label>
-                            <input type="number" name="unit_cost" id="warehouse-stock-in-cost" class="form-control" min="0" step="0.01" placeholder="{{ translate('optional') }}">
-                        </div>
+                    <div>
+                        <label class="form-label" for="warehouse-stock-in-quantity">{{ translate('quantity') }} (<span data-stock-in-unit>{{ WarehouseUnit::Kilogram->label() }}</span>)</label>
+                        <input type="number" name="quantity" id="warehouse-stock-in-quantity" class="form-control" min="0.001" step="0.001" required>
                     </div>
                     <div>
                         <label class="form-label" for="warehouse-stock-in-date">{{ translate('date') }}</label>

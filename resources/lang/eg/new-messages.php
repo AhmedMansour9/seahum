@@ -9815,4 +9815,13 @@ ____________________________________________________on_search_engines_and_see_th
 	"offers_take_out_their_components_as_defined_in_offer_components" => "لو اخترت عرض، بيخصم مكوناته زي ما هي متسجلة في مكونات العروض.",
 	"easy_orders_product_linked" => "المنتج اتربط",
 	"easy_orders_link_removed" => "الربط اتشال",
+	"product_costs" => "تكاليف المنتجات",
+	"warehouse_costs" => "تكاليف المخزن",
+	"stock_value_at_cost" => "قيمة المخزون بالتكلفة",
+	"products_in_stock_without_cost" => "منتجات في المخزن من غير تكلفة",
+	"the_cost_of_one_kilogram_or_piece_of_each_product" => "تكلفة الكيلو أو القطعة من كل منتج. اللي بيضيف البضاعة مش بيشوفها.",
+	"without_cost" => "من غير تكلفة",
+	"cost_per_unit" => "التكلفة للوحدة",
+	"updated" => "اتعدلت",
+	"product_cost_saved" => "التكلفة اتحفظت",
 ];
