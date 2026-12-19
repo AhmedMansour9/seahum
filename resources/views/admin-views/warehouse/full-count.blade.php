@@ -1,0 +1,184 @@
+@php
+    use App\Enums\Warehouse\WarehouseUnit;
+    use App\Models\WarehouseStock;
+@endphp
+@extends('layouts.admin.app')
+
+@section('title', translate('full_stock_count'))
+
+@section('content')
+    <div class="content container-fluid">
+        @include('admin-views.warehouse.partials._menu')
+
+        <form action="{{ route('admin.warehouse.full-count.save') }}" method="post" id="warehouse-full-count-form"
+              data-confirm-message="{{ translate('products_that_will_change') }}"
+              data-confirm-question="{{ translate('save_the_count') }}">
+            @csrf
+            <input type="hidden" name="warehouse_id" value="{{ $warehouse->id }}">
+
+            <div class="card">
+                <div class="card-body d-flex flex-column gap-20">
+                    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                        <div>
+                            <h3 class="mb-1">
+                                {{ translate('full_stock_count') }}
+                                <span class="badge text-dark bg-body-secondary fw-semibold rounded-50">{{ $products->count() }}</span>
+                            </h3>
+                            <p class="fs-12 text-body-light mb-0">{{ translate('write_what_you_counted_for_each_product_products_left_empty_do_not_change') }}</p>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            @if($warehouses->count() > 1)
+                                <select class="form-select w-auto" aria-label="{{ translate('warehouse') }}"
+                                        onchange="window.location.href = this.value">
+                                    @foreach($warehouses as $warehouseOption)
+                                        <option value="{{ route('admin.warehouse.full-count', ['warehouse_id' => $warehouseOption->id]) }}" {{ $warehouseOption->id === $warehouse->id ? 'selected' : '' }}>{{ $warehouseOption->name }}</option>
+                                    @endforeach
+                                </select>
+                            @endif
+                            <input type="search" class="form-control flex-grow-1" style="min-width: 13rem; max-width: 20rem"
+                                   id="warehouse-full-count-search"
+                                   placeholder="{{ translate('search_by_product_name') }}"
+                                   aria-label="{{ translate('search_by_product_name') }}">
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-borderless align-middle mb-0">
+                            <thead class="text-capitalize">
+                            <tr>
+                                <th>{{ translate('product') }}</th>
+                                <th class="text-center d-none d-sm-table-cell">{{ translate('in_system') }}</th>
+                                <th class="text-center">{{ translate('counted') }}</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @foreach($products as $product)
+                                @php
+                                    $quantity = (float)$product->warehouse_quantity;
+                                    $unitLabel = WarehouseUnit::from($product->warehouse_unit)->label();
+                                    $systemQuantity = WarehouseStock::formatQuantity($quantity);
+                                @endphp
+                                <tr data-count-row data-search="{{ mb_strtolower($product->localized_name . ' ' . $product->name) }}">
+                                    <td class="text-wrap" style="min-width: 8rem">
+                                        <div class="fs-14">{{ $product->localized_name }}</div>
+                                        @if(!$product->status)
+                                            <div class="fs-12 text-body-light">{{ translate('hidden_on_website') }}</div>
+                                        @endif
+                                        <div class="fs-12 text-body-light d-sm-none">
+                                            {{ translate('in_system') }}: <span dir="ltr" class="{{ $quantity < 0 ? 'text-danger' : '' }}">{{ $systemQuantity }}</span> {{ $unitLabel }}
+                                        </div>
+                                    </td>
+                                    <td class="text-center d-none d-sm-table-cell">
+                                        <span class="fw-semibold {{ $quantity < 0 ? 'text-danger' : ($quantity == 0 ? 'text-body-light' : 'text-dark') }}" dir="ltr">{{ $systemQuantity }}</span>
+                                        <span class="fs-12 text-body-light">{{ $unitLabel }}</span>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="d-flex align-items-center justify-content-center gap-2">
+                                            <input type="number" name="counts[{{ $product->id }}]" class="form-control form-control-sm text-center"
+                                                   style="width: 6.5rem" min="0" max="99999" step="0.001" inputmode="decimal"
+                                                   data-system-quantity="{{ $quantity }}"
+                                                   aria-label="{{ translate('counted') }}: {{ $product->localized_name }}">
+                                            <span class="fs-12 text-body-light">{{ $unitLabel }}</span>
+                                        </div>
+                                        <div class="fs-12 mt-1" data-count-difference dir="ltr"></div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                            <tr id="warehouse-full-count-no-match" class="d-none">
+                                <td colspan="3" class="text-center text-body-light py-4">{{ translate('no_products_match_the_search') }}</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card-footer position-sticky bottom-0 bg-white border-top z-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2 justify-content-between">
+                        <input type="text" name="note" maxlength="255" class="form-control flex-grow-1" style="min-width: 12rem; max-width: 28rem"
+                               placeholder="{{ translate('note') }}" aria-label="{{ translate('note') }}">
+                        <div class="d-flex align-items-center gap-3 ms-auto">
+                            <span class="fs-12 text-body-light">
+                                {{ translate('counted') }}: <span class="fw-semibold text-dark" id="warehouse-full-count-filled">0</span>
+                                · {{ translate('changes') }}: <span class="fw-semibold text-dark" id="warehouse-full-count-changed">0</span>
+                            </span>
+                            <button type="submit" class="btn btn-primary" id="warehouse-full-count-submit" disabled>{{ translate('save_count') }}</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+@endsection
+
+@push('script')
+    <script>
+        'use strict';
+        $(function () {
+            const countForm = $('#warehouse-full-count-form');
+            const countInputs = countForm.find('input[name^="counts["]');
+            let hasUnsavedCount = false;
+
+            const formatQuantity = (value) => parseFloat(value.toFixed(3)).toString();
+
+            function refreshSummary() {
+                let filledCount = 0;
+                let changedCount = 0;
+                countInputs.each(function () {
+                    const countInput = $(this);
+                    const differenceLabel = countInput.closest('td').find('[data-count-difference]');
+                    if (countInput.val() === '') {
+                        differenceLabel.text('').removeClass('text-success text-danger text-body-light');
+                        return;
+                    }
+                    filledCount++;
+                    const difference = parseFloat(countInput.val()) - parseFloat(countInput.data('system-quantity'));
+                    const roundedDifference = Math.round(difference * 1000) / 1000;
+                    if (roundedDifference !== 0) {
+                        changedCount++;
+                    }
+                    differenceLabel
+                        .text(roundedDifference === 0 ? '✓' : (roundedDifference > 0 ? '+' : '') + formatQuantity(roundedDifference))
+                        .toggleClass('text-success', roundedDifference > 0)
+                        .toggleClass('text-danger', roundedDifference < 0)
+                        .toggleClass('text-body-light', roundedDifference === 0);
+                });
+                $('#warehouse-full-count-filled').text(filledCount);
+                $('#warehouse-full-count-changed').text(changedCount);
+                $('#warehouse-full-count-submit').prop('disabled', filledCount === 0);
+                hasUnsavedCount = filledCount > 0;
+            }
+
+            countInputs.on('input', refreshSummary);
+
+            $('#warehouse-full-count-search').on('input', function () {
+                const searchValue = $(this).val().trim().toLowerCase();
+                let visibleRows = 0;
+                $('[data-count-row]').each(function () {
+                    const isMatch = $(this).data('search').toString().includes(searchValue);
+                    $(this).toggleClass('d-none', !isMatch);
+                    visibleRows += isMatch ? 1 : 0;
+                });
+                $('#warehouse-full-count-no-match').toggleClass('d-none', visibleRows > 0);
+            });
+
+            countForm.on('submit', function (event) {
+                const changedCount = $('#warehouse-full-count-changed').text();
+                if (!window.confirm(countForm.data('confirm-message') + ' ' + changedCount + '\n' + countForm.data('confirm-question'))) {
+                    event.preventDefault();
+                    return;
+                }
+                countInputs.filter(function () {
+                    return this.value === '';
+                }).prop('disabled', true);
+                hasUnsavedCount = false;
+            });
+
+            window.addEventListener('beforeunload', function (event) {
+                if (hasUnsavedCount) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
+            });
+        });
+    </script>
+@endpush

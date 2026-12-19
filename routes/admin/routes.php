@@ -105,6 +105,7 @@ use App\Http\Controllers\Admin\Warehouse\WarehouseOrderController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseProductComponentController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseProductCostController;
 use App\Http\Controllers\Admin\Warehouse\WarehouseStockController;
+use App\Http\Controllers\Admin\Warehouse\WarehouseStockCountController;
 use App\Http\Controllers\FirebaseController;
 use App\Http\Controllers\SharedController;
 use Illuminate\Http\Request;
@@ -639,6 +640,10 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::post('low-stock-alert', 'updateLowStockAlert')->name('low-stock-alert');
             Route::post('unit', 'updateUnit')->name('unit');
             Route::get('movements', 'getMovementsView')->name('movements');
+        });
+        Route::controller(WarehouseStockCountController::class)->group(function () {
+            Route::get('full-count', 'index')->name('full-count');
+            Route::post('full-count', 'save')->name('full-count.save');
         });
         Route::controller(WarehouseOrderController::class)->group(function () {
             Route::get('shortages', 'getShortagesView')->name('shortages');

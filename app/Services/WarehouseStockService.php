@@ -11,6 +11,8 @@ use App\Models\WarehouseProductUnit;
 use App\Models\WarehouseStock;
 use App\Models\WarehouseStockMovement;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -32,6 +34,48 @@ class WarehouseStockService
      * Every physical product of the store with its quantity in the warehouse (zero when it never had a movement).
      */
     public function getStockList(Warehouse $warehouse, ?string $searchValue = null, ?string $stockFilter = null, int|string $dataLimit = DEFAULT_DATA_LIMIT): LengthAwarePaginator
+    {
+        return $this->getStockListQuery(warehouse: $warehouse, searchValue: $searchValue, stockFilter: $stockFilter)
+            ->paginate($dataLimit)
+            ->appends(['searchValue' => $searchValue, 'stock_filter' => $stockFilter, 'warehouse_id' => $warehouse->id]);
+    }
+
+    /**
+     * Every product of the stock list on one sheet, to count the whole warehouse at once.
+     *
+     * @return Collection<int, Product>
+     */
+    public function getCountSheet(Warehouse $warehouse): Collection
+    {
+        return $this->getStockListQuery(warehouse: $warehouse)->get();
+    }
+
+    /**
+     * Sets every counted product to what was counted, in one go; products left out or already right are not touched.
+     *
+     * @param array<int, float> $countedQuantities Product id => counted quantity.
+     * @return int How many products changed.
+     */
+    public function recordFullCount(Warehouse $warehouse, array $countedQuantities, ?string $note, ?int $adminId): int
+    {
+        return DB::transaction(function () use ($warehouse, $countedQuantities, $note, $adminId) {
+            $changedProducts = 0;
+            foreach ($countedQuantities as $productId => $countedQuantity) {
+                $stock = $this->getLockedStock(warehouseId: $warehouse->id, productId: (int)$productId);
+                if (round($countedQuantity - $stock->quantity, 3) == 0) {
+                    continue;
+                }
+                $this->recordStockCount(warehouse: $warehouse, productId: (int)$productId, countedQuantity: $countedQuantity, note: $note, adminId: $adminId);
+                $changedProducts++;
+            }
+            return $changedProducts;
+        });
+    }
+
+    /**
+     * @return Builder<Product>
+     */
+    private function getStockListQuery(Warehouse $warehouse, ?string $searchValue = null, ?string $stockFilter = null): Builder
     {
         $quantity = DB::raw('COALESCE(warehouse_stocks.quantity, 0)');
         $lowStockAlert = DB::raw('COALESCE(warehouse_stocks.low_stock_alert, 0)');
@@ -65,9 +109,7 @@ class WarehouseStockService
                 DB::raw("COALESCE(warehouse_product_units.unit, '" . WarehouseUnit::Kilogram->value . "') as warehouse_unit"),
             ])
             ->withLocalizedName()
-            ->orderByRaw('COALESCE(localized_name, products.name)')
-            ->paginate($dataLimit)
-            ->appends(['searchValue' => $searchValue, 'stock_filter' => $stockFilter, 'warehouse_id' => $warehouse->id]);
+            ->orderByRaw('COALESCE(localized_name, products.name)');
     }
 
     /**

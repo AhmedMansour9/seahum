@@ -76,6 +76,7 @@
                                 </div>
                             </div>
                         </form>
+                        <a href="{{ route('admin.warehouse.full-count', ['warehouse_id' => $warehouse->id]) }}" class="btn btn-outline-primary">{{ translate('full_stock_count') }}</a>
                         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#warehouse-stock-in-modal">
                             + {{ translate('add_goods') }}
                         </button>
