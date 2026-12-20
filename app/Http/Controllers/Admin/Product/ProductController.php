@@ -181,6 +181,7 @@ class ProductController extends BaseController
         $shopId = getInHouseShopConfig('id');
         $dataArray = $service->getAddProductData(request: $request, addedBy: 'admin', shopId: $shopId);
         $savedProduct = $this->productRepo->add(data: $dataArray);
+        $service->syncExtraCategories(product: $savedProduct, mainCategoryId: $request['category_id'], extraCategoryIds: $request['extra_category_ids'] ?? []);
         $this->productRepo->addRelatedTags(request: $request, product: $savedProduct);
         $this->translationRepo->add(request: $request, model: 'App\Models\Product', id: $savedProduct->id);
         $this->updateProductAuthorAndPublishingHouse(request: $request, product: $savedProduct);
@@ -285,6 +286,7 @@ class ProductController extends BaseController
         $this->updateProductAuthorAndPublishingHouse(request: $request, product: $product);
 
         $this->productRepo->update(id: $id, data: $dataArray);
+        $service->syncExtraCategories(product: $product, mainCategoryId: $request['category_id'], extraCategoryIds: $request['extra_category_ids'] ?? []);
         $this->productRepo->addRelatedTags(request: $request, product: $product);
         $this->translationRepo->update(request: $request, model: 'App\Models\Product', id: $id);
 
