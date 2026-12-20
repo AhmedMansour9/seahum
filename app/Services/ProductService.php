@@ -1005,17 +1005,26 @@ class ProductService
     }
 
     /**
-     * Lists the product under the given main categories too; its own category is never kept as an extra one.
+     * Lists the product under other categories too. Picking a sub-category also lists it under that
+     * sub-category's parents, so it shows on the main category page and home tab; the product's own
+     * categories are never kept as extra ones.
      *
      * @param  array<int, int|string>  $extraCategoryIds
      */
-    public function syncExtraCategories(Product $product, int|string $mainCategoryId, array $extraCategoryIds): void
+    public function syncExtraCategories(Product $product, array $extraCategoryIds): void
     {
+        $ownCategoryIds = array_filter([$product['category_id'], $product['sub_category_id'], $product['sub_sub_category_id']]);
+
         $categoryIds = Category::query()
+            ->with('parent')
             ->whereIn('id', $extraCategoryIds)
-            ->where('position', 0)
-            ->where('id', '!=', $mainCategoryId)
-            ->pluck('id')
+            ->get()
+            ->flatMap(fn (Category $category): array => [$category['id'], $category['parent_id'], $category->parent?->parent_id])
+            ->filter()
+            ->map(fn (int|string $categoryId): int => (int) $categoryId)
+            ->reject(fn (int $categoryId): bool => in_array($categoryId, array_map('intval', $ownCategoryIds), true))
+            ->unique()
+            ->values()
             ->all();
 
         $product->extraCategories()->sync($categoryIds);

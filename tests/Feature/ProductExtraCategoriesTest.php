@@ -46,23 +46,32 @@ class ProductExtraCategoriesTest extends TestCase
         $this->assertSame([$smokedSalmon->id], Product::query()->inAnyCategory(categoryIds: [(string) $smoked->id])->pluck('id')->all());
     }
 
-    public function test_saving_extra_categories_keeps_only_other_main_categories(): void
+    public function test_saving_extra_categories_skips_the_products_own_categories(): void
     {
         $salmon = $this->createCategory(name: 'Salmon', position: 0);
         $offers = $this->createCategory(name: 'Offers', position: 0);
         $seafood = $this->createCategory(name: 'Seafood', position: 0);
-        $salmonSubCategory = $this->createCategory(name: 'Smoked', position: 1, parentId: $salmon->id);
         $trimmingOffer = $this->createProduct(name: 'Trimming offer', categoryId: $offers->id);
 
-        app(ProductService::class)->syncExtraCategories(
-            product: $trimmingOffer,
-            mainCategoryId: $offers->id,
-            extraCategoryIds: [$salmon->id, $offers->id, $salmonSubCategory->id, $seafood->id],
-        );
+        app(ProductService::class)->syncExtraCategories(product: $trimmingOffer, extraCategoryIds: [$salmon->id, $offers->id, $seafood->id]);
         $this->assertSame([$salmon->id, $seafood->id], $trimmingOffer->extraCategories()->pluck('categories.id')->sort()->values()->all());
 
-        app(ProductService::class)->syncExtraCategories(product: $trimmingOffer, mainCategoryId: $offers->id, extraCategoryIds: []);
+        app(ProductService::class)->syncExtraCategories(product: $trimmingOffer, extraCategoryIds: []);
         $this->assertSame(0, $trimmingOffer->extraCategories()->count());
+    }
+
+    public function test_a_product_added_to_an_extra_sub_category_shows_under_it_and_its_main_category(): void
+    {
+        $shrimp = $this->createCategory(name: 'Shrimp', position: 0);
+        $shellOnShrimp = $this->createCategory(name: 'Shell-on shrimp', position: 1, parentId: $shrimp->id);
+        $offers = $this->createCategory(name: 'Offers', position: 0);
+        $shrimpOffer = $this->createProduct(name: 'Shrimp offer', categoryId: $offers->id);
+
+        app(ProductService::class)->syncExtraCategories(product: $shrimpOffer, extraCategoryIds: [$shellOnShrimp->id]);
+
+        $this->assertSame([$shrimp->id, $shellOnShrimp->id], $shrimpOffer->extraCategories()->pluck('categories.id')->sort()->values()->all());
+        $this->assertSame([$shrimpOffer->id], Product::query()->inAnyCategory(categoryIds: [$shellOnShrimp->id])->pluck('id')->all());
+        $this->assertSame([$shrimpOffer->id], Product::query()->inAnyCategory(categoryIds: [$shrimp->id])->pluck('id')->all());
     }
 
     private function createCategory(string $name, int $position, int $parentId = 0): Category
