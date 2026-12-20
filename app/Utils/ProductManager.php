@@ -2570,7 +2570,7 @@ class ProductManager
         if (!empty($filteredSubCategoryIds)) {
             $getCategoryWiseProductIds = array_merge($getCategoryWiseProductIds, self::addAdditionalQueryForCategoryProduct(
                 request: $request,
-                query: Product::whereIn('sub_category_id', $filteredSubCategoryIds),
+                query: Product::query()->inAnyCategory(categoryIds: $filteredSubCategoryIds),
                 productAddedBy: $productAddedBy,
                 productUserID: $productUserID
             ));
@@ -2579,7 +2579,7 @@ class ProductManager
         if (!empty($filteredSubSubCategoryIds)) {
             $getCategoryWiseProductIds = array_merge($getCategoryWiseProductIds, self::addAdditionalQueryForCategoryProduct(
                 request: $request,
-                query: Product::whereIn('sub_sub_category_id', $filteredSubSubCategoryIds),
+                query: Product::query()->inAnyCategory(categoryIds: $filteredSubSubCategoryIds),
                 productAddedBy: $productAddedBy,
                 productUserID: $productUserID
             ));
