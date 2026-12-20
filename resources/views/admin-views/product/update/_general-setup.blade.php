@@ -101,6 +101,19 @@
                                 </select>
                             </div>
                         </div>
+                        <div class="col-md-6 col-lg-4">
+                            <div class="form-group">
+                                <label for="extra-category-select" class="form-label">{{ translate('extra_categories') }}</label>
+                                <select class="custom-select" name="extra_category_ids[]" id="extra-category-select" multiple="multiple"
+                                        data-placeholder="{{ translate('choose_categories') }}">
+                                    @foreach ($categories as $category)
+                                        <option value="{{ $category['id'] }}" {{ $product->extraCategories->contains('id', $category['id']) ? 'selected' : '' }}>
+                                            {{ $category['defaultName'] }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
                         @if($brandSetting)
                             <div class="col-md-6 col-lg-4 show-for-physical-product">
                                 <div class="form-group">

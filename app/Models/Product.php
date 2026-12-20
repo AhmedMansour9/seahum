@@ -313,6 +313,29 @@ class Product extends Model
     }
 
     /**
+     * Main categories the product is also listed under, on top of its own category.
+     */
+    public function extraCategories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class, 'product_extra_categories')->withTimestamps();
+    }
+
+    /**
+     * Products listed under any of the given categories: as their category, sub category, sub sub category, or an extra category.
+     *
+     * @param  array<int, int|string>  $categoryIds
+     */
+    public function scopeInAnyCategory(Builder $query, array $categoryIds): Builder
+    {
+        return $query->where(function (Builder $query) use ($categoryIds) {
+            $query->whereIn('category_id', $categoryIds)
+                ->orWhereIn('sub_category_id', $categoryIds)
+                ->orWhereIn('sub_sub_category_id', $categoryIds)
+                ->orWhereHas('extraCategories', fn (Builder $query) => $query->whereIn('categories.id', $categoryIds));
+        });
+    }
+
+    /**
      * What one ordered piece of this offer or box takes out of the warehouse; empty for a plain product.
      */
     public function warehouseComponents(): HasMany

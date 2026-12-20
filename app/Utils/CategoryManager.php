@@ -29,7 +29,6 @@ class CategoryManager
     public static function products($category_id, $request = null, $dataLimit = null)
     {
         $user = Helpers::getCustomerInformation($request);
-        $id = '"' . $category_id . '"';
 
         $brandIds         = $request->has('brand_ids')         ? (is_array($request['brand_ids'])         ? $request['brand_ids']         : (json_decode($request['brand_ids'], true)         ?? [])) : [];
         $publishingHouses = $request->has('publishing_houses') ? (is_array($request['publishing_houses']) ? $request['publishing_houses'] : (json_decode($request['publishing_houses'], true) ?? [])) : [];
@@ -57,7 +56,7 @@ class CategoryManager
                 $query->where('customer_id', $user != 'offline' ? $user['id'] : '0');
             }])
             ->active()
-            ->where('category_ids', 'like', "%{$id}%")
+            ->inAnyCategory(categoryIds: [$category_id])
             ->when($request->has('search') && !empty($request['search']), function ($query) use ($request) {
                 $searchKey = $request['search'];
                 $productsIDArray = [];

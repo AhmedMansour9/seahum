@@ -2561,7 +2561,7 @@ class ProductManager
         if (!empty($filteredCategoryIds)) {
             $getCategoryWiseProductIds = array_merge($getCategoryWiseProductIds, self::addAdditionalQueryForCategoryProduct(
                 request: $request,
-                query: Product::whereIn('category_id', $filteredCategoryIds),
+                query: Product::query()->inAnyCategory(categoryIds: $filteredCategoryIds),
                 productAddedBy: $productAddedBy,
                 productUserID: $productUserID
             ));

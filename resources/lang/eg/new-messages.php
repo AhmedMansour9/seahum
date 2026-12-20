@@ -9873,4 +9873,6 @@ ____________________________________________________on_search_engines_and_see_th
 	"cost_incomplete" => "التكلفة ناقصة",
 	"no_delivered_orders_in_this_period" => "مفيش أوردرات متسلّمة في الفترة دي",
 	"waste" => "هالك",
+	"extra_categories" => "أقسام إضافية",
+	"choose_categories" => "اختار الأقسام",
 ];

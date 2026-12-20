@@ -4,7 +4,9 @@ namespace App\Services;
 
 
 use App\Events\RestockProductNotificationEvent;
+use App\Models\Category;
 use App\Models\Color;
+use App\Models\Product;
 use App\Traits\FileManagerTrait;
 use Illuminate\Support\Str;
 use Rap2hpoutre\FastExcel\FastExcel;
@@ -1000,6 +1002,23 @@ class ProductService
             }
         }
         return $result;
+    }
+
+    /**
+     * Lists the product under the given main categories too; its own category is never kept as an extra one.
+     *
+     * @param  array<int, int|string>  $extraCategoryIds
+     */
+    public function syncExtraCategories(Product $product, int|string $mainCategoryId, array $extraCategoryIds): void
+    {
+        $categoryIds = Category::query()
+            ->whereIn('id', $extraCategoryIds)
+            ->where('position', 0)
+            ->where('id', '!=', $mainCategoryId)
+            ->pluck('id')
+            ->all();
+
+        $product->extraCategories()->sync($categoryIds);
     }
 
     public function getProductSEOData(object $request, object|null $product = null, ?string $action = null): array

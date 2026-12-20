@@ -3146,4 +3146,6 @@ ____________________________________________________on_search_engines_and_see_th
 	"cost_incomplete" => "Cost incomplete",
 	"no_delivered_orders_in_this_period" => "No delivered orders in this period",
 	"waste" => "Waste",
+	"extra_categories" => "Extra categories",
+	"choose_categories" => "Choose categories",
 ];
