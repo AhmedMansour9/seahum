@@ -123,6 +123,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('orders:start-postponed')->dailyAt('00:00')->timezone('Africa/Cairo')->onOneServer();
         $schedule->command('orders:notify-postponed-due-today')->dailyAt('00:00')->timezone('Africa/Cairo')->onOneServer();
         $schedule->command('delivery-man-locations:purge')->dailyAt('04:00')->timezone('Africa/Cairo')->onOneServer();
+        $schedule->command('warehouse:pack-orders-in-stock')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // You can customize exception handling here if needed
