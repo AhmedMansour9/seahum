@@ -3153,4 +3153,10 @@ ____________________________________________________on_search_engines_and_see_th
 	"print_Selected_Invoices" => "Print Selected Invoices",
 	"select_All" => "Select All",
 	"select_order" => "Select Order",
+	"Discount_cannot_be_more_than_the_products_total" => "Discount cannot be more than the products total",
+	"Order_created_successfully" => "Order created successfully",
+	"Order_Edit_successfully" => "Order Edit successfully",
+	"delivery_app" => "Delivery app",
+	"Minimum_Order_Amount_Requirement_Completed" => "Minimum Order Amount Requirement Completed",
+	"Order_Edit_Successfully" => "Order Edit Successfully",
 ];

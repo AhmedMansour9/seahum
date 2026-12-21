@@ -37,6 +37,19 @@ trait OrderEditManager
 {
     use VatTaxManagement, Payment, PaymentGatewayTrait;
 
+    /**
+     * A flat extra discount set when the order was placed (staff or POS) survives product edits, up to the new
+     * products total. Free shipping discounts are worked out again on every edit, so they are not kept.
+     */
+    public static function getKeptExtraDiscount(object|array $order, float $productsAmount): float
+    {
+        if (($order['extra_discount_type'] ?? null) !== 'amount') {
+            return 0.0;
+        }
+
+        return max(0, min((float)$order['extra_discount'], $productsAmount));
+    }
+
     public static function calculateTotalCouponAmount(object|array $order = [], object|array $editedOrder = [], object|array|null $coupon = null): array
     {
         $onlyProductTotalAmount = 0;
@@ -334,7 +347,8 @@ trait OrderEditManager
         $shippingCost = self::getEditOrderTotalShippingCost(order: $order, editedOrder: $editedOrder);
         $couponSummary = self::calculateTotalCouponAmount(order: $order, editedOrder: $editedOrder, coupon: $coupon);
         $freeDeliveryOverAmount = self::checkFreeDeliveryOrderAmountArray(request: $request, order: $order, editedOrder: $editedOrder);
-        $orderAmount = $couponSummary['total_cart_amount'] - $couponSummary['discount'] + $shippingCost;
+        $keptDiscount = self::getKeptExtraDiscount(order: $order, productsAmount: $couponSummary['total_cart_amount'] - $couponSummary['discount']);
+        $orderAmount = $couponSummary['total_cart_amount'] - $couponSummary['discount'] - $keptDiscount + $shippingCost;
 
         $isShippingFree = 0;
         if ($freeDeliveryOverAmount['status'] && $freeDeliveryOverAmount['shipping_cost_saved'] > 0 && $couponSummary['coupon_type'] != 'free_delivery') {
@@ -385,8 +399,8 @@ trait OrderEditManager
             'total_tax_amount' => $taxSummary['total_tax_amount'],
 
             'shipping_cost' => $shippingCost,
-            'extra_discount' => $isShippingFree ? $freeDeliveryOverAmount['shipping_cost_saved'] : 0,
-            'extra_discount_type' => $isShippingFree ? 'free_shipping_over_order_amount' : null,
+            'extra_discount' => ($isShippingFree ? $freeDeliveryOverAmount['shipping_cost_saved'] : 0) + $keptDiscount,
+            'extra_discount_type' => $isShippingFree ? 'free_shipping_over_order_amount' : ($keptDiscount > 0 ? 'amount' : null),
             'free_delivery_bearer' => $isShippingFree ? $freeDeliveryOverAmount['responsibility'] : null,
             'is_shipping_free' => $isShippingFree,
             'edited_status' => 1,
@@ -418,6 +432,7 @@ trait OrderEditManager
             'order_return_amount' => $orderReturnAmount,
             'tax_summary' => $taxSummary,
             'coupon_summary' => $couponSummary,
+            'kept_extra_discount' => $keptDiscount,
         ];
     }
 
@@ -526,7 +541,7 @@ trait OrderEditManager
             'order_amount' => $editOrderSummary['order_amount'],
             'seller_amount' => $editOrderSummary['order_amount'] - $orderData['admin_commission'],
             'admin_commission' => $orderData['admin_commission'],
-            'delivery_charge' => $orderData['shipping_cost'] - $orderData['extra_discount'],
+            'delivery_charge' => $orderData['shipping_cost'] - ($orderData['extra_discount'] - $editOrderSummary['kept_extra_discount']),
             'tax' => $orderData['total_tax_amount'],
         ]);
 

@@ -498,6 +498,16 @@
                                                         {{ setCurrencySymbol(amount: usdToDefaultCurrency(amount: $orderTotalPriceSummary['couponDiscount']), currencyCode: getCurrencyCode()) }}</span>
                                             </td>
                                         </tr>
+                                        @if($order['extra_discount_type'] === 'amount' && $orderTotalPriceSummary['extraDiscount'] > 0)
+                                            <tr>
+                                                <td class="text-start text-dark">
+                                                    <span>{{ translate('extra_discount') }}</span></td>
+                                                <td class="text-end text-dark">
+                                                    <span>-
+                                                        {{ setCurrencySymbol(amount: usdToDefaultCurrency(amount: $orderTotalPriceSummary['extraDiscount']), currencyCode: getCurrencyCode()) }}</span>
+                                                </td>
+                                            </tr>
+                                        @endif
                                         @if($orderTotalPriceSummary['referAndEarnDiscount'] > 0)
                                             <tr>
                                                 <td class="text-start text-dark">

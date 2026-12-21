@@ -38,6 +38,7 @@ class DeliveryAppStaffOrderCreateService
             'order_note' => ['nullable', 'string', 'max:1000'],
             'scheduled_for' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:' . now(config('order_regions.timezone'))->toDateString()],
             'shipping_cost' => ['nullable', 'numeric', 'min:0'],
+            'discount' => ['nullable', 'numeric', 'min:0'],
             'products' => ['required', 'array', 'min:1'],
             'products.*.id' => ['required', 'integer'],
             'products.*.quantity' => ['required', 'integer', 'min:1'],
@@ -47,7 +48,7 @@ class DeliveryAppStaffOrderCreateService
     }
 
     /**
-     * @param array{contact_person_name: string, phone: string, address?: string|null, city?: string|null, location_link?: string|null, latitude?: float|string|null, longitude?: float|string|null, order_note?: string|null, scheduled_for?: string|null, shipping_cost?: float|string|null, products: array<int, array{id: int|string, quantity: int|string, variant?: string|null, price?: float|string|null}>} $data
+     * @param array{contact_person_name: string, phone: string, address?: string|null, city?: string|null, location_link?: string|null, latitude?: float|string|null, longitude?: float|string|null, order_note?: string|null, scheduled_for?: string|null, shipping_cost?: float|string|null, discount?: float|string|null, products: array<int, array{id: int|string, quantity: int|string, variant?: string|null, price?: float|string|null}>} $data
      * @return array{status: bool, message: string, order_id?: int}
      */
     public function createOrder(array $data, DeliveryMan $staff): array
@@ -59,7 +60,12 @@ class DeliveryAppStaffOrderCreateService
             }
 
             $shippingCost = (float)($data['shipping_cost'] ?? 0);
-            $orderAmount = collect($lines['lines'])->sum(fn (array $line) => ($line['price'] - $line['unit_discount']) * $line['quantity']) + $shippingCost;
+            $productsAmount = collect($lines['lines'])->sum(fn (array $line) => ($line['price'] - $line['unit_discount']) * $line['quantity']);
+            $discount = (float)($data['discount'] ?? 0);
+            if ($discount > $productsAmount) {
+                return ['status' => false, 'message' => translate('Discount_cannot_be_more_than_the_products_total')];
+            }
+            $orderAmount = $productsAmount - $discount + $shippingCost;
 
             $order = Order::create([
                 'id' => OrderManager::generateNewOrderID(),
@@ -80,7 +86,8 @@ class DeliveryAppStaffOrderCreateService
                 'total_tax_amount' => 0,
                 'shipping_responsibility' => 'inhouse_shipping',
                 'is_shipping_free' => 0,
-                'extra_discount' => 0,
+                'extra_discount' => $discount,
+                'extra_discount_type' => $discount > 0 ? 'amount' : null,
                 'order_amount' => $orderAmount,
                 'init_order_amount' => $orderAmount,
                 'shipping_cost' => $shippingCost,

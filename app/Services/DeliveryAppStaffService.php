@@ -310,7 +310,7 @@ class DeliveryAppStaffService
             'order_note' => $order['order_note'],
             'governorate_options' => config('order_regions.governorates'),
             'greater_cairo_areas' => config('order_regions.greater_cairo'),
-            'discount_amount' => (float)$order['discount_amount'],
+            'discount_amount' => (float)$order['discount_amount'] + ($order['extra_discount_type'] === 'amount' ? (float)$order['extra_discount'] : 0),
             ...$this->getEditState(order: $order),
             'whatsapp_message' => getOrderWhatsAppMessage(order: $order),
             'items' => $order->details->map(fn (OrderDetail $detail) => $this->formatOrderItem(detail: $detail))->values(),

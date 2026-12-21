@@ -9880,4 +9880,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"print_Selected_Invoices" => "طباعة الفواتير المحددة",
 	"select_All" => "تحديد الكل",
 	"select_order" => "تحديد الطلب",
+	"Discount_cannot_be_more_than_the_products_total" => "الخصم ميزيدش عن سعر المنتجات",
 ];

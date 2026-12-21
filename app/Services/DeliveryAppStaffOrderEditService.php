@@ -222,7 +222,7 @@ class DeliveryAppStaffOrderEditService
             'shipping_cost' => $shippingCost,
             'order_amount' => (float)$order['order_amount'] + $difference,
         ]);
-        OrderTransaction::where('order_id', $order['id'])->update(['delivery_charge' => $shippingCost - (float)$order['extra_discount']]);
+        OrderTransaction::where('order_id', $order['id'])->update(['delivery_charge' => $shippingCost - ($order['extra_discount_type'] === 'free_shipping_over_order_amount' ? (float)$order['extra_discount'] : 0)]);
     }
 
     /**
