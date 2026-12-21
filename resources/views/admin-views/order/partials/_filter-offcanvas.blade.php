@@ -13,8 +13,8 @@
                     <div class="col-12">
                         <label for="" class="form-label">{{ translate('Date_Type') }}</label>
                         <div class="select-wrapper">
-                            <select class="form-select" name="date_type" id="date_type">
-                                <option value="all" {{ empty($dateType) ? 'selected' : '' }}>
+                            <select class="form-select" name="date_type" id="date_type" data-picked="{{ request()->filled('date_type') ? 1 : 0 }}">
+                                <option value="all" {{ empty($dateType) || $dateType == 'all' ? 'selected' : '' }}>
                                     {{ translate('All') }}
                                 </option>
                                 <option value="today" {{ $dateType == 'today' ? 'selected' : '' }}>

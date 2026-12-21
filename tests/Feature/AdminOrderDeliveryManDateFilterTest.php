@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * Filtering the admin orders list by a delivery man and a date lists the orders he was given that day,
- * not only those placed that day.
+ * Filtering the admin orders list by a delivery man and a date lists his work that day: the orders he was given
+ * that day and the orders he delivered that day, not only those placed that day.
  */
 class AdminOrderDeliveryManDateFilterTest extends TestCase
 {
@@ -30,6 +30,12 @@ class AdminOrderDeliveryManDateFilterTest extends TestCase
             $table->unsignedBigInteger('customer_id')->nullable();
             $table->unsignedBigInteger('delivery_man_id')->nullable();
             $table->timestamp('deliveryman_assigned_at')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('order_status_histories', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('order_id');
+            $table->string('status');
             $table->timestamps();
         });
 
@@ -85,6 +91,20 @@ class AdminOrderDeliveryManDateFilterTest extends TestCase
             ['delivered' => 1, 'out_for_delivery' => 2],
             collect(app(OrderRepositoryInterface::class)->getStatusCounts(filters: $filters))->filter()->sortKeys()->all(),
         );
+    }
+
+    public function test_today_for_a_delivery_man_adds_the_orders_he_delivered_today_after_getting_them_earlier(): void
+    {
+        $deliveredToday = $this->createOrder(placedAt: '2026-12-19 12:00:00', assignedAt: '2026-12-20 09:00:00', status: 'delivered');
+        DB::table('order_status_histories')->insert(['order_id' => $deliveredToday, 'status' => 'delivered', 'created_at' => $this->toStored(time: '2026-12-21 11:00:00')]);
+        $deliveredYesterday = $this->createOrder(placedAt: '2026-12-19 12:00:00', assignedAt: '2026-12-20 09:00:00', status: 'delivered');
+        DB::table('order_status_histories')->insert(['order_id' => $deliveredYesterday, 'status' => 'delivered', 'created_at' => $this->toStored(time: '2026-12-20 18:00:00')]);
+        $this->createOrder(placedAt: '2026-12-19 12:00:00', assignedAt: '2026-12-20 09:00:00');
+
+        $filters = ['date_type' => 'today', 'delivery_man_id' => self::DELIVERY_MAN_ID, 'filter' => 'all'];
+
+        $this->assertSame([$deliveredToday], $this->listedOrderIds(filters: $filters));
+        $this->assertSame(['delivered' => 1], collect(app(OrderRepositoryInterface::class)->getStatusCounts(filters: $filters))->filter()->all());
     }
 
     public function test_a_custom_day_for_a_delivery_man_reads_the_assignment_day(): void

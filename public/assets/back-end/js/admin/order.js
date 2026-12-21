@@ -48,6 +48,19 @@ $("#date_type").change(function() {
     }
 }).change();
 
+$("#date_type").on('change', function (event) {
+    if (event.originalEvent) {
+        $(this).data('picked', 1);
+    }
+});
+
+$("#delivery_man_list").on('change', function () {
+    let dateType = $("#date_type");
+    if ($(this).val() && dateType.val() === 'all' && !Number(dateType.data('picked'))) {
+        dateType.val('today').change();
+    }
+});
+
 $('#from_date,#to_date').change(function () {
     let fr = $('#from_date').val();
     let to = $('#to_date').val();

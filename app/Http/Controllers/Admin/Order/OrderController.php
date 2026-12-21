@@ -130,14 +130,14 @@ class OrderController extends BaseController
             $vendorIs = 'seller';
         }
 
-        $dateType = $request['date_type'];
+        $dateType = $request['date_type'] ?? ($request->filled('delivery_man_id') ? 'today' : null);
         $paymentPaidStatus = $request['payment_status'] ?? [];
         $orderStatus = $request['order_current_status'] ?? [];
 
         $filters = [
             'order_status' => $status === 'all' ? $orderStatus : $status,
             'filter' => $request['filter'] ?? 'all',
-            'date_type' => $request['date_type'],
+            'date_type' => $dateType,
             'from' => $request['from'],
             'to' => $request['to'],
             'delivery_man_id' => $request->filled('delivery_man_id') ? $request['delivery_man_id'] : null,
@@ -408,10 +408,11 @@ class OrderController extends BaseController
             $vendorIs = 'seller';
         }
 
+        $dateType = $request['date_type'] ?? ($request->filled('delivery_man_id') ? 'today' : null);
         $filters = [
             'order_status' => $status,
             'filter' => $request['filter'] ?? 'all',
-            'date_type' => $request['date_type'],
+            'date_type' => $dateType,
             'from' => $request['from'],
             'to' => $request['to'],
             'delivery_man_id' => $request->filled('delivery_man_id') ? $request['delivery_man_id'] : null,
@@ -422,7 +423,6 @@ class OrderController extends BaseController
             'governorates' => $request->boolean('governorates'),
         ];
 
-        $dateType = $request['date_type'];
         $paymentPaidStatus = $request['payment_status'] ?? [];
         $orderStatus = $request['order_current_status'] ?? [];
 

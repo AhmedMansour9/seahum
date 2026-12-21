@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\OrderEditHistory;
 use App\Models\OrderExpectedDeliveryHistory;
+use App\Models\OrderStatusHistory;
 use App\Models\OrderTransaction;
 use App\Models\Product;
 use App\Models\SellerWallet;
@@ -20,7 +21,7 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Query\Expression;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -204,7 +205,6 @@ class OrderRepository implements OrderRepositoryInterface
         ?int       $offset = null
     ): Collection|LengthAwarePaginator
     {
-        $dateColumn = $this->getDateFilterColumn(filters: $filters);
         $query = $this->order->with($relations)
             ->when(isset($filters['seller_is']) && $filters['seller_is'] !== 'all', function ($query) use ($filters) {
                     $query->where('seller_is', $filters['seller_is']);
@@ -258,22 +258,8 @@ class OrderRepository implements OrderRepositoryInterface
                         });
                     });
                 }
-            })->when(isset($filters['date_type']) && $filters['date_type'] === 'today', function ($query) use ($dateColumn) {
-                    $query->whereBetween($dateColumn, BusinessDay::todayRange());
-                }
-            )->when(isset($filters['date_type']) && $filters['date_type'] === 'this_week', function ($query) use ($dateColumn) {
-                    $query->whereBetween($dateColumn, [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek(),]);
-                }
-            )->when(isset($filters['date_type']) && $filters['date_type'] === 'this_month', function ($query) use ($dateColumn) {
-                    $query->whereMonth($dateColumn, Carbon::now()->month)
-                        ->whereYear($dateColumn, Carbon::now()->year);
-                }
-            )->when(isset($filters['date_type']) && $filters['date_type'] === 'this_year', function ($query) use ($dateColumn) {
-                    $query->whereYear($dateColumn, Carbon::now()->year);
-                }
-            )->when(isset($filters['date_type']) && $filters['date_type'] === 'custom_date' && isset($filters['from'], $filters['to']), function ($query) use ($filters, $dateColumn) {
-                    $query->whereDate($dateColumn, '>=', $filters['from'])
-                        ->whereDate($dateColumn, '<=', $filters['to']);
+            })->when(isset($filters['date_type']), function ($query) use ($filters) {
+                    $this->filterByDate(query: $query, filters: $filters);
                 }
             )->when(isset($filters['delivery_man_id']), function ($query) use ($filters) {
                     $query->where('delivery_man_id', $filters['delivery_man_id']);
@@ -374,7 +360,6 @@ class OrderRepository implements OrderRepositoryInterface
 
     public function getStatusCounts(array $filters = [], array $whereIn = []): array
     {
-        $dateColumn = $this->getDateFilterColumn(filters: $filters);
         $query = $this->order
             ->when(isset($filters['seller_is']) && $filters['seller_is'] !== 'all', function ($query) use ($filters) {
                     $query->where('seller_is', $filters['seller_is']);
@@ -388,25 +373,8 @@ class OrderRepository implements OrderRepositoryInterface
             )->when(isset($filters['delivery_man_id']), function ($query) use ($filters) {
                     $query->where('delivery_man_id', $filters['delivery_man_id']);
                 }
-            )->when(isset($filters['date_type']) && $filters['date_type'] === 'today', function ($query) use ($dateColumn) {
-                    $query->whereBetween($dateColumn, BusinessDay::todayRange());
-                }
-            )->when(isset($filters['date_type']) && $filters['date_type'] === 'this_week', function ($query) use ($dateColumn) {
-                    $query->whereBetween($dateColumn, [
-                        Carbon::now()->startOfWeek(),
-                        Carbon::now()->endOfWeek(),
-                    ]);
-                }
-            )->when(isset($filters['date_type']) && $filters['date_type'] === 'this_month', function ($query) use ($dateColumn) {
-                    $query->whereMonth($dateColumn, Carbon::now()->month)
-                        ->whereYear($dateColumn, Carbon::now()->year);
-                }
-            )->when(isset($filters['date_type']) && $filters['date_type'] === 'this_year', function ($query) use ($dateColumn) {
-                    $query->whereYear($dateColumn, Carbon::now()->year);
-                }
-            )->when(isset($filters['date_type']) && $filters['date_type'] === 'custom_date' && isset($filters['from'], $filters['to']), function ($query) use ($filters, $dateColumn) {
-                    $query->whereDate($dateColumn, '>=', $filters['from'])
-                        ->whereDate($dateColumn, '<=', $filters['to']);
+            )->when(isset($filters['date_type']), function ($query) use ($filters) {
+                    $this->filterByDate(query: $query, filters: $filters);
                 }
             )->when(!empty($filters['postponed']), function ($query) {
                     $query->postponed();
@@ -990,17 +958,46 @@ class OrderRepository implements OrderRepositoryInterface
     }
 
     /**
-     * With a delivery man picked, the date filters read the day each order was handed to him, so "today" lists
-     * everything he was given today, including orders placed on earlier days. Orders assigned before the assignment
-     * time was recorded fall back to the day they were placed.
+     * Narrows the orders to the picked period. Without a delivery man that is the day an order was placed.
+     * With a delivery man it is his work that day: the orders handed to him that day, plus the orders he delivered
+     * that day even when he was given them earlier. Orders assigned before the assignment time was recorded count
+     * by the day they were placed; orders delivered before delivery history was kept count by their last update.
      *
      * @param array<string, mixed> $filters
      */
-    private function getDateFilterColumn(array $filters): string|Expression
+    private function filterByDate(Builder $query, array $filters): void
     {
-        if (isset($filters['delivery_man_id'])) {
-            return DB::raw('coalesce(deliveryman_assigned_at, created_at)');
+        $range = match ($filters['date_type']) {
+            'today' => BusinessDay::todayRange(),
+            'this_week' => [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()],
+            'this_month' => [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()],
+            'this_year' => [Carbon::now()->startOfYear(), Carbon::now()->endOfYear()],
+            'custom_date' => isset($filters['from'], $filters['to'])
+                ? [Carbon::parse($filters['from'])->startOfDay(), Carbon::parse($filters['to'])->endOfDay()]
+                : null,
+            default => null,
+        };
+        if ($range === null) {
+            return;
         }
-        return 'created_at';
+
+        if (!isset($filters['delivery_man_id'])) {
+            $query->whereBetween('created_at', $range);
+            return;
+        }
+
+        $query->where(function ($query) use ($range) {
+            $query->whereBetween(DB::raw('coalesce(deliveryman_assigned_at, created_at)'), $range)
+                ->orWhere(function ($query) use ($range) {
+                    $query->where('order_status', 'delivered')
+                        ->where(function ($query) use ($range) {
+                            $query->whereIn('id', OrderStatusHistory::where('status', 'delivered')->whereBetween('created_at', $range)->select('order_id'))
+                                ->orWhere(function ($query) use ($range) {
+                                    $query->whereNotIn('id', OrderStatusHistory::where('status', 'delivered')->select('order_id'))
+                                        ->whereBetween('updated_at', $range);
+                                });
+                        });
+                });
+        });
     }
 }
