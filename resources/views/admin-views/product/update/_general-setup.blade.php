@@ -101,6 +101,23 @@
                                 </select>
                             </div>
                         </div>
+                        <div class="col-md-6 col-lg-4">
+                            <div class="form-group">
+                                <label for="extra-category-select" class="form-label">{{ translate('extra_categories') }}</label>
+                                <select class="custom-select" name="extra_category_ids[]" id="extra-category-select" multiple="multiple"
+                                        data-placeholder="{{ translate('choose_categories') }}">
+                                    @foreach ($categories as $category)
+                                        <option value="{{ $category['id'] }}" {{ $product->extraCategories->contains('id', $category['id']) ? 'selected' : '' }}>{{ $category['defaultName'] }}</option>
+                                        @foreach ($category->childes as $subCategory)
+                                            <option value="{{ $subCategory['id'] }}" {{ $product->extraCategories->contains('id', $subCategory['id']) ? 'selected' : '' }}>{{ $category['defaultName'] }} / {{ $subCategory['defaultName'] }}</option>
+                                            @foreach ($subCategory->childes as $subSubCategory)
+                                                <option value="{{ $subSubCategory['id'] }}" {{ $product->extraCategories->contains('id', $subSubCategory['id']) ? 'selected' : '' }}>{{ $category['defaultName'] }} / {{ $subCategory['defaultName'] }} / {{ $subSubCategory['defaultName'] }}</option>
+                                            @endforeach
+                                        @endforeach
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
                         @if($brandSetting)
                             <div class="col-md-6 col-lg-4 show-for-physical-product">
                                 <div class="form-group">

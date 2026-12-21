@@ -132,7 +132,7 @@ class HomeController extends Controller
         $activeShopCategoryId = $activeShopCategory['id'] ?? null;
         $activeShopCategorySlug = $activeShopCategory['slug'] ?? null;
         $shopInitialVisibleProducts = self::SHOP_INITIAL_VISIBLE_PRODUCTS;
-        $tickerProducts = $shopProducts->take(self::SHOP_TICKER_PRODUCTS_LIMIT);
+        $tickerProducts = $shopProducts->unique('id')->take(self::SHOP_TICKER_PRODUCTS_LIMIT);
         $appPromoOffer = $this->appPromoService->getOffer();
 
         return view(VIEW_FILE_NAMES['home'],
@@ -147,16 +147,48 @@ class HomeController extends Controller
 
     /**
      * Latest products of every home page category, keyed by category id, capped per category.
+     * Products the category lists as an extra category are included; each product carries the tab it is shown under in listed_category_id.
      *
      * @return Collection<int, Collection<int, Product>>
      */
     private function getCategoryWiseShopProducts(Collection $categories, int $productsPerCategory): Collection
     {
+        $extraProductsByCategory = $this->getActiveExtraCategoryProducts(categoryIds: $categories->pluck('id')->all());
+
         return $categories
             ->mapWithKeys(fn ($category) => [
-                $category['id'] => $category->product->sortByDesc('id')->take($productsPerCategory)->values(),
+                $category['id'] => $category->product
+                    ->merge($extraProductsByCategory->get($category['id'], []))
+                    ->sortByDesc('id')
+                    ->take($productsPerCategory)
+                    ->map(fn (Product $product) => (clone $product)->setAttribute('listed_category_id', $category['id']))
+                    ->values(),
             ])
             ->filter(fn (Collection $products) => $products->isNotEmpty());
+    }
+
+    /**
+     * Active products listed under the given categories as an extra category, keyed by category id.
+     *
+     * @param  array<int, int>  $categoryIds
+     * @return Collection<int, array<int, Product>>
+     */
+    private function getActiveExtraCategoryProducts(array $categoryIds): Collection
+    {
+        $products = Product::active()
+            ->with(['extraCategories:id', 'clearanceSale' => fn ($query) => $query->active()])
+            ->withCount(['orderDetails'])
+            ->whereHas('extraCategories', fn ($query) => $query->whereIn('categories.id', $categoryIds))
+            ->get();
+
+        $productsByCategory = collect();
+        foreach ($products as $product) {
+            foreach ($product->extraCategories as $extraCategory) {
+                $productsByCategory->put($extraCategory->id, [...$productsByCategory->get($extraCategory->id, []), $product]);
+            }
+        }
+
+        return $productsByCategory;
     }
 
     public function theme_aster(): View

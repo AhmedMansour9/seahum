@@ -4,7 +4,9 @@ namespace App\Services;
 
 
 use App\Events\RestockProductNotificationEvent;
+use App\Models\Category;
 use App\Models\Color;
+use App\Models\Product;
 use App\Traits\FileManagerTrait;
 use Illuminate\Support\Str;
 use Rap2hpoutre\FastExcel\FastExcel;
@@ -1000,6 +1002,32 @@ class ProductService
             }
         }
         return $result;
+    }
+
+    /**
+     * Lists the product under other categories too. Picking a sub-category also lists it under that
+     * sub-category's parents, so it shows on the main category page and home tab; the product's own
+     * categories are never kept as extra ones.
+     *
+     * @param  array<int, int|string>  $extraCategoryIds
+     */
+    public function syncExtraCategories(Product $product, array $extraCategoryIds): void
+    {
+        $ownCategoryIds = array_filter([$product['category_id'], $product['sub_category_id'], $product['sub_sub_category_id']]);
+
+        $categoryIds = Category::query()
+            ->with('parent')
+            ->whereIn('id', $extraCategoryIds)
+            ->get()
+            ->flatMap(fn (Category $category): array => [$category['id'], $category['parent_id'], $category->parent?->parent_id])
+            ->filter()
+            ->map(fn (int|string $categoryId): int => (int) $categoryId)
+            ->reject(fn (int $categoryId): bool => in_array($categoryId, array_map('intval', $ownCategoryIds), true))
+            ->unique()
+            ->values()
+            ->all();
+
+        $product->extraCategories()->sync($categoryIds);
     }
 
     public function getProductSEOData(object $request, object|null $product = null, ?string $action = null): array

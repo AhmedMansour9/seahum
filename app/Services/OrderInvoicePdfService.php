@@ -21,7 +21,7 @@ class OrderInvoicePdfService
      */
     public function getInvoiceViewData(Order $order): array
     {
-        $order->loadMissing(['seller', 'shipping', 'details.invoiceProductNameTranslation']);
+        $order->loadMissing(['seller', 'shipping', 'details.invoiceProductNameTranslation', 'luckyWheelGifts']);
         $sellerId = $order['details']->first()?->seller_id;
 
         return [

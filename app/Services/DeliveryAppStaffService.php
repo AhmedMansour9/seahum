@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DeliveryManAppRole;
 use App\Enums\OrderSource;
+use App\Http\Resources\LuckyWheel\LuckyWheelWonGiftResource;
 use App\Models\DeliveryMan;
 use App\Models\Order;
 use App\Models\OrderDetail;
@@ -295,7 +296,7 @@ class DeliveryAppStaffService
      */
     public function getOrderDetails(string|int $orderId, string|int|null $deliveryManId = null): ?array
     {
-        $order = Order::with(['customer:id,f_name,l_name,phone', 'deliveryMan:id,f_name,l_name,phone', 'shippingAddress', 'details'])
+        $order = Order::with(['customer:id,f_name,l_name,phone', 'deliveryMan:id,f_name,l_name,phone', 'shippingAddress', 'details', 'luckyWheelGifts'])
             ->where(['id' => $orderId, 'order_type' => 'default_type'])
             ->when($deliveryManId, fn ($query) => $query->where('delivery_man_id', $deliveryManId))
             ->first();
@@ -313,6 +314,7 @@ class DeliveryAppStaffService
             ...$this->getEditState(order: $order),
             'whatsapp_message' => getOrderWhatsAppMessage(order: $order),
             'items' => $order->details->map(fn (OrderDetail $detail) => $this->formatOrderItem(detail: $detail))->values(),
+            'lucky_wheel_gifts' => LuckyWheelWonGiftResource::collection($order->luckyWheelGifts)->resolve(),
         ]);
     }
 

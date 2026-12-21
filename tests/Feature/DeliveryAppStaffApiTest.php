@@ -6,6 +6,7 @@ use App\Enums\DeliveryManAppRole;
 use App\Enums\OrderSource;
 use App\Events\OrderStatusEvent;
 use App\Http\Middleware\ActivationCheckMiddleware;
+use App\Models\LuckyWheelWonGift;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Repositories\DeliveryManRepository;
@@ -162,6 +163,31 @@ class DeliveryAppStaffApiTest extends TestCase
             ->assertJsonPath('edit_type', null);
 
         $this->getJson(self::STAFF_ENDPOINT . 'order-details?order_id=999', $this->authHeader($token))->assertNotFound();
+    }
+
+    public function test_order_details_include_lucky_wheel_gifts_to_pack(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+
+        $plainOrderId = $this->createOrder();
+        $this->getJson(self::STAFF_ENDPOINT . 'order-details?order_id=' . $plainOrderId, $this->authHeader($token))
+            ->assertOk()
+            ->assertJsonPath('lucky_wheel_gifts', []);
+
+        $giftOrderId = $this->createOrder();
+        LuckyWheelWonGift::create([
+            'customer_id' => 1,
+            'spin_id' => 1,
+            'name' => 'Free Tuna Can',
+            'name_translations' => ['en' => 'Free Tuna Can', 'eg' => 'علبة تونة مجانية'],
+            'order_id' => $giftOrderId,
+            'awarded_at' => now(),
+        ]);
+
+        $this->getJson(self::STAFF_ENDPOINT . 'order-details?order_id=' . $giftOrderId, $this->authHeader($token))
+            ->assertOk()
+            ->assertJsonCount(1, 'lucky_wheel_gifts')
+            ->assertJsonPath('lucky_wheel_gifts.0.name', 'Free Tuna Can');
     }
 
     public function test_customer_service_edits_easy_orders_order_customer_items_and_note(): void
@@ -799,6 +825,19 @@ class DeliveryAppStaffApiTest extends TestCase
             $table->id();
             $table->unsignedBigInteger('order_id');
             $table->decimal('delivery_charge', 40, 20)->default(0);
+            $table->timestamps();
+        });
+        Schema::create('lucky_wheel_won_gifts', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('customer_id');
+            $table->unsignedBigInteger('spin_id');
+            $table->unsignedBigInteger('reward_id')->nullable();
+            $table->string('name');
+            $table->text('name_translations')->nullable();
+            $table->string('image')->nullable();
+            $table->string('image_storage_type')->nullable();
+            $table->unsignedBigInteger('order_id')->nullable();
+            $table->timestamp('awarded_at')->nullable();
             $table->timestamps();
         });
         Schema::create('colors', function (Blueprint $table) {

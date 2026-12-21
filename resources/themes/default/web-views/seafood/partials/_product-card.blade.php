@@ -16,7 +16,7 @@
 @php($reviewsCount = $showRating ? (int) ($product['reviews_count'] ?? 0) : 0)
 @php($productUrl = route('product', $product['slug']))
 
-<article class="sf-product-card{{ $isInStock ? '' : ' is-sold-out' }}{{ $cartItemKey ? ' is-in-cart' : '' }}" data-category-id="{{ $product['category_id'] }}"
+<article class="sf-product-card{{ $isInStock ? '' : ' is-sold-out' }}{{ $cartItemKey ? ' is-in-cart' : '' }}" data-category-id="{{ $product['listed_category_id'] ?? $product['category_id'] }}"
          style="display: {{ $isVisibleCard ? 'flex' : 'none' }};">
     <div class="sf-product-figure">
         <a href="{{ $productUrl }}" class="sf-product-figure-link" tabindex="-1" aria-hidden="true">

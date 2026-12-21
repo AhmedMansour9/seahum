@@ -200,7 +200,7 @@
                         <span style="font-size: 13.5px; font-weight: 700; color: var(--sh-sea-700); letter-spacing: .6px;">{{ translate('shop_by_category') }}</span>
                         <h2 style="font-family: var(--sh-font-display); font-weight: 800; font-size: clamp(26px, 3.4vw, 38px); margin: 8px 0 0; color: var(--sh-navy);">{{ translate('all_products') }}</h2>
                     </div>
-                    @php($activeShopProductsCount = $shopProducts->where('category_id', $activeShopCategoryId)->count())
+                    @php($activeShopProductsCount = $shopProducts->where('listed_category_id', $activeShopCategoryId)->count())
                     <span id="seafood-shop-count" style="font-size: 14px; color: var(--sh-muted);"
                           data-showing-label="{{ translate('showing') }}" data-of-label="{{ translate('of') }}" data-products-label="{{ translate('products') }}">
                         {{ translate('showing') }} {{ min($shopInitialVisibleProducts, $activeShopProductsCount) }} {{ translate('of') }} {{ $activeShopProductsCount }} {{ translate('products') }}
@@ -219,7 +219,7 @@
                 <div id="seafood-shop-grid" class="sf-product-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 20px;">
                     @php($visibleShopProductsCount = 0)
                     @foreach($shopProducts as $product)
-                        @php($isVisibleCard = $product['category_id'] == $activeShopCategoryId && $visibleShopProductsCount < $shopInitialVisibleProducts)
+                        @php($isVisibleCard = $product['listed_category_id'] == $activeShopCategoryId && $visibleShopProductsCount < $shopInitialVisibleProducts)
                         @php($visibleShopProductsCount += $isVisibleCard ? 1 : 0)
                         @include('web-views.seafood.partials._product-card', ['product' => $product, 'isVisibleCard' => $isVisibleCard, 'cartItemKey' => $cartItemKeysByProduct[$product['id']] ?? null, 'cartItemQuantity' => $cartItemQuantitiesByProduct[$product['id']] ?? null])
                     @endforeach
