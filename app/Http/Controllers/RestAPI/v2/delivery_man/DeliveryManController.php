@@ -387,7 +387,7 @@ class DeliveryManController extends Controller
     {
         $deliveryMan = $request['delivery_man'];
 
-        $orders = Order::with(['shippingAddress', 'customer', 'seller.shop'])
+        $query = Order::with(['shippingAddress', 'customer', 'seller.shop'])
             ->where(['delivery_man_id' => $deliveryMan->id])
             ->when(! empty($request->search), function ($query) use ($request) {
                 return $query->where(function ($query) use ($request) {
@@ -424,9 +424,25 @@ class DeliveryManController extends Controller
                 return $query->whereBetween('updated_at', [$start_date, $end_data]);
             })
             ->manuallyRanked()
-            ->latest()->get();
+            ->latest();
 
-        return response()->json($this->deliveryManOrderDisplayService->prepareOrders(orders: $orders), 200);
+        // Opt-in pagination: thousands of already-installed old app builds call this endpoint expecting the
+        // full list and send no paging params, so they must keep getting every order. Only the new app build
+        // sends limit/offset and gets a paged, wrapped response.
+        if ($request->filled('limit') || $request->filled('offset')) {
+            $limit = max(1, (int) $request->input('limit', 20));
+            $page = max(1, (int) $request->input('offset', 1));
+            $paginator = $query->paginate(perPage: $limit, page: $page);
+
+            return response()->json([
+                'total_size' => $paginator->total(),
+                'limit' => $limit,
+                'offset' => $page,
+                'orders' => $this->deliveryManOrderDisplayService->prepareOrders(orders: $paginator->getCollection())->values(),
+            ], 200);
+        }
+
+        return response()->json($this->deliveryManOrderDisplayService->prepareOrders(orders: $query->get()), 200);
     }
 
     public function getOrderItem(Request $request): JsonResponse

@@ -390,6 +390,59 @@ class DeliveryAppStaffApiTest extends TestCase
         $this->assertDatabaseHas('orders', ['id' => $easyOrderId, 'order_amount' => 450]);
     }
 
+    public function test_all_orders_without_paging_params_returns_the_full_flat_list(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::DeliveryMan, accountId: $deliveryManId);
+        foreach (['2026-12-01 10:00:00', '2026-12-02 10:00:00', '2026-12-03 10:00:00'] as $createdAt) {
+            $this->createOrder(deliveryManId: $deliveryManId, createdAt: $createdAt);
+        }
+
+        // Old app builds send no paging params: they must keep getting every order as a flat array, unwrapped.
+        $this->getJson('/api/v2/delivery-man/all-orders', $this->authHeader($token))
+            ->assertOk()
+            ->assertJsonCount(3)
+            ->assertJsonMissingPath('total_size')
+            ->assertJsonMissingPath('orders');
+    }
+
+    public function test_all_orders_pages_when_paging_params_are_sent(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::DeliveryMan, accountId: $deliveryManId);
+        $oldestId = $this->createOrder(deliveryManId: $deliveryManId, createdAt: '2026-12-01 10:00:00');
+        $middleId = $this->createOrder(deliveryManId: $deliveryManId, createdAt: '2026-12-02 10:00:00');
+        $newestId = $this->createOrder(deliveryManId: $deliveryManId, createdAt: '2026-12-03 10:00:00');
+
+        // latest() keeps the newest first; first page of two.
+        $this->getJson('/api/v2/delivery-man/all-orders?limit=2&offset=1', $this->authHeader($token))
+            ->assertOk()
+            ->assertJsonPath('total_size', 3)
+            ->assertJsonPath('limit', 2)
+            ->assertJsonPath('offset', 1)
+            ->assertJsonCount(2, 'orders')
+            ->assertJsonPath('orders.0.id', $newestId)
+            ->assertJsonPath('orders.1.id', $middleId);
+
+        // Second page returns the remaining order only.
+        $this->getJson('/api/v2/delivery-man/all-orders?limit=2&offset=2', $this->authHeader($token))
+            ->assertOk()
+            ->assertJsonPath('total_size', 3)
+            ->assertJsonCount(1, 'orders')
+            ->assertJsonPath('orders.0.id', $oldestId);
+    }
+
+    public function test_all_orders_paging_keeps_the_status_filter(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::DeliveryMan, accountId: $deliveryManId);
+        $this->createOrder(deliveryManId: $deliveryManId, status: 'pending', createdAt: '2026-12-01 10:00:00');
+        $deliveredId = $this->createOrder(deliveryManId: $deliveryManId, status: 'delivered', createdAt: '2026-12-02 10:00:00');
+
+        $this->getJson('/api/v2/delivery-man/all-orders?status=delivered&limit=10&offset=1', $this->authHeader($token))
+            ->assertOk()
+            ->assertJsonPath('total_size', 1)
+            ->assertJsonCount(1, 'orders')
+            ->assertJsonPath('orders.0.id', $deliveredId);
+    }
+
     public function test_delivery_man_reads_the_admin_view_of_his_own_orders_only(): void
     {
         $token = $this->createAccount(role: DeliveryManAppRole::DeliveryMan, accountId: $deliveryManId);
