@@ -133,7 +133,12 @@ class AppServiceProvider extends ServiceProvider
                         'meta_description' => substr(strip_tags(str_replace('&nbsp;', ' ', (BusinessPage::where('slug', 'about-us')->first()?->description ?? ''))), 0, 160),
                     ];
 
-                    if ((!Request::is('admin') && !Request::is('admin/*') && !Request::is('seller/*') && !Request::is('vendor/*')) || Request::is('vendor/auth/registration/*')) {
+                    // API requests return JSON and never render the web frontend, so they don't need this
+                    // View::share'd web_config. Skipping it drops ~6-7 uncached queries (shops, currencies,
+                    // social media, payment gateways, flash deals, login setup) from every /api/* request —
+                    // the biggest per-request saving on the single-core server. No /api route renders a blade
+                    // that uses web_config (the invoice PDF builds its own view data).
+                    if (!Request::is('api/*') && ((!Request::is('admin') && !Request::is('admin/*') && !Request::is('seller/*') && !Request::is('vendor/*')) || Request::is('vendor/auth/registration/*'))) {
                         $userId = Auth::guard('customer')->user() ? Auth::guard('customer')->id() : 0;
                         $flashDeal = ProductManager::getPriorityWiseFlashDealsProductsQuery(userId: $userId);
 
