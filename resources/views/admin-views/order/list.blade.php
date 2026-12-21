@@ -474,7 +474,7 @@
 @endsection
 
 @push('script')
-    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js') }}"></script>
+    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js?v=1.1') }}"></script>
     <script>
         "use strict";
         (function () {
