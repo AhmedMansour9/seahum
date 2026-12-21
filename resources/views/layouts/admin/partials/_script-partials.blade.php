@@ -81,8 +81,12 @@
             $('#get-initial-data-for-panel-time').data('value'),
             10
         );
+        // Only poll while the tab is actually on screen. Dashboards left open in a background tab kept
+        // hitting real-time-activities every 15s all day, a constant drain on the single-core server.
         setInterval(function () {
-            getInitialDataForPanel();
+            if (document.visibilityState === 'visible') {
+                getInitialDataForPanel();
+            }
         }, getInitialDataForPanelTime);
     </script>
 @endif
