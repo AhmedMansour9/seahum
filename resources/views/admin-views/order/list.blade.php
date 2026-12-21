@@ -534,8 +534,34 @@
                     hiddenInput.value = checkbox.value;
                     bulkForm.appendChild(hiddenInput);
                 });
-                bulkForm.submit();
+                printInvoices();
             });
+
+            function printInvoices() {
+                printButton.disabled = true;
+                fetch(bulkForm.action, {method: 'POST', body: new FormData(bulkForm)})
+                    .then((response) => {
+                        if (!response.ok) {
+                            throw new Error(response.statusText);
+                        }
+                        return response.blob();
+                    })
+                    .then((pdf) => {
+                        const previousFrame = document.getElementById('bulk-invoice-print-frame');
+                        if (previousFrame) {
+                            URL.revokeObjectURL(previousFrame.src);
+                            previousFrame.remove();
+                        }
+                        const printFrame = document.createElement('iframe');
+                        printFrame.id = 'bulk-invoice-print-frame';
+                        printFrame.style.cssText = 'position: fixed; inset-inline-end: 0; bottom: 0; width: 0; height: 0; border: 0;';
+                        printFrame.onload = () => printFrame.contentWindow.print();
+                        printFrame.src = URL.createObjectURL(pdf);
+                        document.body.appendChild(printFrame);
+                    })
+                    .catch(() => bulkForm.submit())
+                    .finally(refreshState);
+            }
 
             refreshState();
         })();
