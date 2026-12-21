@@ -3148,4 +3148,9 @@ ____________________________________________________on_search_engines_and_see_th
 	"waste" => "Waste",
 	"extra_categories" => "Extra categories",
 	"choose_categories" => "Choose categories",
+	"Delivery_Man" => "Delivery Man",
+	"All_Delivery_Men" => "All Delivery Men",
+	"print_Selected_Invoices" => "Print Selected Invoices",
+	"select_All" => "Select All",
+	"select_order" => "Select Order",
 ];

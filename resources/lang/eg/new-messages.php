@@ -9875,4 +9875,9 @@ ____________________________________________________on_search_engines_and_see_th
 	"waste" => "هالك",
 	"extra_categories" => "أقسام إضافية",
 	"choose_categories" => "اختار الأقسام",
+	"Delivery_Man" => "مندوب التوصيل",
+	"All_Delivery_Men" => "كل المناديب",
+	"print_Selected_Invoices" => "طباعة الفواتير المحددة",
+	"select_All" => "تحديد الكل",
+	"select_order" => "تحديد الطلب",
 ];
