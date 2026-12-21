@@ -140,7 +140,7 @@ class OrderController extends BaseController
             'date_type' => $request['date_type'],
             'from' => $request['from'],
             'to' => $request['to'],
-            'delivery_man_id' => $request['delivery_man_id'],
+            'delivery_man_id' => $request->filled('delivery_man_id') ? $request['delivery_man_id'] : null,
             'customer_id' => $request['customer_id'],
             'seller_id' => $vendorId,
             'seller_is' => $vendorIs,
@@ -210,6 +210,12 @@ class OrderController extends BaseController
         array_unshift($customers, ['id' => 'all', 'text' => translate('All_Customer')]);
         $vendorId = $request['seller_id'];
 
+        $deliveryMen = $this->deliveryManRepo->getListWhere(
+            orderBy: ['f_name' => 'asc'],
+            filters: ['seller_id' => 0, 'is_active' => 1, 'app_role' => DeliveryManAppRole::DeliveryMan->value],
+            dataLimit: 'all'
+        );
+
         if (request()->ajax() && !request()->hasHeader('X-PJAX')) {
             return response()->json(['orders' => $orders]);
         }
@@ -232,6 +238,7 @@ class OrderController extends BaseController
             'customers',
             'orderTypes',
             'orderSources',
+            'deliveryMen',
         ));
     }
 
@@ -407,7 +414,7 @@ class OrderController extends BaseController
             'date_type' => $request['date_type'],
             'from' => $request['from'],
             'to' => $request['to'],
-            'delivery_man_id' => $request['delivery_man_id'],
+            'delivery_man_id' => $request->filled('delivery_man_id') ? $request['delivery_man_id'] : null,
             'customer_id' => $request['customer_id'],
             'seller_id' => $vendorId,
             'seller_is' => $vendorIs,
@@ -629,12 +636,47 @@ class OrderController extends BaseController
     public function generateInvoice(string|int $id, OrderInvoicePdfService $orderInvoicePdfService)
     {
         $order = $this->orderRepo->getFirstWhere(params: ['id' => $id], relations: ['seller', 'shipping', 'details.invoiceProductNameTranslation']);
+        $this->ensureCompanyWebLogoPng();
+        $mpdfView = PdfView::make('admin-views.order.invoice', $orderInvoicePdfService->getInvoiceViewData(order: $order));
+        $this->generatePdf(view: $mpdfView, filePrefix: 'order_invoice_', filePostfix: $order['id'], pdfType: 'invoice');
+    }
+
+    /**
+     * Download one combined PDF holding the invoice of every selected order.
+     */
+    public function generateInvoices(Request $request, OrderInvoicePdfService $orderInvoicePdfService): \Illuminate\Http\Response
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $orders = $this->orderRepo->getListWhereIn(
+            orderBy: ['id' => 'asc'],
+            whereIn: ['id' => $validated['ids']],
+            relations: ['seller', 'shipping', 'details.invoiceProductNameTranslation'],
+            dataLimit: 'all'
+        );
+        abort_if($orders->isEmpty(), 404);
+
+        $this->ensureCompanyWebLogoPng();
+
+        return response(
+            $orderInvoicePdfService->renderInvoicesPdf(orders: $orders),
+            200,
+            [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="order_invoices.pdf"',
+            ]
+        );
+    }
+
+    private function ensureCompanyWebLogoPng(): void
+    {
         if (is_null(getWebConfig(name: 'company_web_logo_png'))) {
             $logo = $this->businessSettingRepo->getFirstWhere(params: ['type' => 'company_web_logo'])?->value ?? '';
             $this->businessSettingRepo->updateOrInsert(type: 'company_web_logo_png', value: is_array($logo) ? json_encode($logo) : $logo);
         }
-        $mpdfView = PdfView::make('admin-views.order.invoice', $orderInvoicePdfService->getInvoiceViewData(order: $order));
-        $this->generatePdf(view: $mpdfView, filePrefix: 'order_invoice_', filePostfix: $order['id'], pdfType: 'invoice');
     }
 
     public function printReceipt(string|int $id): View

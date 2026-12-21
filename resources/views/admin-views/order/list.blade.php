@@ -198,6 +198,11 @@
                                 <i class="fi fi-sr-inbox-in"></i>
                                 <span class="fs-12">{{ translate('export') }}</span>
                             </a>
+                            <button type="button" id="print-selected-invoices" class="btn btn-outline-primary" disabled>
+                                <i class="fi fi-sr-file-pdf"></i>
+                                <span class="fs-12">{{ translate('print_Selected_Invoices') }}</span>
+                                <span id="selected-invoices-count" class="badge bg-primary ms-1 d-none">0</span>
+                            </button>
                             <div class="position-relative">
                                 @if((request('delivery_man_id') || $from || $to || $filter || $searchValue || $vendorId || $customerId || $dateType || request('postponed') || request('governorates')))
                                     <div
@@ -216,6 +221,10 @@
                         <table class="table table-hover table-borderless">
                             <thead class="text-capitalize">
                             <tr>
+                                <th class="text-center">
+                                    <input class="form-check-input checkbox--input m-0 cursor-pointer" type="checkbox"
+                                           id="select-all-orders" title="{{ translate('select_All') }}">
+                                </th>
                                 <th>{{ translate('SL') }}</th>
                                 <th>{{ translate('order_ID') }}</th>
                                 <th class="text-capitalize">{{ translate('order_date') }}</th>
@@ -235,6 +244,11 @@
                             @foreach ($orders as $key => $order)
 
                                 <tr class="status-{{ $order['order_status'] }} class-all">
+                                    <td class="text-center">
+                                        <input class="form-check-input checkbox--input m-0 cursor-pointer order-select-checkbox"
+                                               type="checkbox" value="{{ $order['id'] }}"
+                                               aria-label="{{ translate('select_order') }} {{ $order['id'] }}">
+                                    </td>
                                     <td class="">
                                         {{ $orders->firstItem() + $key }}
                                     </td>
@@ -446,6 +460,10 @@
     <span id="message-date-range-text" data-text="{{ translate('invalid_date_range') }}"></span>
     <span id="js-data-example-ajax-url" data-url="{{ route('admin.orders.customers') }}"></span>
 
+    <form id="bulk-invoice-form" method="POST" action="{{ route('admin.orders.generate-invoices') }}" class="d-none">
+        @csrf
+    </form>
+
     @include('admin-views.order.partials._filter-offcanvas')
 
     @if($orders->isNotEmpty())
@@ -457,4 +475,69 @@
 
 @push('script')
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js') }}"></script>
+    <script>
+        "use strict";
+        (function () {
+            const selectAll = document.getElementById('select-all-orders');
+            const printButton = document.getElementById('print-selected-invoices');
+            const countBadge = document.getElementById('selected-invoices-count');
+            const bulkForm = document.getElementById('bulk-invoice-form');
+
+            if (!printButton || !bulkForm) {
+                return;
+            }
+
+            const rowCheckboxes = () => Array.prototype.slice.call(document.querySelectorAll('.order-select-checkbox'));
+            const checkedCheckboxes = () => rowCheckboxes().filter((checkbox) => checkbox.checked);
+
+            function refreshState() {
+                const boxes = rowCheckboxes();
+                const checked = checkedCheckboxes();
+                const count = checked.length;
+
+                printButton.disabled = count === 0;
+                countBadge.textContent = count;
+                countBadge.classList.toggle('d-none', count === 0);
+
+                if (selectAll) {
+                    selectAll.checked = boxes.length > 0 && count === boxes.length;
+                    selectAll.indeterminate = count > 0 && count < boxes.length;
+                }
+            }
+
+            if (selectAll) {
+                selectAll.addEventListener('change', function () {
+                    rowCheckboxes().forEach((checkbox) => {
+                        checkbox.checked = selectAll.checked;
+                    });
+                    refreshState();
+                });
+            }
+
+            document.addEventListener('change', function (event) {
+                if (event.target && event.target.classList.contains('order-select-checkbox')) {
+                    refreshState();
+                }
+            });
+
+            printButton.addEventListener('click', function () {
+                const checked = checkedCheckboxes();
+                if (checked.length === 0) {
+                    return;
+                }
+
+                bulkForm.querySelectorAll('input[name="ids[]"]').forEach((input) => input.remove());
+                checked.forEach((checkbox) => {
+                    const hiddenInput = document.createElement('input');
+                    hiddenInput.type = 'hidden';
+                    hiddenInput.name = 'ids[]';
+                    hiddenInput.value = checkbox.value;
+                    bulkForm.appendChild(hiddenInput);
+                });
+                bulkForm.submit();
+            });
+
+            refreshState();
+        })();
+    </script>
 @endpush

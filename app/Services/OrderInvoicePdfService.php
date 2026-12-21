@@ -40,13 +40,40 @@ class OrderInvoicePdfService
      */
     public function renderInvoicePdf(Order $order): string
     {
+        $mpdf = $this->makeInvoiceMpdf();
+        $mpdf->WriteHTML(View::make('admin-views.order.invoice', $this->getInvoiceViewData(order: $order))->render());
+
+        return $mpdf->Output('', Destination::STRING_RETURN);
+    }
+
+    /**
+     * One combined PDF: each order's invoice starts on its own page.
+     *
+     * @param iterable<Order> $orders
+     */
+    public function renderInvoicesPdf(iterable $orders): string
+    {
+        $mpdf = $this->makeInvoiceMpdf();
+        $isFirst = true;
+        foreach ($orders as $order) {
+            if (!$isFirst) {
+                $mpdf->AddPage();
+            }
+            $mpdf->WriteHTML(View::make('admin-views.order.invoice', $this->getInvoiceViewData(order: $order))->render());
+            $isFirst = false;
+        }
+
+        return $mpdf->Output('', Destination::STRING_RETURN);
+    }
+
+    private function makeInvoiceMpdf(): Mpdf
+    {
         $mpdf = new Mpdf(['default_font' => 'FreeSerif', 'mode' => 'utf-8', 'format' => [190, 250], 'autoLangToFont' => true, 'tempDir' => storage_path('app/mpdf')]);
         $mpdf->autoScriptToLang = true;
         $mpdf->autoLangToFont = true;
         $mpdf->SetHTMLFooter(self::footerHtml(requestFrom: 'admin'));
-        $mpdf->WriteHTML(View::make('admin-views.order.invoice', $this->getInvoiceViewData(order: $order))->render());
 
-        return $mpdf->Output('', Destination::STRING_RETURN);
+        return $mpdf;
     }
 
     public function getInvoiceFileName(Order $order): string
