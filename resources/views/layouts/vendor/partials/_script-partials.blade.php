@@ -197,8 +197,12 @@
         $('#get-initial-data-for-panel-time').data('value'),
         10
     );
+    // Only poll while the tab is actually on screen; a background dashboard tab should not keep hitting
+    // real-time-activities every 15s on the single-core server.
     setInterval(function () {
-        getInitialDataForPanel();
+        if (document.visibilityState === 'visible') {
+            getInitialDataForPanel();
+        }
     }, getInitialDataForPanelTime);
 </script>
 
