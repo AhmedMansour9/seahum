@@ -329,6 +329,74 @@ class WarehouseOrderService
     }
 
     /**
+     * Confirmed orders the warehouse can pack right now, oldest first: every line is a known product (EasyOrders items linked)
+     * and the order's branch still has enough of each, after what the orders already being packed there hold.
+     *
+     * @return array<int, int> Order ids.
+     */
+    public function getConfirmedOrderIdsInStock(): array
+    {
+        $mainWarehouseId = $this->warehouseStockService->getMainWarehouse()?->id;
+        $awaitingOrders = Order::whereIn('order_status', self::AWAITING_DISPATCH_STATUSES)
+            ->whereNotIn('id', WarehouseOrderDispatch::whereIn('status', [WarehouseDispatchStatus::Dispatched, WarehouseDispatchStatus::ReturnPending])->select('order_id'))
+            ->orderBy('id')
+            ->get(['id', 'order_status', 'delivery_man_id']);
+        if (!$mainWarehouseId || !$awaitingOrders->contains('order_status', 'confirmed')) {
+            return [];
+        }
+
+        $orderLines = OrderDetail::without('storage')->whereIn('order_id', $awaitingOrders->pluck('id'))->get(['order_id', 'product_id', 'qty', 'product_details', 'variant']);
+        $productLinesByOrder = $this->warehouseEasyOrdersLinkService->toProductLines(orderLines: $orderLines)->groupBy('order_id');
+        $orderLineCounts = $orderLines->countBy('order_id');
+        $componentsByProduct = $this->warehouseProductComponentService->getComponentsByProduct(
+            productIds: $productLinesByOrder->flatten(1)->pluck('product_id')->unique()->all(),
+        );
+        $neededQuantitiesByOrder = $productLinesByOrder->map(fn (Collection $lines) => array_filter(
+            $this->warehouseProductComponentService->expandToWarehouseQuantities(
+                orderedQuantities: $lines->groupBy('product_id')->map(fn (Collection $productLines) => round((float)$productLines->sum('qty'), 3))->all(),
+                componentsByProduct: $componentsByProduct,
+            ),
+            fn (float $quantity) => $quantity > 0,
+        ));
+
+        $warehouseIdByDeliveryMan = DeliveryMan::whereIn('id', $awaitingOrders->pluck('delivery_man_id')->filter()->unique())->pluck('warehouse_id', 'id');
+        $getOrderWarehouseId = fn (Order $order) => (int)($warehouseIdByDeliveryMan[$order->delivery_man_id] ?? $mainWarehouseId);
+        $remainingQuantities = WarehouseStock::whereIn('warehouse_id', $awaitingOrders->map($getOrderWarehouseId)->unique())
+            ->get(['warehouse_id', 'product_id', 'quantity'])
+            ->mapWithKeys(fn (WarehouseStock $stock) => [$stock->warehouse_id . '-' . $stock->product_id => (float)$stock->quantity])
+            ->all();
+
+        $takeOutOfRemaining = function (int $warehouseId, array $neededQuantities) use (&$remainingQuantities): void {
+            foreach ($neededQuantities as $productId => $quantity) {
+                $stockKey = $warehouseId . '-' . $productId;
+                $remainingQuantities[$stockKey] = round(($remainingQuantities[$stockKey] ?? 0) - $quantity, 3);
+            }
+        };
+        foreach ($awaitingOrders->where('order_status', 'processing') as $packingOrder) {
+            $takeOutOfRemaining($getOrderWarehouseId($packingOrder), $neededQuantitiesByOrder->get($packingOrder->id, []));
+        }
+
+        $orderIdsInStock = [];
+        foreach ($awaitingOrders->where('order_status', 'confirmed') as $confirmedOrder) {
+            $neededQuantities = $neededQuantitiesByOrder->get($confirmedOrder->id, []);
+            $hasEveryLineKnown = $productLinesByOrder->get($confirmedOrder->id, collect())->count() === ($orderLineCounts[$confirmedOrder->id] ?? 0);
+            if (empty($neededQuantities) || !$hasEveryLineKnown) {
+                continue;
+            }
+            $warehouseId = $getOrderWarehouseId($confirmedOrder);
+            $isInStock = collect($neededQuantities)->every(
+                fn (float $quantity, int $productId) => ($remainingQuantities[$warehouseId . '-' . $productId] ?? 0) >= $quantity,
+            );
+            if ($isInStock) {
+                $takeOutOfRemaining($warehouseId, $neededQuantities);
+                $orderIdsInStock[] = $confirmedOrder->id;
+            }
+        }
+
+        return $orderIdsInStock;
+    }
+
+    /**
      * What each delivery man holds now: orders out for delivery, and canceled or returned orders whose goods he still has to bring back.
      *
      * @return Collection<int, array{delivery_man: ?DeliveryMan, warehouse: ?Warehouse, out_orders: Collection<int, int>, return_orders: Collection<int, int>, items: Collection<int, array{product_id: int, product: ?Product, out: float, to_return: float}>}>
