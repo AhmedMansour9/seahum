@@ -684,11 +684,39 @@ class OrderController extends BaseController
         $order = $this->orderRepo->getFirstWhere(params: ['id' => $id], relations: ['deliveryMan', 'customer', 'details.invoiceProductNameTranslation']);
         abort_if(is_null($order), 404);
 
+        return $this->getReceiptsView(orders: new Collection([$order]));
+    }
+
+    /**
+     * The selected orders as the same thermal receipts printed for one order, one receipt per page.
+     */
+    public function printReceipts(Request $request): View
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $orders = $this->orderRepo->getListWhereIn(
+            orderBy: ['id' => 'asc'],
+            whereIn: ['id' => $validated['ids']],
+            relations: ['deliveryMan', 'customer', 'details.invoiceProductNameTranslation'],
+            dataLimit: 'all'
+        );
+        abort_if($orders->isEmpty(), 404);
+
+        return $this->getReceiptsView(orders: $orders);
+    }
+
+    private function getReceiptsView(Collection $orders): View
+    {
         return view('admin-views.order.print-receipt', [
-            'order' => $order,
+            'receipts' => $orders->map(fn ($order) => [
+                'order' => $order,
+                'priceSummary' => OrderManager::getOrderTotalPriceSummary(order: $order),
+            ])->all(),
             'companyName' => getWebConfig(name: 'company_name'),
             'companyPhone' => getWebConfig(name: 'company_phone'),
-            'priceSummary' => OrderManager::getOrderTotalPriceSummary(order: $order),
         ]);
     }
 

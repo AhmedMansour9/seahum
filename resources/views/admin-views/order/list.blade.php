@@ -460,7 +460,7 @@
     <span id="message-date-range-text" data-text="{{ translate('invalid_date_range') }}"></span>
     <span id="js-data-example-ajax-url" data-url="{{ route('admin.orders.customers') }}"></span>
 
-    <form id="bulk-invoice-form" method="POST" action="{{ route('admin.orders.generate-invoices') }}" class="d-none">
+    <form id="bulk-invoice-form" method="POST" action="{{ route('admin.orders.print-receipts') }}" target="_blank" class="d-none">
         @csrf
     </form>
 
@@ -534,34 +534,8 @@
                     hiddenInput.value = checkbox.value;
                     bulkForm.appendChild(hiddenInput);
                 });
-                printInvoices();
+                bulkForm.submit();
             });
-
-            function printInvoices() {
-                printButton.disabled = true;
-                fetch(bulkForm.action, {method: 'POST', body: new FormData(bulkForm)})
-                    .then((response) => {
-                        if (!response.ok) {
-                            throw new Error(response.statusText);
-                        }
-                        return response.blob();
-                    })
-                    .then((pdf) => {
-                        const previousFrame = document.getElementById('bulk-invoice-print-frame');
-                        if (previousFrame) {
-                            URL.revokeObjectURL(previousFrame.src);
-                            previousFrame.remove();
-                        }
-                        const printFrame = document.createElement('iframe');
-                        printFrame.id = 'bulk-invoice-print-frame';
-                        printFrame.style.cssText = 'position: fixed; inset-inline-end: 0; bottom: 0; width: 0; height: 0; border: 0;';
-                        printFrame.onload = () => printFrame.contentWindow.print();
-                        printFrame.src = URL.createObjectURL(pdf);
-                        document.body.appendChild(printFrame);
-                    })
-                    .catch(() => bulkForm.submit())
-                    .finally(refreshState);
-            }
 
             refreshState();
         })();

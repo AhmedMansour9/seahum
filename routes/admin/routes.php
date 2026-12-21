@@ -267,6 +267,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::get('generate-invoice/{id}', 'generateInvoice')->name('generate-invoice')->withoutMiddleware(['module:orders']);
             Route::post('generate-invoices', 'generateInvoices')->name('generate-invoices')->withoutMiddleware(['module:orders']);
             Route::get('print-receipt/{id}', 'printReceipt')->name('print-receipt')->withoutMiddleware(['module:orders']);
+            Route::post('print-receipts', 'printReceipts')->name('print-receipts')->withoutMiddleware(['module:orders']);
             Route::get('details/{id}', 'getView')->name('details');
             Route::post('address-update', 'updateAddress')->name('address-update'); // update address from order details
             Route::post('update-deliver-info', 'updateDeliverInfo')->name('update-deliver-info');

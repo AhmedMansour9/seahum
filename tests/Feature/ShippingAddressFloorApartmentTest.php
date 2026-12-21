@@ -114,7 +114,7 @@ class ShippingAddressFloorApartmentTest extends TestCase
             'app/Services/DeliveryManOrderDisplayService.php',
             'app/Services/DeliveryAppStaffService.php',
             'resources/views/admin-views/order/invoice.blade.php',
-            'resources/views/admin-views/order/print-receipt.blade.php',
+            'resources/views/admin-views/order/partials/_receipt.blade.php',
             'resources/themes/default/web-views/seafood/partials/_order-address.blade.php',
             'resources/themes/default/web-views/seafood/partials/_checkout-address-fields.blade.php',
         ] as $file) {

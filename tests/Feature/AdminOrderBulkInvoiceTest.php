@@ -124,6 +124,40 @@ class AdminOrderBulkInvoiceTest extends TestCase
         $this->assertSame([$firstId, $secondId], $capturedOrderIds);
     }
 
+    public function test_bulk_print_shows_the_selected_orders_as_the_same_receipts_printed_for_one_order(): void
+    {
+        foreach (['customer_id', 'order_source', 'external_order_id', 'payment_method', 'order_note', 'shipping_address_data', 'extra_discount_type', 'tax_model'] as $column) {
+            Schema::table('orders', fn (Blueprint $table) => $table->text($column)->nullable());
+        }
+        foreach (['shipping_cost', 'extra_discount', 'discount_amount', 'refer_and_earn_discount', 'is_shipping_free', 'total_tax_amount', 'edit_due_amount', 'edit_return_amount', 'paid_amount'] as $column) {
+            Schema::table('orders', fn (Blueprint $table) => $table->decimal($column)->default(0));
+        }
+        Schema::create('delivery_men', fn (Blueprint $table) => $table->id());
+        Schema::create('currencies', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('symbol');
+            $table->string('code');
+            $table->decimal('exchange_rate')->default(1);
+            $table->boolean('status')->default(1);
+            $table->timestamps();
+        });
+        $currencyId = DB::table('currencies')->insertGetId(['name' => 'Egyptian Pound', 'symbol' => 'EGP', 'code' => 'EGP']);
+        DB::table('business_settings')->insert(['type' => 'system_default_currency', 'value' => $currencyId]);
+        $firstId = $this->createOrder();
+        $secondId = $this->createOrder();
+        $this->createOrder();
+        DB::table('orders')->where('id', $firstId)->update(['shipping_address_data' => json_encode(['contact_person_name' => 'Mona Ali', 'phone' => '01111111111'])]);
+
+        $response = $this->withoutMiddleware(ActivationCheckMiddleware::class)
+            ->actingAs($this->createAdmin(), 'admin')
+            ->post(route('admin.orders.print-receipts'), ['ids' => [$secondId, $firstId]]);
+
+        $response->assertOk()->assertViewIs('admin-views.order.print-receipt')->assertSee('Mona Ali');
+        $this->assertSame([$firstId, $secondId], collect($response->viewData('receipts'))->pluck('order.id')->all());
+        $this->assertSame(2, substr_count($response->getContent(), 'class="receipt"'));
+    }
+
     public function test_bulk_invoice_needs_at_least_one_order(): void
     {
         $this->withoutMiddleware(ActivationCheckMiddleware::class)
