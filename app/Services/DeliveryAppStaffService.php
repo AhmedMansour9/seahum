@@ -445,7 +445,44 @@ class DeliveryAppStaffService
             'unassigned_open_orders' => (int)Order::where('order_type', 'default_type')->whereIn('order_status', self::OPEN_ORDER_STATUSES)->whereNull('delivery_man_id')->count(),
             'online_delivery_men' => (int)DeliveryMan::where(['seller_id' => 0, 'is_online' => 1, 'app_role' => DeliveryManAppRole::DeliveryMan->value])->count(),
             'cancel_reasons' => $this->getCancelReasonCounts(periodOrders: clone $periodOrders),
+            'delivery_men_cash' => $this->getDeliveryMenCash(deliveredOrders: clone $deliveredOrders),
         ];
+    }
+
+    /**
+     * What each delivery man delivered, split like the sales: cash he collected (still unpaid) and paid online; most cash first.
+     * Orders delivered with no delivery man come as one row with a null id and name, so the rows add up to the sales.
+     *
+     * @param  Builder<Order>  $deliveredOrders
+     * @return array<int, array{id: ?int, name: ?string, image_full_url: mixed, cash_amount: float, cash_orders_count: int, online_amount: float, online_orders_count: int}>
+     */
+    private function getDeliveryMenCash(Builder $deliveredOrders): array
+    {
+        $totals = $deliveredOrders
+            ->selectRaw("delivery_man_id, payment_status = 'paid' as is_paid, count(*) as orders_count, sum(" . self::ORDER_TOTAL_EXPRESSION . ') as amount', [OrderSource::EasyOrders->value])
+            ->groupByRaw("delivery_man_id, payment_status = 'paid'")
+            ->toBase()
+            ->get();
+        $deliveryMen = DeliveryMan::whereIn('id', $totals->pluck('delivery_man_id')->filter())->get()->keyBy('id');
+
+        return $totals->groupBy(fn ($row) => $deliveryMen->has($row->delivery_man_id) ? $row->delivery_man_id : 0)
+            ->map(function (Collection $rows, int $deliveryManId) use ($deliveryMen): array {
+                $deliveryMan = $deliveryMen->get($deliveryManId);
+                [$online, $cash] = $rows->partition(fn ($row) => (int)$row->is_paid === 1);
+
+                return [
+                    'id' => $deliveryMan?->id,
+                    'name' => $deliveryMan ? trim($deliveryMan['f_name'] . ' ' . $deliveryMan['l_name']) : null,
+                    'image_full_url' => $deliveryMan?->image_full_url,
+                    'cash_amount' => (float)$cash->sum('amount'),
+                    'cash_orders_count' => (int)$cash->sum('orders_count'),
+                    'online_amount' => (float)$online->sum('amount'),
+                    'online_orders_count' => (int)$online->sum('orders_count'),
+                ];
+            })
+            ->sortByDesc('cash_amount')
+            ->values()
+            ->all();
     }
 
     /**
