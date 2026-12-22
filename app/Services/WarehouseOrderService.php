@@ -132,7 +132,7 @@ class WarehouseOrderService
                 ['order_id' => $orderId],
                 ['warehouse_id' => $warehouse->id, 'status' => WarehouseDispatchStatus::Dispatched, 'resolved_by' => null, 'resolved_at' => null],
             );
-        });
+        }, attempts: 3);
     }
 
     /**

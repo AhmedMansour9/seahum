@@ -9881,4 +9881,12 @@ ____________________________________________________on_search_engines_and_see_th
 	"select_All" => "تحديد الكل",
 	"select_order" => "تحديد الطلب",
 	"Discount_cannot_be_more_than_the_products_total" => "الخصم ميزيدش عن سعر المنتجات",
+	"count_not_saved_some_products_moved_while_counting" => "الجرد ما اتحفظش: فيه منتجات اتحركت وإنت بتعد. عدّها تاني، وباقي اللي كتبته موجود.",
+	"products_not_counted_yet" => "منتجات لسه ما اتعدتش:",
+	"count_goods_packed_for_orders_that_have_not_left_yet_too" => "البضاعة المتجهزة لأوردرات لسه ما خرجتش مع المندوب عدّها كمان.",
+	"only_not_counted_yet" => "اللي لسه ما اتعدش بس",
+	"your_unsaved_count_was_restored" => "رجّعنا اللي كتبته قبل كده وما حفظتوش.",
+	"start_over" => "ابدأ من الأول",
+	"clear_everything_written_in_this_count" => "نمسح كل اللي اتكتب في الجرد ده؟",
+	"moved_while_counting_count_it_again" => "اتحرك وإنت بتعد، عدّه تاني",
 ];

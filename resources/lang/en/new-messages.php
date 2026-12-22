@@ -3159,4 +3159,12 @@ ____________________________________________________on_search_engines_and_see_th
 	"delivery_app" => "Delivery app",
 	"Minimum_Order_Amount_Requirement_Completed" => "Minimum Order Amount Requirement Completed",
 	"Order_Edit_Successfully" => "Order Edit Successfully",
+	"count_not_saved_some_products_moved_while_counting" => "The count was not saved: some products moved while you were counting. Count them again, everything else you wrote is kept.",
+	"products_not_counted_yet" => "Products not counted yet:",
+	"count_goods_packed_for_orders_that_have_not_left_yet_too" => "Goods packed for orders that have not left yet count too.",
+	"only_not_counted_yet" => "Only not counted yet",
+	"your_unsaved_count_was_restored" => "What you wrote before and did not save is back.",
+	"start_over" => "Start over",
+	"clear_everything_written_in_this_count" => "Clear everything written in this count?",
+	"moved_while_counting_count_it_again" => "Moved while you were counting, count it again",
 ];

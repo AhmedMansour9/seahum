@@ -67,6 +67,46 @@ class WarehouseFullCountTest extends TestCase
         $this->assertSame(4.0, $this->stockOf(productId: $shrimp));
     }
 
+    public function test_a_count_with_a_product_that_moved_after_the_sheet_was_opened_saves_nothing_and_names_it(): void
+    {
+        $shrimp = $this->createProduct('Shrimp');
+        $squid = $this->createProduct('Squid');
+        $this->setStock(productId: $shrimp, quantity: 10);
+        $this->setStock(productId: $squid, quantity: 3);
+        $sheetMovementId = app(WarehouseStockService::class)->getLastMovementId();
+        $this->changeOrderStatus(order: $this->createOrder(lines: [[$shrimp, 2]]), status: 'out_for_delivery');
+        $this->actingAs($this->createAdmin(adminRoleId: 2, moduleAccess: ['warehouse']), 'admin');
+
+        $this->post(route('admin.warehouse.full-count.save'), [
+            'warehouse_id' => $this->mainWarehouse()->id,
+            'sheet_movement_id' => $sheetMovementId,
+            'counts' => [$shrimp => '10', $squid => '5'],
+        ])
+            ->assertRedirect(route('admin.warehouse.full-count', ['warehouse_id' => $this->mainWarehouse()->id]))
+            ->assertSessionHas('outdated_count', ['product_ids' => [$shrimp], 'last_movement_id' => WarehouseStockMovement::max('id')]);
+
+        $this->assertSame([8.0, 3.0], [$this->stockOf(productId: $shrimp), $this->stockOf(productId: $squid)]);
+    }
+
+    public function test_a_movement_of_another_product_or_branch_does_not_stop_the_count(): void
+    {
+        $shrimp = $this->createProduct('Shrimp');
+        $squid = $this->createProduct('Squid');
+        $branch = $this->createBranch(name: 'Nasr City');
+        $sheetMovementId = app(WarehouseStockService::class)->getLastMovementId();
+        $this->setStock(productId: $squid, quantity: 3);
+        app(WarehouseStockService::class)->applyMovement(warehouseId: $branch->id, productId: $shrimp, type: WarehouseMovementType::StockIn, quantityChange: 4);
+        $this->actingAs($this->createAdmin(adminRoleId: 2, moduleAccess: ['warehouse']), 'admin');
+
+        $this->post(route('admin.warehouse.full-count.save'), [
+            'warehouse_id' => $this->mainWarehouse()->id,
+            'sheet_movement_id' => $sheetMovementId,
+            'counts' => [$shrimp => '6'],
+        ])->assertSessionHas('saved_count_warehouse_id', $this->mainWarehouse()->id);
+
+        $this->assertSame([6.0, 4.0], [$this->stockOf(productId: $shrimp), $this->stockOf(productId: $shrimp, warehouse: $branch)]);
+    }
+
     public function test_the_count_sheet_lists_every_warehouse_product_on_one_page(): void
     {
         foreach (range(1, 30) as $productNumber) {

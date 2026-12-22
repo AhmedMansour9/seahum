@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\Warehouse\WarehouseMovementType;
 use App\Enums\Warehouse\WarehouseUnit;
+use App\Exceptions\WarehouseCountOutdatedException;
 use App\Models\Product;
 use App\Models\Warehouse;
 use App\Models\WarehouseProductComponent;
@@ -51,15 +52,25 @@ class WarehouseStockService
         return $this->getStockListQuery(warehouse: $warehouse)->get();
     }
 
+    public function getLastMovementId(): int
+    {
+        return (int)WarehouseStockMovement::max('id');
+    }
+
     /**
      * Sets every counted product to what was counted, in one go; products left out or already right are not touched.
      *
      * @param array<int, float> $countedQuantities Product id => counted quantity.
+     * @param int|null $sheetMovementId The last movement when the count sheet was opened; null skips the check.
      * @return int How many products changed.
+     * @throws WarehouseCountOutdatedException When a counted product moved after the sheet was opened; nothing is saved.
      */
-    public function recordFullCount(Warehouse $warehouse, array $countedQuantities, ?string $note, ?int $adminId): int
+    public function recordFullCount(Warehouse $warehouse, array $countedQuantities, ?string $note, ?int $adminId, ?int $sheetMovementId = null): int
     {
-        return DB::transaction(function () use ($warehouse, $countedQuantities, $note, $adminId) {
+        return DB::transaction(function () use ($warehouse, $countedQuantities, $note, $adminId, $sheetMovementId) {
+            if ($sheetMovementId !== null) {
+                $this->ensureCountIsCurrent(warehouse: $warehouse, productIds: array_keys($countedQuantities), sheetMovementId: $sheetMovementId);
+            }
             $changedProducts = 0;
             foreach ($countedQuantities as $productId => $countedQuantity) {
                 $stock = $this->getLockedStock(warehouseId: $warehouse->id, productId: (int)$productId);
@@ -70,7 +81,27 @@ class WarehouseStockService
                 $changedProducts++;
             }
             return $changedProducts;
-        });
+        }, attempts: 3);
+    }
+
+    /**
+     * The stock rows are locked first, so no order can take from them between this check and the save.
+     *
+     * @param array<int, int> $productIds
+     */
+    private function ensureCountIsCurrent(Warehouse $warehouse, array $productIds, int $sheetMovementId): void
+    {
+        WarehouseStock::where('warehouse_id', $warehouse->id)->whereIn('product_id', $productIds)->orderBy('product_id')->lockForUpdate()->get(['id']);
+        $lastMovementId = $this->getLastMovementId();
+        $movedProductIds = WarehouseStockMovement::where('warehouse_id', $warehouse->id)
+            ->whereIn('product_id', $productIds)
+            ->where('id', '>', $sheetMovementId)
+            ->distinct()
+            ->pluck('product_id')
+            ->all();
+        if ($movedProductIds) {
+            throw new WarehouseCountOutdatedException(productIds: $movedProductIds, lastMovementId: $lastMovementId);
+        }
     }
 
     /**
