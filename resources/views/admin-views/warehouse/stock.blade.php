@@ -362,4 +362,10 @@
             });
         })();
     </script>
+    @if(session('saved_count_warehouse_id'))
+        <script>
+            'use strict';
+            localStorage.removeItem('warehouse-count-{{ auth('admin')->id() }}-{{ session('saved_count_warehouse_id') }}');
+        </script>
+    @endif
 @endpush

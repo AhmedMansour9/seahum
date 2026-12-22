@@ -14,7 +14,7 @@
             <div class="card-body d-flex flex-column gap-20">
                 <div>
                     <h3 class="mb-1">{{ translate('returns_to_confirm') }}</h3>
-                    <p class="mb-0 fs-12">{{ translate('these_orders_left_the_warehouse_then_were_canceled_or_returned_confirm_whether_the_goods_came_back') }}</p>
+                    <p class="mb-0 fs-12">{{ translate('these_orders_left_the_warehouse_then_were_canceled_returned_or_postponed_confirm_whether_the_goods_came_back') }}</p>
                     <p class="mb-0 fs-12">{{ translate('if_only_part_came_back_change_the_quantity_the_rest_counts_as_lost') }}</p>
                 </div>
 

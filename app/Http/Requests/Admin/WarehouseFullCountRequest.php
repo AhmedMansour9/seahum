@@ -9,6 +9,7 @@ use Illuminate\Foundation\Http\FormRequest;
  *
  * @property int $warehouse_id
  * @property array<int|string, string|null> $counts
+ * @property int|null $sheet_movement_id
  * @property string|null $note
  */
 class WarehouseFullCountRequest extends FormRequest
@@ -24,6 +25,7 @@ class WarehouseFullCountRequest extends FormRequest
             'warehouse_id' => 'required|integer|exists:warehouses,id',
             'counts' => 'required|array',
             'counts.*' => 'nullable|numeric|min:0|max:99999',
+            'sheet_movement_id' => 'nullable|integer|min:0',
             'note' => 'nullable|string|max:255',
         ];
     }
