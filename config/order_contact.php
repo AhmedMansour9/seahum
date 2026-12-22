@@ -22,4 +22,28 @@ return [
         'اشترى من مكان تاني',
         'رفض الاستلام مع المندوب',
     ],
+
+    /*
+     * Ready answers of the delivery man on his own orders. The cancel reasons are the ones above that he can
+     * meet at the door, so the stats count them together.
+     */
+    'delivery_man' => [
+        'postpone_reasons' => [
+            'مش في البيت',
+            'مردش عليا',
+            'طلب ميعاد تاني',
+            'الفلوس مش جاهزة',
+        ],
+        'cancel_reasons' => [
+            'رفض الاستلام مع المندوب',
+            'العميل غيّر رأيه',
+            'التوصيل اتأخر عليه',
+            'مردش خالص أو الرقم غلط',
+        ],
+        'note_phrases' => [
+            'العنوان محتاج توضيح',
+            'كلّمه قبل ما توصل',
+            'سيبه مع البواب',
+        ],
+    ],
 ];

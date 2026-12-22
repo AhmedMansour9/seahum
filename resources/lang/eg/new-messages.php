@@ -9344,7 +9344,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"preparing_for_shipment" => "Preparing for shipment",
 	"order_returned" => "Order returned",
 	"order_failed" => "Order failed",
-	"order_canceled" => "Order canceled",
+	"order_canceled" => "الأوردر اتلغى",
 	"تم_تقديم_الطلب" => "تم تقديم الطلب",
 	"check" => "Check",
 	"تم_تأكيد_الطلب" => "تم تأكيد الطلب",
@@ -9889,4 +9889,9 @@ ____________________________________________________on_search_engines_and_see_th
 	"start_over" => "ابدأ من الأول",
 	"clear_everything_written_in_this_count" => "نمسح كل اللي اتكتب في الجرد ده؟",
 	"moved_while_counting_count_it_again" => "اتحرك وإنت بتعد، عدّه تاني",
+	"order_activity_field_delivery_man_note" => "ملاحظة المندوب",
+	"notes_from_the_delivery_app" => "ملاحظات من أبلكيشن التوصيل",
+	"order_postponed" => "الأوردر اتأجل",
+	"note_saved" => "الملاحظة اتحفظت",
+	"this_order_is_already_finished" => "الأوردر ده خلص، مش هينفع يتغيّر",
 ];

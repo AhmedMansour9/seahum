@@ -121,6 +121,8 @@
                                         </div>
                                     @endif
 
+                                    @include('admin-views.order.partials._delivery-app-notes', ['order' => $order])
+
                                     @if($order['payment_method'] == 'cash_on_delivery' && $order['bring_change_amount'] > 0)
                                         <div
                                             class="bg-success bg-opacity-10 fs-12 px-12 py-10 text-dark rounded d-flex gap-2 align-items-center">

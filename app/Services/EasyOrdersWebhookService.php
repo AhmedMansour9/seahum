@@ -115,9 +115,9 @@ class EasyOrdersWebhookService
         });
     }
 
-    public function updateAdminOrderStatus(string|int $orderId, string $status, string|int $adminId, string $userType = 'admin'): ?Order
+    public function updateAdminOrderStatus(string|int $orderId, string $status, string|int $adminId, string $userType = 'admin', bool $notifyCustomer = true): ?Order
     {
-        return DB::transaction(function () use ($orderId, $status, $adminId, $userType): ?Order {
+        return DB::transaction(function () use ($orderId, $status, $adminId, $userType, $notifyCustomer): ?Order {
             $order = Order::where([
                 'id' => $orderId,
                 'order_source' => OrderSource::EasyOrders->value,
@@ -133,6 +133,7 @@ class EasyOrdersWebhookService
                     status: $status,
                     userType: $userType,
                     userId: $adminId,
+                    notifyCustomer: $notifyCustomer,
                 );
             }
 
@@ -159,7 +160,7 @@ class EasyOrdersWebhookService
         });
     }
 
-    private function applyStatusUpdate(Order $order, string $status, string $userType, string|int $userId): void
+    private function applyStatusUpdate(Order $order, string $status, string $userType, string|int $userId, bool $notifyCustomer = true): void
     {
         $orderData = ['order_status' => $status];
         $orderDetailData = ['delivery_status' => $status];
@@ -178,7 +179,7 @@ class EasyOrdersWebhookService
             'status' => $status,
         ]);
 
-        if ($order['customer_id']) {
+        if ($notifyCustomer && $order['customer_id']) {
             event(new OrderStatusEvent(key: $status, type: 'customer', order: $order));
         }
     }
