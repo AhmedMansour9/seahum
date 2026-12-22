@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Warehouse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\WarehouseReturnRequest;
 use App\Models\WarehouseOrderDispatch;
+use App\Services\OrderExchangeService;
 use App\Services\WarehouseOrderService;
 use App\Services\WarehouseService;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
@@ -17,6 +18,7 @@ class WarehouseOrderController extends Controller
     public function __construct(
         private readonly WarehouseOrderService $warehouseOrderService,
         private readonly WarehouseService      $warehouseService,
+        private readonly OrderExchangeService  $orderExchangeService,
     )
     {
     }
@@ -68,6 +70,7 @@ class WarehouseOrderController extends Controller
     {
         return view('admin-views.warehouse.returns', [
             'pendingReturns' => $this->warehouseOrderService->getPendingReturns(),
+            'pendingExchangeReturns' => $this->orderExchangeService->getPendingReturns(),
             'pendingReturnsCount' => $this->warehouseOrderService->countPendingReturns(),
         ]);
     }
@@ -88,6 +91,28 @@ class WarehouseOrderController extends Controller
     public function markNotReturned(int $id): RedirectResponse
     {
         $isMarked = $this->warehouseOrderService->markNotReturned(dispatch: WarehouseOrderDispatch::findOrFail($id), adminId: auth('admin')->id());
+        $isMarked
+            ? ToastMagic::success(translate('order_goods_marked_as_not_returned'))
+            : ToastMagic::error(translate('this_return_was_already_handled'));
+        return redirect()->route('admin.warehouse.returns');
+    }
+
+    public function confirmExchangeReturn(WarehouseReturnRequest $request, int $id): RedirectResponse
+    {
+        $isConfirmed = $this->orderExchangeService->confirmReturn(
+            exchangeId: $id,
+            adminId: auth('admin')->id(),
+            returnedQuantities: $request->getReturnedQuantities(),
+        );
+        $isConfirmed
+            ? ToastMagic::success(translate('order_goods_returned_to_warehouse'))
+            : ToastMagic::error(translate('this_return_was_already_handled'));
+        return redirect()->route('admin.warehouse.returns');
+    }
+
+    public function markExchangeNotReturned(int $id): RedirectResponse
+    {
+        $isMarked = $this->orderExchangeService->markNotReturned(exchangeId: $id, adminId: auth('admin')->id());
         $isMarked
             ? ToastMagic::success(translate('order_goods_marked_as_not_returned'))
             : ToastMagic::error(translate('this_return_was_already_handled'));

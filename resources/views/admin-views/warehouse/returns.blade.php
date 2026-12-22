@@ -1,7 +1,3 @@
-@php
-    use App\Enums\Warehouse\WarehouseUnit;
-    use App\Models\WarehouseStock;
-@endphp
 @extends('layouts.admin.app')
 
 @section('title', translate('returns_to_confirm'))
@@ -29,6 +25,39 @@
                         </tr>
                         </thead>
                         <tbody>
+                        @foreach($pendingExchangeReturns as $pendingReturn)
+                            @php($exchange = $pendingReturn['exchange'])
+                            <tr>
+                                <td>
+                                    <a class="fw-semibold" href="{{ route('admin.orders.details', ['id' => $exchange->order_id]) }}">#{{ $exchange->order_id }}</a>
+                                    <div class="fs-12 text-body-light">
+                                        {{ translate('exchanged_with_order') }}
+                                        <a href="{{ route('admin.orders.details', ['id' => $exchange->exchange_order_id]) }}">#{{ $exchange->exchange_order_id }}</a>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge badge-warning text-bg-warning">{{ translate('exchange') }}</span>
+                                    <div class="fs-12 text-body-light">{{ translate('the_new_order') }}: {{ translate($exchange->exchangeOrder->order_status) }}</div>
+                                    <div class="fs-12 text-body-light" dir="ltr">{{ $exchange->created_at?->format('Y-m-d h:i A') }}</div>
+                                </td>
+                                <td>
+                                    <div class="fs-12 text-body-light text-wrap mb-2">{{ $exchange->items->map(fn ($item) => $item->quantity . ' × ' . $item->name)->implode('، ') }}</div>
+                                    @include('admin-views.warehouse.partials._return-items', ['items' => $pendingReturn['items'], 'formId' => 'warehouse-exchange-return-' . $exchange->id])
+                                </td>
+                                <td>
+                                    <div class="d-flex justify-content-center gap-2 flex-wrap">
+                                        <form action="{{ route('admin.warehouse.exchange-returns.confirm', ['id' => $exchange->id]) }}" method="post" id="warehouse-exchange-return-{{ $exchange->id }}">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-success text-nowrap">{{ translate('returned_to_warehouse') }}</button>
+                                        </form>
+                                        <form action="{{ route('admin.warehouse.exchange-returns.not-returned', ['id' => $exchange->id]) }}" method="post">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">{{ translate('did_not_come_back') }}</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
                         @foreach($pendingReturns as $pendingReturn)
                             @php($dispatch = $pendingReturn['dispatch'])
                             <tr>
@@ -41,20 +70,7 @@
                                     <div class="fs-12 text-body-light" dir="ltr">{{ $dispatch->updated_at?->format('Y-m-d h:i A') }}</div>
                                 </td>
                                 <td>
-                                    <ul class="list-unstyled mb-0 d-flex flex-column gap-2">
-                                        @foreach($pendingReturn['items'] as $item)
-                                            @php($itemQuantity = WarehouseStock::formatQuantity($item['quantity']))
-                                            <li class="d-flex flex-wrap align-items-center gap-2">
-                                                <span class="text-wrap" style="min-width: 8rem">{{ $item['product']?->localized_name ?? translate('deleted_product') }} — <span dir="ltr">{{ $itemQuantity }}</span> {{ WarehouseUnit::ofProduct($item['product'])->label() }}</span>
-                                                <label class="d-inline-flex align-items-center gap-1 fs-12 text-body-light mb-0">
-                                                    {{ translate('came_back') }}
-                                                    <input type="number" form="warehouse-return-{{ $dispatch->id }}" name="returned[{{ $item['product_id'] }}]"
-                                                           class="form-control form-control-sm text-center" style="width: 5.5rem"
-                                                           min="0" max="{{ $item['quantity'] }}" step="0.001" value="{{ $itemQuantity }}" required>
-                                                </label>
-                                            </li>
-                                        @endforeach
-                                    </ul>
+                                    @include('admin-views.warehouse.partials._return-items', ['items' => $pendingReturn['items'], 'formId' => 'warehouse-return-' . $dispatch->id])
                                 </td>
                                 <td>
                                     <div class="d-flex justify-content-center gap-2 flex-wrap">
@@ -73,7 +89,7 @@
                         </tbody>
                     </table>
                 </div>
-                @if($pendingReturns->isEmpty())
+                @if($pendingReturns->isEmpty() && $pendingExchangeReturns->isEmpty())
                     @include('layouts.admin.partials._empty-state', ['text' => 'no_returns_to_confirm'], ['image' => 'default'])
                 @endif
             </div>

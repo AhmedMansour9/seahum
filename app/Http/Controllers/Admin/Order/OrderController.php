@@ -39,6 +39,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Enums\GlobalConstant;
 use App\Traits\CustomerTrait;
+use App\Services\OrderExchangeService;
 use App\Services\OrderService;
 use App\Events\OrderStatusEvent;
 use App\Traits\FileManagerTrait;
@@ -514,7 +515,7 @@ class OrderController extends BaseController
         return Excel::download(new OrderExport($data), 'Orders.xlsx');
     }
 
-    public function getView(string|int $id, DeliveryCountryCodeService $service, OrderService $orderService): View|RedirectResponse
+    public function getView(string|int $id, DeliveryCountryCodeService $service, OrderService $orderService, OrderExchangeService $orderExchangeService): View|RedirectResponse
     {
         $countryRestrictStatus = getWebConfig(name: 'delivery_country_restriction');
         $zipRestrictStatus = getWebConfig(name: 'delivery_zip_code_area_restriction');
@@ -621,6 +622,10 @@ class OrderController extends BaseController
             ? $this->orderRepo->getListWhereCount(filters: ['customer_id' => $order['customer_id']])
             : $this->orderRepo->getListWhereCount(filters: ['customer_id' => $order['customer_id'], 'order_type' => 'POS']);
 
+        $orderExchanges = $orderExchangeService->getOrderExchanges(orderId: (int)$order['id']);
+        $exchangeableLines = $orderExchangeService->isExchangeable(order: $order) ? $orderExchangeService->getExchangeableLines(order: $order) : collect();
+        $exchangeProductOptions = $exchangeableLines->isNotEmpty() ? $orderExchangeService->getProductOptions() : collect();
+
         $view = $order['order_type'] === 'default_type' ? 'admin-views.order.order-details' : 'admin-views.pos.order.order-details';
 
         return view($view, compact(
@@ -629,7 +634,8 @@ class OrderController extends BaseController
             'countryRestrictStatus', 'zipRestrictStatus', 'countries', 'zipCodes',
             'orderCount', 'isOrderOnlyDigital', 'previousOrder', 'nextOrder',
             'allProductsList', 'isOrderEditable', 'orderProductsSession',
-            'editOrderSummary', 'orderEditPaymentHistory'
+            'editOrderSummary', 'orderEditPaymentHistory',
+            'orderExchanges', 'exchangeableLines', 'exchangeProductOptions'
         ));
     }
 
