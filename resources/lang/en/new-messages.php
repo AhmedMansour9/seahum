@@ -3022,7 +3022,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"shortages_only" => "Shortages only",
 	"stock_count" => "Stock count",
 	"stock_movements" => "Stock movements",
-	"these_orders_left_the_warehouse_then_were_canceled_or_returned_confirm_whether_the_goods_came_back" => "These orders left the warehouse, then were canceled or returned. Confirm whether the goods came back.",
+	"these_orders_left_the_warehouse_then_were_canceled_returned_or_postponed_confirm_whether_the_goods_came_back" => "These orders left the warehouse, then were canceled, returned or postponed (back to packing). Confirm whether the goods came back.",
 	"this_return_was_already_handled" => "This return was already handled",
 	"warehouse" => "Warehouse",
 	"warehouse_added_successfully" => "Warehouse added",

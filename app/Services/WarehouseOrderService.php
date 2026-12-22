@@ -19,13 +19,14 @@ use Throwable;
 /**
  * Links orders to the main warehouse: goods leave it when an order goes out for delivery
  * (or is delivered straight away), and come back only when staff confirm the return
- * of a canceled, returned or failed order.
+ * of an order that was canceled, returned, failed or went back to waiting (a postponed delivery).
  */
 class WarehouseOrderService
 {
     public const DISPATCH_STATUSES = ['out_for_delivery', 'delivered'];
     public const RETURN_STATUSES = ['canceled', 'returned', 'failed'];
     public const AWAITING_DISPATCH_STATUSES = ['confirmed', 'processing'];
+    public const GOODS_BACK_STATUSES = [...self::RETURN_STATUSES, 'pending', ...self::AWAITING_DISPATCH_STATUSES];
 
     public function __construct(
         private readonly WarehouseStockService            $warehouseStockService,
@@ -61,7 +62,7 @@ class WarehouseOrderService
             ->filter(fn (object $order) => $order->order_status !== $newStatus)
             ->pluck('id')
             ->all();
-        if (empty($changedOrderIds) || !in_array($newStatus, [...self::DISPATCH_STATUSES, ...self::RETURN_STATUSES], true)) {
+        if (empty($changedOrderIds) || !in_array($newStatus, [...self::DISPATCH_STATUSES, ...self::GOODS_BACK_STATUSES], true)) {
             return;
         }
 
@@ -81,7 +82,7 @@ class WarehouseOrderService
         if (in_array($status, self::DISPATCH_STATUSES, true)) {
             $this->dispatchOrder(orderId: $orderId, status: $status);
             $this->reconcileDispatchedOrder(orderId: $orderId);
-        } elseif (in_array($status, self::RETURN_STATUSES, true)) {
+        } elseif (in_array($status, self::GOODS_BACK_STATUSES, true)) {
             $this->markReturnPending(orderId: $orderId);
         }
     }

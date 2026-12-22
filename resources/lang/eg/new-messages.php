@@ -9753,7 +9753,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"shortages_only" => "النواقص بس",
 	"stock_count" => "جرد",
 	"stock_movements" => "سجل الحركات",
-	"these_orders_left_the_warehouse_then_were_canceled_or_returned_confirm_whether_the_goods_came_back" => "الأوردرات دي خرجت من المخزن وبعدين اتلغت أو رجعت. أكّد البضاعة رجعت ولا لأ.",
+	"these_orders_left_the_warehouse_then_were_canceled_returned_or_postponed_confirm_whether_the_goods_came_back" => "الأوردرات دي خرجت من المخزن وبعدين اتلغت أو رجعت أو اتأجلت (رجعت تعبئة). أكّد البضاعة رجعت ولا لأ.",
 	"this_return_was_already_handled" => "المرتجع ده اتعمله تأكيد قبل كده",
 	"warehouse" => "المخزن",
 	"warehouse_added_successfully" => "تم إضافة المخزن",

@@ -115,6 +115,43 @@ class WarehouseOrderFlowTest extends TestCase
         $this->assertSame(WarehouseDispatchStatus::Dispatched, WarehouseOrderDispatch::where('order_id', $order->id)->sole()->status);
     }
 
+    public function test_postponed_order_waits_for_its_goods_then_is_packed_and_taken_out_again(): void
+    {
+        $seaBass = $this->createProduct('Sea bass');
+        $this->setStock(productId: $seaBass, quantity: 5);
+        $order = $this->createOrder(lines: [[$seaBass, 2]]);
+        $orderService = app(WarehouseOrderService::class);
+        $this->changeOrderStatus(order: $order, status: 'out_for_delivery');
+
+        $this->changeOrderStatus(order: $order, status: 'processing');
+
+        $this->assertSame(3.0, $this->stockOf(productId: $seaBass));
+        $this->assertSame(1, $orderService->countPendingReturns());
+
+        $orderService->confirmReturn(dispatch: WarehouseOrderDispatch::sole(), adminId: null);
+
+        $this->assertSame(5.0, $this->stockOf(productId: $seaBass));
+        $this->assertSame([$order->id], $orderService->getPackingList(warehouse: $this->mainWarehouse())->pluck('order.id')->all());
+
+        $this->changeOrderStatus(order: $order, status: 'out_for_delivery');
+
+        $this->assertSame(3.0, $this->stockOf(productId: $seaBass));
+    }
+
+    public function test_orders_postponed_before_this_was_followed_are_put_with_the_returns_to_confirm(): void
+    {
+        $seaBass = $this->createProduct('Sea bass');
+        $postponedOrder = $this->createOrder(lines: [[$seaBass, 2]]);
+        $orderOnTheWay = $this->createOrder(lines: [[$seaBass, 1]]);
+        $this->changeOrderStatus(order: $postponedOrder, status: 'out_for_delivery');
+        $this->changeOrderStatus(order: $orderOnTheWay, status: 'out_for_delivery');
+        DB::table('orders')->where('id', $postponedOrder->id)->update(['order_status' => 'processing']);
+
+        (require database_path('migrations/2026_12_23_100000_mark_postponed_orders_as_return_pending.php'))->up();
+
+        $this->assertSame([$postponedOrder->id], WarehouseOrderDispatch::where('status', WarehouseDispatchStatus::ReturnPending)->pluck('order_id')->all());
+    }
+
     public function test_order_sent_out_again_after_its_goods_came_back_is_taken_again(): void
     {
         $seaBass = $this->createProduct('Sea bass');
