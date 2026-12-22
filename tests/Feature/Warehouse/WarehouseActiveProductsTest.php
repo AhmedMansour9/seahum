@@ -3,6 +3,7 @@
 namespace Tests\Feature\Warehouse;
 
 use App\Http\Middleware\ActivationCheckMiddleware;
+use App\Models\WarehouseEasyOrdersLink;
 use App\Services\WarehouseEasyOrdersLinkService;
 use App\Services\WarehouseProductComponentService;
 use App\Services\WarehouseProductCostService;
@@ -47,6 +48,18 @@ class WarehouseActiveProductsTest extends TestCase
         $this->assertEqualsCanonicalizing(array_diff($expectedProducts, [$hiddenOffer]), $costList);
         $this->assertEqualsCanonicalizing(array_diff($expectedProducts, [$hiddenOffer]), $componentOptions);
         $this->assertEqualsCanonicalizing([...array_diff($expectedProducts, [$hiddenOffer]), $salmonOffer], $easyOrdersOptions);
+    }
+
+    public function test_a_hidden_product_an_easy_orders_item_takes_out_is_on_the_count_sheet_before_it_has_stock(): void
+    {
+        $hiddenSalmonSide = $this->createProduct('Salmon side 2 kg');
+        DB::table('products')->where('id', $hiddenSalmonSide)->update(['status' => 0]);
+        $stockService = app(WarehouseStockService::class);
+        $this->assertSame([], $stockService->getCountSheet(warehouse: $this->mainWarehouse())->pluck('id')->all());
+
+        WarehouseEasyOrdersLink::create(['item_key' => 'side', 'item_name' => 'Side 2 kg', 'product_id' => $hiddenSalmonSide, 'quantity' => 1]);
+
+        $this->assertSame([$hiddenSalmonSide], $stockService->getCountSheet(warehouse: $this->mainWarehouse())->pluck('id')->all());
     }
 
     public function test_hidden_offers_leave_the_offer_components_page(): void

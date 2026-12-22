@@ -357,13 +357,14 @@ class Product extends Model
     }
 
     /**
-     * Products the warehouse screens list: active ones, plus hidden ones an offer takes out or that still hold stock.
+     * Products the warehouse screens list: active ones, plus hidden ones an offer or an EasyOrders item takes out or that still hold stock.
      */
     public function scopeShownInWarehouse(Builder $query): Builder
     {
         return $query->where(function (Builder $query) {
             $query->where('products.status', 1)
                 ->orWhereIn('products.id', WarehouseProductComponent::select('component_product_id'))
+                ->orWhereIn('products.id', WarehouseEasyOrdersLink::select('product_id'))
                 ->orWhereIn('products.id', WarehouseStock::where('quantity', '!=', 0)->select('product_id'));
         });
     }
