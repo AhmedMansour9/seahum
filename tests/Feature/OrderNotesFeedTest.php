@@ -112,10 +112,10 @@ class OrderNotesFeedTest extends TestCase
         $this->assertEqualsCanonicalizing(['open since yesterday', 'postponed to today', 'delivered today', 'received today'], $notes);
     }
 
-    #[TestWith([DeliveryManAppRole::Admin, 2])]
-    #[TestWith([DeliveryManAppRole::WarehouseSupervisor, 2])]
+    #[TestWith([DeliveryManAppRole::Admin, 3])]
+    #[TestWith([DeliveryManAppRole::WarehouseSupervisor, 3])]
     #[TestWith([DeliveryManAppRole::CustomerService, 5])]
-    public function test_the_admin_and_warehouse_supervisor_see_only_orders_being_prepared(DeliveryManAppRole $role, int $visibleNotes): void
+    public function test_the_admin_and_warehouse_supervisor_see_only_orders_being_prepared_or_on_their_way(DeliveryManAppRole $role, int $visibleNotes): void
     {
         [, $token] = $this->createAccount($role);
         foreach (['confirmed', 'processing', 'pending', 'out_for_delivery', 'delivered'] as $status) {
@@ -125,6 +125,7 @@ class OrderNotesFeedTest extends TestCase
         $response = $this->getNotes($token)->assertJsonPath('total_size', $visibleNotes)->assertJsonPath('type_counts.customer', $visibleNotes);
         $this->assertContains('confirmed', array_column($response->json('notes'), 'note'));
         $this->assertContains('processing', array_column($response->json('notes'), 'note'));
+        $this->assertContains('out_for_delivery', array_column($response->json('notes'), 'note'));
     }
 
     public function test_notes_are_filtered_by_type_searched_and_paged(): void

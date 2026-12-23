@@ -23,8 +23,8 @@ class OrderNotesFeedService
 {
     public const TYPES = ['customer', 'delivery_man', 'staff', 'change'];
 
-    /** Orders being prepared: the only ones whose notes the admin and the warehouse supervisor follow. */
-    private const PREPARING_ORDER_STATUSES = ['confirmed', 'processing'];
+    /** Orders being prepared or on their way: the only ones whose notes the admin and the warehouse supervisor follow. */
+    private const ACTIVE_ORDER_STATUSES = ['confirmed', 'processing', 'out_for_delivery'];
 
     private const OPEN_ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'out_for_delivery'];
 
@@ -103,7 +103,7 @@ class OrderNotesFeedService
         return Order::query()
             ->where('orders.order_type', 'default_type')
             ->when($role === DeliveryManAppRole::DeliveryMan, fn (Builder $query) => $this->limitToTodayOfDeliveryMan(query: $query, deliveryManId: $viewer['id']))
-            ->when(in_array($role, [DeliveryManAppRole::Admin, DeliveryManAppRole::WarehouseSupervisor], true), fn (Builder $query) => $query->whereIn('orders.order_status', self::PREPARING_ORDER_STATUSES));
+            ->when(in_array($role, [DeliveryManAppRole::Admin, DeliveryManAppRole::WarehouseSupervisor], true), fn (Builder $query) => $query->whereIn('orders.order_status', self::ACTIVE_ORDER_STATUSES));
     }
 
     /**
