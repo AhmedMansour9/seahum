@@ -22,8 +22,8 @@ class OrderNotesFeedService
 {
     public const TYPES = ['customer', 'delivery_man', 'staff', 'change'];
 
-    /** What the warehouse supervisor packs next; notes of other orders are of no use to him. */
-    private const WAREHOUSE_ORDER_STATUSES = ['confirmed', 'processing'];
+    /** Orders being prepared: the only ones whose notes the admin and the warehouse supervisor follow. */
+    private const PREPARING_ORDER_STATUSES = ['confirmed', 'processing'];
 
     private const CHANGE_RESULTS = ['postponed', 'cancel_requested'];
 
@@ -100,7 +100,7 @@ class OrderNotesFeedService
         return Order::query()
             ->where('orders.order_type', 'default_type')
             ->when($role === DeliveryManAppRole::DeliveryMan, fn (Builder $query) => $query->where('orders.delivery_man_id', $viewer['id']))
-            ->when($role === DeliveryManAppRole::WarehouseSupervisor, fn (Builder $query) => $query->whereIn('orders.order_status', self::WAREHOUSE_ORDER_STATUSES));
+            ->when(in_array($role, [DeliveryManAppRole::Admin, DeliveryManAppRole::WarehouseSupervisor], true), fn (Builder $query) => $query->whereIn('orders.order_status', self::PREPARING_ORDER_STATUSES));
     }
 
     /**

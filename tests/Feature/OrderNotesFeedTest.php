@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -87,13 +88,19 @@ class OrderNotesFeedTest extends TestCase
         $this->getNotes($token, ['search' => (string)$otherOrderId, 'type' => 'delivery_man'])->assertJsonPath('total_size', 0);
     }
 
-    public function test_the_warehouse_supervisor_sees_only_orders_still_to_be_packed(): void
+    #[TestWith([DeliveryManAppRole::Admin, 2])]
+    #[TestWith([DeliveryManAppRole::WarehouseSupervisor, 2])]
+    #[TestWith([DeliveryManAppRole::CustomerService, 5])]
+    public function test_the_admin_and_warehouse_supervisor_see_only_orders_being_prepared(DeliveryManAppRole $role, int $visibleNotes): void
     {
-        [, $token] = $this->createAccount(DeliveryManAppRole::WarehouseSupervisor);
-        $this->createOrder(['order_note' => 'شرايح', 'order_status' => 'confirmed']);
-        $this->createOrder(['order_note' => 'اتسلم', 'order_status' => 'delivered']);
+        [, $token] = $this->createAccount($role);
+        foreach (['confirmed', 'processing', 'pending', 'out_for_delivery', 'delivered'] as $status) {
+            $this->createOrder(['order_note' => $status, 'order_status' => $status]);
+        }
 
-        $this->getNotes($token)->assertJsonPath('total_size', 1)->assertJsonPath('notes.0.note', 'شرايح');
+        $response = $this->getNotes($token)->assertJsonPath('total_size', $visibleNotes)->assertJsonPath('type_counts.customer', $visibleNotes);
+        $this->assertContains('confirmed', array_column($response->json('notes'), 'note'));
+        $this->assertContains('processing', array_column($response->json('notes'), 'note'));
     }
 
     public function test_notes_are_filtered_by_type_searched_and_paged(): void
