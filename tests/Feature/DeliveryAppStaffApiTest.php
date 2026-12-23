@@ -697,6 +697,34 @@ class DeliveryAppStaffApiTest extends TestCase
         $this->getJson(self::STAFF_ENDPOINT . 'dashboard-stats?date_from=2026-11-03&date_to=2026-11-02', $this->authHeader($token))->assertForbidden();
     }
 
+    public function test_dashboard_stats_show_the_cash_of_each_delivery_man_for_the_day(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::Admin);
+        $firstId = $this->createDeliveryMan(phone: '500000002');
+        $secondId = $this->createDeliveryMan(phone: '500000003');
+        $this->createOrder(deliveryManId: $firstId, status: 'delivered');
+        $paidOrderId = $this->createOrder(deliveryManId: $firstId, status: 'delivered');
+        DB::table('orders')->where('id', $paidOrderId)->update(['payment_status' => 'paid']);
+        $this->createOrder(source: OrderSource::EasyOrders, externalOrderId: 'eo-9', deliveryManId: $secondId, status: 'delivered');
+        $this->createOrder(deliveryManId: $secondId, status: 'out_for_delivery');
+        $this->createOrder(deliveryManId: $secondId, status: 'delivered', createdAt: '2026-10-02 10:00:00');
+        $this->createOrder(status: 'delivered');
+
+        $response = $this->getJson(self::STAFF_ENDPOINT . 'dashboard-stats', $this->authHeader($token))
+            ->assertOk()
+            ->assertJsonCount(3, 'delivery_men_cash');
+        $rows = collect($response->json('delivery_men_cash'));
+
+        $this->assertSame($secondId, $rows[0]['id']);
+        $this->assertSame('Omar Hassan', $rows[0]['name']);
+        $this->assertEquals([500, 1, 0, 0], [$rows[0]['cash_amount'], $rows[0]['cash_orders_count'], $rows[0]['online_amount'], $rows[0]['online_orders_count']]);
+        $first = $rows->firstWhere('id', $firstId);
+        $this->assertEquals([450, 1, 450, 1], [$first['cash_amount'], $first['cash_orders_count'], $first['online_amount'], $first['online_orders_count']]);
+        $this->assertEquals(450, $rows->firstWhere('id', null)['cash_amount']);
+        $this->assertEquals($response->json('offline_amount'), $rows->sum('cash_amount'));
+        $this->assertEquals($response->json('online_paid_amount'), $rows->sum('online_amount'));
+    }
+
     public function test_auto_assignment_never_picks_a_staff_account(): void
     {
         $this->createAccount(role: DeliveryManAppRole::CustomerService);
