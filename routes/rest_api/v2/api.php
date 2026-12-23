@@ -4,6 +4,7 @@ use App\Http\Controllers\RestAPI\v2\delivery_man\auth\LoginController as Deliver
 use App\Http\Controllers\RestAPI\v2\delivery_man\ChatController as DeliveryChatController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManOrderActionController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\OrderNotesFeedController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffOrderController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WeeklyBonusController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WithdrawController;
@@ -188,6 +189,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                 Route::post('order-note', 'addNote');
             });
 
+            Route::get('order-notes', [OrderNotesFeedController::class, 'getNotes']);
             Route::get('weekly-bonus', [WeeklyBonusController::class, 'getLeaderboard'])->middleware('delivery_man_role:delivery_man,admin');
 
             Route::group(['prefix' => 'staff'], function () {
