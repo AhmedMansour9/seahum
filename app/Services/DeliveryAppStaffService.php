@@ -307,6 +307,8 @@ class DeliveryAppStaffService
 
         return array_merge($this->formatOrderList(orders: collect([$order]))->first(), [
             'cancel_reasons' => config('order_contact.cancel_reasons'),
+            'delivery_man_actions' => config('order_contact.delivery_man'),
+            'delivery_man_notes' => $this->orderContactService->getDeliveryManNotes(orderId: $order['id']),
             'order_note' => $order['order_note'],
             'governorate_options' => config('order_regions.governorates'),
             'greater_cairo_areas' => config('order_regions.greater_cairo'),

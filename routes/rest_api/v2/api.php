@@ -3,6 +3,7 @@
 use App\Http\Controllers\RestAPI\v2\delivery_man\auth\LoginController as DeliveryManLoginController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\ChatController as DeliveryChatController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManOrderActionController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffOrderController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WeeklyBonusController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WithdrawController;
@@ -179,6 +180,12 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                 Route::post('verify-order-delivery-otp', 'verify_order_delivery_otp');
                 Route::post('resend-verification-code', 'resend_verification_code');
                 Route::post('order-delivery-verification', 'order_delivery_verification');
+            });
+
+            Route::controller(DeliveryManOrderActionController::class)->middleware('delivery_man_role:delivery_man')->group(function () {
+                Route::put('postpone-order', 'postpone');
+                Route::put('cancel-order', 'cancel');
+                Route::post('order-note', 'addNote');
             });
 
             Route::get('weekly-bonus', [WeeklyBonusController::class, 'getLeaderboard'])->middleware('delivery_man_role:delivery_man,admin');

@@ -533,7 +533,7 @@ class DeliveryAppStaffApiTest extends TestCase
         $this->mock(OrderStatusUpdateService::class, function (MockInterface $mock) use ($orderId, $staffId) {
             $mock->shouldReceive('updateStatus')
                 ->once()
-                ->with($orderId, 'delivered', $staffId, 'delivery_man')
+                ->with($orderId, 'delivered', $staffId, 'delivery_man', true)
                 ->andReturn(['status' => 1, 'message' => 'ok']);
         });
 

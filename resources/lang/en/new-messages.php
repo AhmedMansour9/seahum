@@ -3167,4 +3167,10 @@ ____________________________________________________on_search_engines_and_see_th
 	"start_over" => "Start over",
 	"clear_everything_written_in_this_count" => "Clear everything written in this count?",
 	"moved_while_counting_count_it_again" => "Moved while you were counting, count it again",
+	"order_activity_field_delivery_man_note" => "Delivery man note",
+	"notes_from_the_delivery_app" => "Notes from the delivery app",
+	"order_postponed" => "Order postponed",
+	"order_canceled" => "Order canceled",
+	"note_saved" => "Note saved",
+	"this_order_is_already_finished" => "This order is already finished",
 ];

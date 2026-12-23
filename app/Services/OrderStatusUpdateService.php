@@ -42,7 +42,7 @@ class OrderStatusUpdateService
     /**
      * @return array{status: int, message: string}
      */
-    public function updateStatus(string|int $orderId, string $status, string|int $userId = 0, string $userType = 'admin'): array
+    public function updateStatus(string|int $orderId, string $status, string|int $userId = 0, string $userType = 'admin', bool $notifyCustomer = true): array
     {
         $order = $this->orderRepo->getFirstWhere(params: ['id' => $orderId], relations: ['customer', 'seller.shop', 'deliveryMan', 'latestEditHistory']);
 
@@ -59,7 +59,9 @@ class OrderStatusUpdateService
             $this->orderDetailRepo->updateWhere(params: ['order_id' => $order['id']], data: ['delivery_status' => $status]);
             $this->orderDetailRepo->updateWhere(params: ['order_id' => $order['id'], 'refund_started_at' => null], data: ['refund_started_at' => now()]);
         }
-        event(new OrderStatusEvent(key: $status, type: 'customer', order: $order));
+        if ($notifyCustomer) {
+            event(new OrderStatusEvent(key: $status, type: 'customer', order: $order));
+        }
         if ($status == 'canceled') {
             event(new OrderStatusEvent(key: 'canceled', type: 'delivery_man', order: $order));
         }

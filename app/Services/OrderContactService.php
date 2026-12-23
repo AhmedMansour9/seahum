@@ -18,6 +18,8 @@ class OrderContactService
 
     public const CONTACT_NOTE_FIELD = 'customer_contact_note';
 
+    public const DELIVERY_MAN_NOTE_FIELD = 'delivery_man_note';
+
     private const TIMELINE_LIMIT = 150;
 
     public function __construct(private readonly OrderActivityLogService $orderActivityLogService)
@@ -37,6 +39,39 @@ class OrderContactService
         } catch (Throwable $exception) {
             report($exception);
         }
+    }
+
+    /**
+     * Unlike record(), a note that could not be saved fails loudly: nothing else keeps what the delivery man wrote.
+     */
+    public function addDeliveryManNote(int $orderId, string $note): void
+    {
+        OrderActivityLog::query()->insert([
+            'order_id' => $orderId,
+            'field' => self::DELIVERY_MAN_NOTE_FIELD,
+            'old_value' => null,
+            'new_value' => $note,
+            'created_at' => now(),
+        ] + $this->orderActivityLogService->resolveActor());
+    }
+
+    /**
+     * Notes delivery men wrote on the order, newest first.
+     *
+     * @return array<int, array{note: string, by: ?string, at: string}>
+     */
+    public function getDeliveryManNotes(int $orderId): array
+    {
+        return OrderActivityLog::query()
+            ->where(['order_id' => $orderId, 'field' => self::DELIVERY_MAN_NOTE_FIELD])
+            ->latest('id')
+            ->get(['new_value', 'actor_name', 'created_at'])
+            ->map(fn (OrderActivityLog $log): array => [
+                'note' => $log['new_value'],
+                'by' => $log['actor_name'],
+                'at' => $log['created_at']->toIso8601String(),
+            ])
+            ->all();
     }
 
     /**
