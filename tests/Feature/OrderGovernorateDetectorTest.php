@@ -28,6 +28,13 @@ class OrderGovernorateDetectorTest extends TestCase
             'two word name' => [null, 'دسوق، كفر الشيخ', 'كفر الشيخ'],
             'road of another governorate' => ['بني سويف', 'طريق الفيوم', 'بني سويف'],
             'other city of Qalyubia' => ['القليوبية', 'بنها، شارع فريد ندا', 'القليوبية'],
+            'city only' => [null, 'طنطا، شارع البحر', 'الغربية'],
+            'city from the map' => ['El Mansoura', 'شارع الجمهورية', 'الدقهلية'],
+            'arabic city field' => ['الزقازيق', null, 'الشرقية'],
+            'city and governorate together' => [null, 'المحلة الكبرى الغربية', 'الغربية'],
+            'Minya El Qamh is not Minya' => [null, 'منيا القمح', 'الشرقية'],
+            'sea side city' => ['الغردقة', 'الممشى السياحي', 'البحر الأحمر'],
+            'city next to the station of another one' => [null, 'طنطا بجوار موقف المنصورة', 'الغربية'],
         ];
     }
 
@@ -54,6 +61,12 @@ class OrderGovernorateDetectorTest extends TestCase
             'Shubra El Kheima' => [null, 'شبرا الخيمة، القليوبية'],
             'two governorates' => [null, 'الشرقية او الدقهلية'],
             'name inside another word' => [null, 'عمارة القنال شارع مكرم'],
+            'street named after a city' => [null, 'المهندسين، شارع المنصورة'],
+            'Ain Sokhna road' => [null, 'التجمع، طريق القطامية العين السخنة'],
+            'cities of two governorates' => [null, 'طنطا المنصورة'],
+            'city shared with Cairo' => [null, 'المطرية، شارع التروللي'],
+            'Mansouriya in Giza' => ['المنصورية', 'شارع المدارس'],
+            'map pin on Cairo with only a city typed' => ['القاهرة', 'طنطا'],
             'empty' => [null, null],
         ];
     }
@@ -64,6 +77,21 @@ class OrderGovernorateDetectorTest extends TestCase
 
         $this->assertSame('أسوان', $detector->detect(shippingAddress: json_encode(['city' => 'أسوان'])));
         $this->assertNull($detector->detect(shippingAddress: null));
+    }
+
+    public function test_every_city_belongs_to_one_known_governorate_and_is_not_an_area_of_greater_cairo(): void
+    {
+        $cities = config('order_regions.governorate_cities');
+        $allCities = array_merge(...array_values($cities));
+
+        $this->assertSame([], array_diff(array_keys($cities), config('order_regions.governorates')));
+        $this->assertSame([], array_diff_assoc($allCities, array_unique($allCities)));
+        $this->assertSame([], array_intersect($allCities, array_merge(...array_values(config('order_regions.greater_cairo')))));
+        foreach ($cities as $governorate => $names) {
+            foreach ($names as $name) {
+                $this->assertSame($governorate, $this->detect(city: $name, address: null), $name);
+            }
+        }
     }
 
     private function detect(?string $city, ?string $address): ?string

@@ -3,13 +3,14 @@
 namespace App\Services;
 
 /**
- * Finds the governorate outside Cairo and Giza written in the shipping address of a new order.
+ * Finds the governorate outside Cairo and Giza written in the shipping address of a new order,
+ * by its own name or by the name of one of its cities.
  * A doubtful address gives null: a wrong governorate would move the order out of the main
  * list of the delivery app, while a missed one is still set by staff as before.
  */
 class OrderGovernorateDetector
 {
-    /** @var array<string, string>|null normalized spelling => governorate */
+    /** @var array<string, string>|null normalized name of the governorate or one of its cities => governorate */
     private ?array $spellings = null;
 
     public function detect(object|array|string|null $shippingAddress): ?string
@@ -52,7 +53,7 @@ class OrderGovernorateDetector
                 $wordsBefore = explode(' ', rtrim(substr($text, 0, $offset)));
                 $previousWord = array_pop($wordsBefore);
                 // "طريق مصر السويس", "طريق القاهرة الإسكندرية"
-                if (in_array($previousWord, ['مصر', 'القاهره'], true) && !empty($wordsBefore)) {
+                if (in_array($previousWord, ['مصر', 'القاهره', 'القطاميه'], true) && !empty($wordsBefore)) {
                     $previousWord = array_pop($wordsBefore);
                 }
                 if (!in_array($previousWord, $roadWords, true)) {
@@ -100,7 +101,8 @@ class OrderGovernorateDetector
         if ($this->spellings === null) {
             $this->spellings = [];
             foreach (config('order_regions.governorates') as $governorate) {
-                foreach ([$governorate, ...(config('order_regions.governorate_spellings')[$governorate] ?? [])] as $spelling) {
+                $names = [$governorate, ...(config('order_regions.governorate_spellings')[$governorate] ?? []), ...(config('order_regions.governorate_cities')[$governorate] ?? [])];
+                foreach ($names as $spelling) {
                     $this->spellings[$this->normalize(text: $spelling)] = $governorate;
                 }
             }
