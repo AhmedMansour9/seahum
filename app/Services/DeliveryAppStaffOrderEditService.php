@@ -200,11 +200,10 @@ class DeliveryAppStaffOrderEditService
             if ($shippingCost !== null && empty($data['products'])) {
                 $this->updateShippingCost(order: $freshOrder, shippingCost: $shippingCost);
             }
+            $shippingAddressData = EasyOrdersOrderEditService::mergeCustomerData(shippingAddress: (array)($freshOrder['shipping_address_data'] ?? []), data: $data);
             $freshOrder->update([
-                'shipping_address_data' => EasyOrdersOrderEditService::mergeCustomerData(
-                    shippingAddress: (array)($freshOrder['shipping_address_data'] ?? []),
-                    data: $data,
-                ),
+                'shipping_address_data' => $shippingAddressData,
+                ...app(OrderGovernorateDetector::class)->getChangesForEditedAddress(oldAddress: $freshOrder['shipping_address_data'], newAddress: $shippingAddressData, currentGovernorate: $freshOrder['governorate']),
                 'order_note' => $data['order_note'] ?? null,
             ]);
 

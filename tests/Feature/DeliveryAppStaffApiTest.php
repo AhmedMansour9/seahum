@@ -470,6 +470,35 @@ class DeliveryAppStaffApiTest extends TestCase
         $this->assertSame(450.0, (float)Order::findOrFail($orderId)->order_amount);
     }
 
+    public function test_editing_the_address_in_the_app_moves_the_order_to_the_governorate_it_names(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $orders = [
+            'update-order' => $this->createOrder(),
+            'update-easy-orders-order' => $this->createOrder(source: OrderSource::EasyOrders, externalOrderId: 'eo-1'),
+        ];
+
+        foreach ($orders as $endpoint => $orderId) {
+            DB::table('orders')->where('id', $orderId)->update(['governorate' => 'القاهرة', 'area' => 'مدينة نصر']);
+            $edit = fn (string $address, ?string $city) => $this->putJson(self::STAFF_ENDPOINT . $endpoint, [
+                'order_id' => $orderId,
+                'contact_person_name' => 'Mona Ali',
+                'phone' => '01111111111',
+                'address' => $address,
+                'city' => $city,
+            ], $this->authHeader($token))->assertOk()->assertJsonPath('status', 1);
+
+            $edit('Nasr City', 'Cairo');
+            $this->assertSame(['القاهرة', 'مدينة نصر'], [Order::find($orderId)->governorate, Order::find($orderId)->area], $endpoint);
+
+            $edit('طنطا، شارع البحر', 'Cairo');
+            $this->assertSame(['الغربية', null], [Order::find($orderId)->governorate, Order::find($orderId)->area], $endpoint);
+
+            $edit('مدينة نصر، شارع مكرم عبيد', 'القاهرة');
+            $this->assertNull(Order::find($orderId)->governorate, $endpoint);
+        }
+    }
+
     public function test_customer_service_updates_app_order_customer_data_and_note_without_touching_items(): void
     {
         $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);

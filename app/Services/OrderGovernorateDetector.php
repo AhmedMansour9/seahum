@@ -39,6 +39,38 @@ class OrderGovernorateDetector
     }
 
     /**
+     * Order columns to update when staff edit the shipping address; empty when the governorate stays as it is.
+     * A governorate staff chose by hand is kept until the edited address names another one.
+     *
+     * @param array<string, mixed> $newAddress
+     * @return array{}|array{governorate: string|null, area: null}
+     */
+    public function getChangesForEditedAddress(object|array|null $oldAddress, array $newAddress, ?string $currentGovernorate): array
+    {
+        $oldText = data_get($oldAddress, 'address');
+        $newText = data_get($newAddress, 'address');
+        if ($oldText === $newText && data_get($oldAddress, 'city') === data_get($newAddress, 'city')) {
+            return [];
+        }
+
+        // A name staff just typed counts even when the city of the map pin was left as it was.
+        $oldTypedGovernorate = $this->detect(shippingAddress: ['address' => $oldText]);
+        $newTypedGovernorate = $this->detect(shippingAddress: ['address' => $newText]);
+        $isNewlyTyped = $newTypedGovernorate !== null && $newTypedGovernorate !== $oldTypedGovernorate;
+
+        $oldGovernorate = $this->detect(shippingAddress: $oldAddress);
+        $newGovernorate = $isNewlyTyped ? $newTypedGovernorate : $this->detect(shippingAddress: $newAddress);
+
+        $cameFromOldAddress = in_array($currentGovernorate, [null, $oldGovernorate, $oldTypedGovernorate], true);
+        $namesAnotherGovernorate = $newGovernorate !== null && $newGovernorate !== $oldGovernorate;
+        if ($newGovernorate === $currentGovernorate || (!$cameFromOldAddress && !$namesAnotherGovernorate)) {
+            return [];
+        }
+
+        return ['governorate' => $newGovernorate, 'area' => null];
+    }
+
+    /**
      * @return array<int, string> the different governorates named in the text, street and road names left out
      */
     private function findMentions(string $text, bool $onlyAfterGovernorateWord = false): array

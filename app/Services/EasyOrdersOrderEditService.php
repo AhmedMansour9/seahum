@@ -108,8 +108,10 @@ class EasyOrdersOrderEditService
                 OrderDetail::create($this->getNewItemData(order: $order, item: $newItem));
             }
 
+            $shippingAddressData = self::mergeCustomerData(shippingAddress: (array)($order['shipping_address_data'] ?? []), data: $data);
             $order->update([
-                'shipping_address_data' => self::mergeCustomerData(shippingAddress: (array)($order['shipping_address_data'] ?? []), data: $data),
+                'shipping_address_data' => $shippingAddressData,
+                ...app(OrderGovernorateDetector::class)->getChangesForEditedAddress(oldAddress: $order['shipping_address_data'], newAddress: $shippingAddressData, currentGovernorate: $order['governorate']),
                 'order_note' => $data['order_note'] ?? null,
                 ...(isset($data['shipping_cost']) ? ['shipping_cost' => currencyConverter(amount: (float)$data['shipping_cost'])] : []),
                 'order_amount' => OrderDetail::where('order_id', $order['id'])->get()->sum(fn (OrderDetail $detail) => $detail['price'] * $detail['qty']),

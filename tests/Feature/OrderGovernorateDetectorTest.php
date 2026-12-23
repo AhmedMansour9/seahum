@@ -94,6 +94,36 @@ class OrderGovernorateDetectorTest extends TestCase
         }
     }
 
+    #[DataProvider('addressEdits')]
+    public function test_edited_address_changes_the_governorate_only_when_it_should(array $old, array $new, ?string $current, array $expected): void
+    {
+        $toAddress = fn (array $parts) => ['city' => $parts[0], 'address' => $parts[1]];
+
+        $this->assertSame($expected, app(OrderGovernorateDetector::class)->getChangesForEditedAddress(
+            oldAddress: (object)$toAddress($old),
+            newAddress: $toAddress($new),
+            currentGovernorate: $current,
+        ));
+    }
+
+    public static function addressEdits(): array
+    {
+        $to = fn (?string $governorate) => ['governorate' => $governorate, 'area' => null];
+
+        return [
+            'address not touched' => [['طنطا', 'شارع البحر'], ['طنطا', 'شارع البحر'], null, []],
+            'governorate added' => [[null, 'سموحة'], [null, 'سموحة، الإسكندرية'], null, $to('الإسكندرية')],
+            'moved to another one while the old city stayed' => [['طنطا', 'شارع البحر'], ['طنطا', 'المنصورة شارع الجيش'], 'الغربية', $to('الدقهلية')],
+            'moved to Cairo' => [['طنطا', 'شارع البحر'], ['القاهرة', 'المعادي'], 'الغربية', $to(null)],
+            'more details, same governorate' => [['طنطا', 'شارع البحر'], ['طنطا', 'شارع البحر عمارة 5'], 'الغربية', []],
+            'details added to an old order without a governorate' => [['طنطا', 'شارع البحر'], ['طنطا', 'شارع البحر عمارة 5'], null, $to('الغربية')],
+            'hand picked one kept on details' => [['طنطا', 'شارع البحر'], ['طنطا', 'شارع البحر عمارة 5'], 'المنوفية', []],
+            'hand picked one kept when the address names none' => [[null, 'شارع 5'], [null, 'شارع 6'], 'أسوان', []],
+            'hand picked one replaced by a named one' => [[null, 'شارع 5'], [null, 'شارع 5، دمياط'], 'أسوان', $to('دمياط')],
+            'street name in Cairo' => [['القاهرة', 'السيدة زينب'], ['القاهرة', 'السيدة زينب، شارع بورسعيد'], 'القاهرة', []],
+        ];
+    }
+
     private function detect(?string $city, ?string $address): ?string
     {
         return app(OrderGovernorateDetector::class)->detect(shippingAddress: ['city' => $city, 'address' => $address]);
