@@ -103,6 +103,18 @@ class StaffNotificationServiceTest extends TestCase
         $this->assertSame('إيزي أوردرز • 810.00 ج.م • Mona Adel', $data['description']);
     }
 
+    public function test_notification_title_names_the_governorate_of_orders_outside_greater_cairo(): void
+    {
+        $service = app(StaffNotificationService::class);
+        $order = $this->createOrder(source: OrderSource::Website);
+
+        $order['governorate'] = 'الإسكندرية';
+        $this->assertSame('طلب جديد #' . $order->id . ' 📍 الإسكندرية', $service->getNewOrderNotificationData(order: $order)['title']);
+
+        $order['governorate'] = 'القاهرة';
+        $this->assertSame('طلب جديد #' . $order->id, $service->getNewOrderNotificationData(order: $order)['title']);
+    }
+
     public function test_notification_names_website_and_app_orders(): void
     {
         $service = app(StaffNotificationService::class);

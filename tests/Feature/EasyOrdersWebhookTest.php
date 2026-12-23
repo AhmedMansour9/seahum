@@ -88,6 +88,17 @@ class EasyOrdersWebhookTest extends TestCase
         $this->assertSame('Size: Large', $detail->variant);
     }
 
+    public function test_order_outside_greater_cairo_gets_its_governorate_before_staff_are_notified(): void
+    {
+        $this->mock(StaffNotificationService::class, fn (MockInterface $mock) => $mock->shouldReceive('notifyNewOrder')
+            ->once()
+            ->withArgs(fn (Order $order) => $order['governorate'] === 'الدقهلية'));
+
+        $this->postJson(self::ENDPOINT, $this->orderPayload(['government' => 'الدقهلية', 'address' => 'المنصورة']), self::SECRET_HEADER)->assertOk();
+
+        $this->assertSame('الدقهلية', Order::firstOrFail()->governorate);
+    }
+
     public function test_order_amount_excludes_shipping_when_cost_is_missing(): void
     {
         $payload = $this->orderPayload();
@@ -449,7 +460,12 @@ class EasyOrdersWebhookTest extends TestCase
             $table->string('verification_code')->default('0');
             $table->text('shipping_address_data')->nullable();
             $table->string('order_type')->default('default_type');
+            $table->string('governorate', 100)->nullable();
             $table->timestamps();
+        });
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('phone')->nullable();
         });
         Schema::create('storages', function (Blueprint $table) {
             $table->id();

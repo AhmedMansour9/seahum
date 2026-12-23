@@ -67,6 +67,7 @@ class DeliveryAppStaffOrderCreateService
             }
             $orderAmount = $productsAmount - $discount + $shippingCost;
 
+            $shippingAddressData = $this->getShippingAddressData(data: $data);
             $order = Order::create([
                 'id' => OrderManager::generateNewOrderID(),
                 'order_source' => OrderSource::Manual,
@@ -94,7 +95,8 @@ class DeliveryAppStaffOrderCreateService
                 'verification_code' => rand(100000, 999999),
                 'order_note' => $data['order_note'] ?? null,
                 'scheduled_for' => $data['scheduled_for'] ?? null,
-                'shipping_address_data' => $this->getShippingAddressData(data: $data),
+                'shipping_address_data' => $shippingAddressData,
+                'governorate' => app(OrderGovernorateDetector::class)->detect(shippingAddress: $shippingAddressData),
             ]);
 
             foreach ($lines['lines'] as $line) {

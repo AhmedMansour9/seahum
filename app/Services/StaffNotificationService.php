@@ -87,9 +87,10 @@ class StaffNotificationService
         $totalAmount = OrderManager::getOrderTotalPriceSummary(order: $order)['totalAmount'];
         $total = number_format(usdToDefaultCurrency(amount: $totalAmount), 2) . ' ' . config('order_whatsapp.currency_label');
         $customerName = $shippingAddress->contact_person_name ?? null;
+        $isOutsideGreaterCairo = in_array($order['governorate'], config('order_regions.governorates'), true);
 
         return [
-            'title' => 'طلب جديد #' . $order['id'],
+            'title' => 'طلب جديد #' . $order['id'] . ($isOutsideGreaterCairo ? ' 📍 ' . $order['governorate'] : ''),
             'description' => implode(' • ', array_filter([$sourceLabel, $total, $customerName])),
             'image' => '',
             'order_id' => $order['id'],

@@ -2,6 +2,7 @@
 
 namespace App\Utils;
 
+use App\Services\OrderGovernorateDetector;
 use App\Services\StaffNotificationService;
 use App\Enums\OrderSource;
 use App\Enums\PaymentMethod;
@@ -1100,6 +1101,7 @@ class OrderManager
     {
         $taxConfig = self::getTaxSystemType();
         $adminCommission = (float)str_replace(",", "", Helpers::sales_commission_before_order($cartData['cart_group_id'], $cartData['coupon_discount']));
+        $shippingAddress = ShippingAddress::find($cartData['shipping_address_id']);
         return [
             'id' => $orderId,
             'verification_code' => rand(100000, 999999),
@@ -1128,7 +1130,8 @@ class OrderManager
             'bring_change_amount_currency' => $orderData['bring_change_amount_currency'] ?? null,
             'admin_commission' => $adminCommission,
             'shipping_address' => $cartData['shipping_address_id'],
-            'shipping_address_data' => ShippingAddress::find($cartData['shipping_address_id']),
+            'shipping_address_data' => $shippingAddress,
+            'governorate' => app(OrderGovernorateDetector::class)->detect(shippingAddress: $shippingAddress),
             'billing_address' => getWebConfig('billing_input_by_customer') ? $cartData['billing_address_id'] : null,
             'billing_address_data' => getWebConfig('billing_input_by_customer') ? ShippingAddress::find($cartData['billing_address_id']) : null,
             'shipping_responsibility' => getWebConfig(name: 'shipping_method'),

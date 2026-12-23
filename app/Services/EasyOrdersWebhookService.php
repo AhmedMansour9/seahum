@@ -25,6 +25,7 @@ class EasyOrdersWebhookService
     public function __construct(
         private readonly StaffNotificationService       $staffNotificationService,
         private readonly EasyOrdersCustomerLinkService  $customerLinkService,
+        private readonly OrderGovernorateDetector       $governorateDetector,
     )
     {
     }
@@ -213,6 +214,7 @@ class EasyOrdersWebhookService
             : max(0, (float)$payload['total_cost'] - $shippingCost);
 
         $customerId = $this->customerLinkService->findCustomerIdByPhone(phone: (string)$payload['phone']);
+        $shippingAddressData = $this->getShippingAddressData(payload: $payload);
 
         $order = new Order([
             'id' => OrderManager::generateNewOrderID(),
@@ -239,7 +241,8 @@ class EasyOrdersWebhookService
             'init_order_amount' => currencyConverter(amount: $orderCost),
             'shipping_cost' => currencyConverter(amount: $shippingCost),
             'verification_code' => rand(100000, 999999),
-            'shipping_address_data' => $this->getShippingAddressData(payload: $payload),
+            'shipping_address_data' => $shippingAddressData,
+            'governorate' => $this->governorateDetector->detect(shippingAddress: $shippingAddressData),
         ]);
         $order->created_at = $this->getPlacedAt(payload: $payload);
         $order->save();
