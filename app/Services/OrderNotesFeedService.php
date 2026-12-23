@@ -6,6 +6,7 @@ use App\Enums\DeliveryManAppRole;
 use App\Models\DeliveryMan;
 use App\Models\Order;
 use App\Models\OrderActivityLog;
+use App\Utils\BusinessDay;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -24,6 +25,8 @@ class OrderNotesFeedService
 
     /** Orders being prepared: the only ones whose notes the admin and the warehouse supervisor follow. */
     private const PREPARING_ORDER_STATUSES = ['confirmed', 'processing'];
+
+    private const OPEN_ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'out_for_delivery'];
 
     private const CHANGE_RESULTS = ['postponed', 'cancel_requested'];
 
@@ -99,8 +102,28 @@ class OrderNotesFeedService
 
         return Order::query()
             ->where('orders.order_type', 'default_type')
-            ->when($role === DeliveryManAppRole::DeliveryMan, fn (Builder $query) => $query->where('orders.delivery_man_id', $viewer['id']))
+            ->when($role === DeliveryManAppRole::DeliveryMan, fn (Builder $query) => $this->limitToTodayOfDeliveryMan(query: $query, deliveryManId: $viewer['id']))
             ->when(in_array($role, [DeliveryManAppRole::Admin, DeliveryManAppRole::WarehouseSupervisor], true), fn (Builder $query) => $query->whereIn('orders.order_status', self::PREPARING_ORDER_STATUSES));
+    }
+
+    /**
+     * His orders of today: those still to deliver unless postponed to a later day, and those he received or finished today.
+     *
+     * @param  Builder<Order>  $query
+     */
+    private function limitToTodayOfDeliveryMan(Builder $query, int $deliveryManId): void
+    {
+        $today = BusinessDay::todayRange();
+
+        $query->where('orders.delivery_man_id', $deliveryManId)
+            ->where(fn (Builder $query) => $query
+                ->whereBetween('orders.updated_at', $today)
+                ->orWhereBetween('orders.deliveryman_assigned_at', $today)
+                ->orWhere(fn (Builder $query) => $query
+                    ->whereIn('orders.order_status', self::OPEN_ORDER_STATUSES)
+                    ->where(fn (Builder $query) => $query
+                        ->whereNull('orders.scheduled_for')
+                        ->orWhereDate('orders.scheduled_for', '<=', Carbon::now(config('order_regions.timezone'))->toDateString()))));
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Enums\DeliveryManAppRole;
 use App\Http\Middleware\ActivationCheckMiddleware;
 use App\Services\OrderContactService;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -86,6 +87,29 @@ class OrderNotesFeedTest extends TestCase
         $this->assertSame('بتاعي', $response->json('notes.0.note'));
         $this->getNotes($token)->assertJsonPath('total_size', 1);
         $this->getNotes($token, ['search' => (string)$otherOrderId, 'type' => 'delivery_man'])->assertJsonPath('total_size', 0);
+    }
+
+    public function test_a_delivery_man_sees_the_notes_of_his_orders_of_today_only(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-23 00:30', 'Africa/Cairo'));
+        [$courierId, $token] = $this->createAccount(DeliveryManAppRole::DeliveryMan);
+        $yesterday = Carbon::parse('2026-12-22 23:30', 'Africa/Cairo')->setTimezone(config('app.timezone'))->toDateTimeString();
+        $today = now()->toDateTimeString();
+        $orders = [
+            'open since yesterday' => ['order_status' => 'out_for_delivery', 'updated_at' => $yesterday],
+            'postponed to today' => ['order_status' => 'confirmed', 'updated_at' => $yesterday, 'scheduled_for' => '2026-12-23'],
+            'delivered today' => ['order_status' => 'delivered', 'updated_at' => $today],
+            'received today' => ['order_status' => 'canceled', 'updated_at' => $yesterday, 'deliveryman_assigned_at' => $today],
+            'postponed to tomorrow' => ['order_status' => 'confirmed', 'updated_at' => $yesterday, 'scheduled_for' => '2026-12-24'],
+            'delivered yesterday' => ['order_status' => 'delivered', 'updated_at' => $yesterday, 'deliveryman_assigned_at' => $yesterday],
+        ];
+        foreach ($orders as $note => $order) {
+            $this->createOrder($order + ['order_note' => $note, 'delivery_man_id' => $courierId]);
+        }
+
+        $notes = array_column($this->getNotes($token)->assertOk()->json('notes'), 'note');
+
+        $this->assertEqualsCanonicalizing(['open since yesterday', 'postponed to today', 'delivered today', 'received today'], $notes);
     }
 
     #[TestWith([DeliveryManAppRole::Admin, 2])]
@@ -191,6 +215,7 @@ class OrderNotesFeedTest extends TestCase
             $table->unsignedBigInteger('delivery_man_id')->nullable();
             $table->string('delivery_type')->nullable();
             $table->date('scheduled_for')->nullable();
+            $table->timestamp('deliveryman_assigned_at')->nullable();
             $table->boolean('is_pause')->default(0);
             $table->text('order_note')->nullable();
             $table->text('shipping_address_data')->nullable();
