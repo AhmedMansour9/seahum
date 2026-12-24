@@ -60,6 +60,31 @@ class StaffAppWarehouseTest extends TestCase
             ]);
     }
 
+    public function test_governorate_shortages_are_listed_apart_and_get_only_what_the_other_orders_leave(): void
+    {
+        $shrimp = $this->createProduct('Shrimp');
+        $salmon = $this->createProduct('Salmon');
+        $this->setStock(productId: $shrimp, quantity: 5);
+        $cairoOrder = $this->createOrder(lines: [[$shrimp, 4], [$salmon, 1]]);
+        $packedGovernorateOrder = $this->createOrder(lines: [[$salmon, 2]], status: 'processing');
+        $packedGovernorateOrder->forceFill(['governorate' => 'الغربية'])->save();
+        $governorateOrder = $this->createOrder(lines: [[$shrimp, 3]]);
+        $governorateOrder->forceFill(['governorate' => 'الإسكندرية'])->save();
+
+        $response = $this->getJson(self::SHORTAGES_URL . '?by_region=1', $this->authHeader(DeliveryManAppRole::Admin))
+            ->assertOk()
+            ->assertJsonCount(1, 'shortages')
+            ->assertJsonPath('shortages.0.product_id', $salmon)
+            ->assertJsonPath('shortages.0.shortage', 3)
+            ->assertJsonCount(1, 'governorate_shortages')
+            ->assertJsonPath('governorate_shortages.0.product_id', $shrimp)
+            ->assertJsonPath('governorate_shortages.0.needed', 3)
+            ->assertJsonPath('governorate_shortages.0.in_stock', 1)
+            ->assertJsonPath('governorate_shortages.0.shortage', 2)
+            ->assertJsonPath('governorate_shortages.0.orders', [['id' => $governorateOrder->id, 'status' => 'confirmed']]);
+        $this->assertSame([$cairoOrder->id, $packedGovernorateOrder->id], array_column($response->json('shortages.0.orders'), 'id'));
+    }
+
     public function test_staff_see_only_the_products_in_stock_with_their_quantity_and_unit(): void
     {
         $salmon = $this->createProduct('Salmon', arabicName: 'سلمون');

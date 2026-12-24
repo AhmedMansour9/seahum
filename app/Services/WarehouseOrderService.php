@@ -268,25 +268,78 @@ class WarehouseOrderService
      */
     public function getShortages(Warehouse $warehouse): Collection
     {
+        $orderedLines = $this->getAwaitingWarehouseLines(warehouse: $warehouse);
+
+        return $this->compareWithStock(orderedLines: $orderedLines, stockQuantities: $this->getStockQuantities(warehouse: $warehouse, orderedLines: $orderedLines));
+    }
+
+    /**
+     * The same shortages split in two that never count a product twice: confirmed governorate orders wait for staff and hold no stock,
+     * so they are compared only with what the other orders leave.
+     *
+     * @return array{greater_cairo: Collection<int, array{product: ?Product, product_id: int, needed: float, in_stock: float, shortage: float, order_ids: array<int>}>, governorates: Collection<int, array{product: ?Product, product_id: int, needed: float, in_stock: float, shortage: float, order_ids: array<int>}>}
+     */
+    public function getShortagesByRegion(Warehouse $warehouse): array
+    {
+        $orderedLines = $this->getAwaitingWarehouseLines(warehouse: $warehouse);
+        $stockQuantities = $this->getStockQuantities(warehouse: $warehouse, orderedLines: $orderedLines);
+        $governorateOrderIds = Order::whereIn('id', $orderedLines->pluck('order_id')->unique())
+            ->where('order_status', 'confirmed')
+            ->whereIn('governorate', config('order_regions.governorates'))
+            ->pluck('id')
+            ->flip();
+        [$governorateLines, $otherLines] = $orderedLines->partition(fn (array $line) => $governorateOrderIds->has($line['order_id']));
+        $otherQuantities = $otherLines->groupBy('product_id')->map(fn (Collection $lines) => (float)$lines->sum('qty'));
+
+        return [
+            'greater_cairo' => $this->compareWithStock(orderedLines: $otherLines, stockQuantities: $stockQuantities),
+            'governorates' => $this->compareWithStock(
+                orderedLines: $governorateLines,
+                stockQuantities: $stockQuantities->map(fn (float $quantity, int $productId) => round(max($quantity - ($otherQuantities[$productId] ?? 0), 0), 3)),
+            ),
+        ];
+    }
+
+    /**
+     * @return Collection<int, array{order_id: int, product_id: int, qty: float}> What the open orders of this warehouse take out of it; offers count as their components.
+     */
+    private function getAwaitingWarehouseLines(Warehouse $warehouse): Collection
+    {
         $orderedLines = $this->getProductLines(orderIds: $this->getAwaitingOrderIds(warehouse: $warehouse));
         $componentsByProduct = $this->warehouseProductComponentService->getComponentsByProduct(productIds: $orderedLines->pluck('product_id')->unique()->all());
-        $orderedLines = $orderedLines
-            ->flatMap(function (array $line) use ($componentsByProduct) {
-                $warehouseQuantities = $this->warehouseProductComponentService->expandToWarehouseQuantities(
-                    orderedQuantities: [$line['product_id'] => $line['qty']],
-                    componentsByProduct: $componentsByProduct,
-                );
-                return collect($warehouseQuantities)->map(fn (float $quantity, int $productId) => ['order_id' => $line['order_id'], 'product_id' => $productId, 'qty' => $quantity])->values();
-            })
-            ->groupBy('product_id');
 
+        return $orderedLines->flatMap(function (array $line) use ($componentsByProduct) {
+            $warehouseQuantities = $this->warehouseProductComponentService->expandToWarehouseQuantities(
+                orderedQuantities: [$line['product_id'] => $line['qty']],
+                componentsByProduct: $componentsByProduct,
+            );
+            return collect($warehouseQuantities)->map(fn (float $quantity, int $productId) => ['order_id' => $line['order_id'], 'product_id' => $productId, 'qty' => $quantity])->values();
+        });
+    }
+
+    /**
+     * @return Collection<int, float> Product id => quantity in the warehouse.
+     */
+    private function getStockQuantities(Warehouse $warehouse, Collection $orderedLines): Collection
+    {
+        return $warehouse->stocks()
+            ->whereIn('product_id', $orderedLines->pluck('product_id')->unique())
+            ->pluck('quantity', 'product_id')
+            ->map(fn ($quantity) => (float)$quantity);
+    }
+
+    /**
+     * @return Collection<int, array{product: ?Product, product_id: int, needed: float, in_stock: float, shortage: float, order_ids: array<int>}>
+     */
+    private function compareWithStock(Collection $orderedLines, Collection $stockQuantities): Collection
+    {
+        $orderedLines = $orderedLines->groupBy('product_id');
         $products = $this->getProducts(productIds: $orderedLines->keys()->all());
-        $stockQuantities = $warehouse->stocks()->whereIn('product_id', $orderedLines->keys())->pluck('quantity', 'product_id');
 
         return $orderedLines
             ->map(function (Collection $lines, int $productId) use ($products, $stockQuantities) {
                 $needed = round((float)$lines->sum('qty'), 3);
-                $inStock = (float)($stockQuantities[$productId] ?? 0);
+                $inStock = $stockQuantities[$productId] ?? 0.0;
                 return [
                     'product' => $products->get($productId),
                     'product_id' => $productId,
