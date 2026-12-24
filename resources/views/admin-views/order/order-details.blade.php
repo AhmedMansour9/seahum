@@ -2280,7 +2280,7 @@
     <span id="delivery-period-choice" data-order-id="{{ $order['id'] }}" data-current="{{ $order['delivery_period'] }}"
           data-periods="{{ json_encode(app(\App\Services\OrderDeliveryPeriodService::class)->getChoices()) }}"
           data-title="{{ translate('when_does_the_customer_want_it') }}"
-          data-placeholder="{{ translate('or_type_another_time') }}"
+          data-specific="{{ translate('or_pick_a_specific_time') }}"
           data-save="{{ translate('save') }}"
           data-clear="{{ translate('no_delivery_period') }}"></span>
     <span id="update-governorate-url" data-url="{{route('admin.orders.update-governorate')}}"></span>
@@ -2321,7 +2321,7 @@
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/file-upload/pdf-worker.min.js') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/file-upload/multiple-document-upload.js') }}"></script>
 
-    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js?v=1.4') }}"></script>
+    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js?v=1.5') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/backend/admin/js/order-edit.js') }}"></script>
     <script>
         openOffcanvasAfterModal('#confirm-edit-order', '#confirm-edit-order-modal', '#offcanvasEditProducts');

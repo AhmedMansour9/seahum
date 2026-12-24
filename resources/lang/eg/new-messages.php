@@ -9902,9 +9902,11 @@ ____________________________________________________on_search_engines_and_see_th
 	"leave_it_as_it_is" => "سيبه زي ما هو",
 	"shop_not_found" => "Shop not found",
 	"change_delivery_period" => "غيّره",
-	"or_type_another_time" => "أو اكتب ميعاد تاني",
+	"or_pick_a_specific_time" => "أو اختار ساعة معينة",
 	"delivery_period" => "ميعاد التوصيل",
 	"no_delivery_period" => "من غير ميعاد محدد",
 	"when_does_the_customer_want_it" => "العميل عايزه الساعة كام؟",
 	"order_activity_field_delivery_period" => "ميعاد التوصيل",
+	"specific_delivery_time" => "ساعة معينة أو ميعاد تاني",
+	"confirmed_without_delivery_period" => "اتأكد من غير ميعاد",
 ];

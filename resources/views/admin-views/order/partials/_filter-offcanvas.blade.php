@@ -98,6 +98,20 @@
                         </div>
                     </div>
 
+                    <div class="p-12 p-sm-20 bg-section rounded mt-20">
+                        <label class="form-label" for="filter-delivery-period">{{ translate('delivery_period') }}</label>
+                        <div class="select-wrapper">
+                            <select class="form-select" name="delivery_period" id="filter-delivery-period">
+                                <option value="">{{ translate('All') }}</option>
+                                @foreach(config('order_contact.delivery_periods') as $deliveryPeriod => $icon)
+                                    <option value="{{ $deliveryPeriod }}" {{ request('delivery_period') === $deliveryPeriod ? 'selected' : '' }}>{{ $icon }} {{ $deliveryPeriod }}</option>
+                                @endforeach
+                                <option value="{{ \App\Models\Order::DELIVERY_PERIOD_SPECIFIC }}" {{ request('delivery_period') === \App\Models\Order::DELIVERY_PERIOD_SPECIFIC ? 'selected' : '' }}>🕒 {{ translate('specific_delivery_time') }}</option>
+                                <option value="{{ \App\Models\Order::DELIVERY_PERIOD_NONE }}" {{ request('delivery_period') === \App\Models\Order::DELIVERY_PERIOD_NONE ? 'selected' : '' }}>❔ {{ translate('confirmed_without_delivery_period') }}</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <div class="p-12 p-sm-20 bg-section rounded d-flex gap-2 mt-20">
                         <input class="form-check-input checkbox--input m-0 cursor-pointer" type="checkbox"
                                id="inlineCheckboxGovernorates" value="1" name="governorates" {{ request()->boolean('governorates') ? 'checked' : '' }}>

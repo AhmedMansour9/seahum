@@ -147,6 +147,7 @@ class OrderController extends BaseController
             'seller_is' => $vendorIs,
             'postponed' => $request->boolean('postponed'),
             'governorates' => $request->boolean('governorates'),
+            'delivery_period' => $request['delivery_period'],
         ];
         $orderAmountSettlement = $request->input('order_amount_settlement', []);
 
@@ -422,6 +423,7 @@ class OrderController extends BaseController
             'seller_is' => $vendorIs,
             'postponed' => $request->boolean('postponed'),
             'governorates' => $request->boolean('governorates'),
+            'delivery_period' => $request['delivery_period'],
         ];
 
         $paymentPaidStatus = $request['payment_status'] ?? [];
