@@ -9894,4 +9894,11 @@ ____________________________________________________on_search_engines_and_see_th
 	"order_postponed" => "الأوردر اتأجل",
 	"note_saved" => "الملاحظة اتحفظت",
 	"this_order_is_already_finished" => "الأوردر ده خلص، مش هينفع يتغيّر",
+	"this_order_lacks_goods" => "الأوردر ده ناقصه بضاعة",
+	"goods_held_by_other_packaging_orders_are_not_counted" => "المتاح من غير المحجوز لأوردرات التعبئة التانية.",
+	"needs_x_available_y" => "محتاج :needed، والمتاح :available",
+	"could_not_check_the_stock" => "معرفناش نراجع المخزون. اتأكد من البضاعة قبل ما تنقله.",
+	"move_it_anyway" => "انقله برضه",
+	"leave_it_as_it_is" => "سيبه زي ما هو",
+	"shop_not_found" => "Shop not found",
 ];

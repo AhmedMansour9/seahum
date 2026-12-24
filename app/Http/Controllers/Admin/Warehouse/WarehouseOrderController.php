@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\WarehouseReturnRequest;
+use App\Models\Order;
 use App\Models\WarehouseOrderDispatch;
 use App\Services\WarehouseOrderService;
 use App\Services\WarehouseService;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -19,6 +21,14 @@ class WarehouseOrderController extends Controller
         private readonly WarehouseService      $warehouseService,
     )
     {
+    }
+
+    /**
+     * Asked by the order page before an order is moved to packaging by hand.
+     */
+    public function getMissingGoods(int $orderId): JsonResponse
+    {
+        return response()->json(['missing_goods' => $this->warehouseOrderService->getMissingGoods(order: Order::findOrFail($orderId))]);
     }
 
     public function getShortagesView(Request $request): View|RedirectResponse

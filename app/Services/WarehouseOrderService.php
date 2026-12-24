@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\OrderSource;
 use App\Enums\Warehouse\WarehouseDispatchStatus;
 use App\Enums\Warehouse\WarehouseMovementType;
+use App\Enums\Warehouse\WarehouseUnit;
 use App\Models\DeliveryMan;
 use App\Models\Order;
 use App\Models\OrderDetail;
@@ -268,7 +269,7 @@ class WarehouseOrderService
      */
     public function getShortages(Warehouse $warehouse): Collection
     {
-        $orderedLines = $this->getAwaitingWarehouseLines(warehouse: $warehouse);
+        $orderedLines = $this->getWarehouseLines(orderIds: $this->getAwaitingOrderIds(warehouse: $warehouse));
 
         return $this->compareWithStock(orderedLines: $orderedLines, stockQuantities: $this->getStockQuantities(warehouse: $warehouse, orderedLines: $orderedLines));
     }
@@ -281,7 +282,7 @@ class WarehouseOrderService
      */
     public function getShortagesByRegion(Warehouse $warehouse): array
     {
-        $orderedLines = $this->getAwaitingWarehouseLines(warehouse: $warehouse);
+        $orderedLines = $this->getWarehouseLines(orderIds: $this->getAwaitingOrderIds(warehouse: $warehouse));
         $stockQuantities = $this->getStockQuantities(warehouse: $warehouse, orderedLines: $orderedLines);
         $governorateOrderIds = Order::whereIn('id', $orderedLines->pluck('order_id')->unique())
             ->where('order_status', 'confirmed')
@@ -303,9 +304,9 @@ class WarehouseOrderService
     /**
      * @return Collection<int, array{order_id: int, product_id: int, qty: float}> What the open orders of this warehouse take out of it; offers count as their components.
      */
-    private function getAwaitingWarehouseLines(Warehouse $warehouse): Collection
+    private function getWarehouseLines(iterable $orderIds): Collection
     {
-        $orderedLines = $this->getProductLines(orderIds: $this->getAwaitingOrderIds(warehouse: $warehouse));
+        $orderedLines = $this->getProductLines(orderIds: $orderIds);
         $componentsByProduct = $this->warehouseProductComponentService->getComponentsByProduct(productIds: $orderedLines->pluck('product_id')->unique()->all());
 
         return $orderedLines->flatMap(function (array $line) use ($componentsByProduct) {
@@ -381,6 +382,49 @@ class WarehouseOrderService
                 ->map(fn (float $quantity, int $productId) => ['product_id' => $productId, 'product' => $products->get($productId), 'quantity' => $quantity])
                 ->values(),
         ]);
+    }
+
+    /**
+     * What staff should know before packing an order by hand: the goods its warehouse cannot give it,
+     * because they are not there or are held by the other orders being packed.
+     *
+     * @return Collection<int, array{product_id: int, name: string, unit: string, unit_label: string, needed: float, available: float}>
+     */
+    public function getMissingGoods(Order $order): Collection
+    {
+        $warehouse = $this->getOrderWarehouse(orderId: $order->id);
+        $hasGoodsOut = WarehouseOrderDispatch::where('order_id', $order->id)
+            ->whereIn('status', [WarehouseDispatchStatus::Dispatched, WarehouseDispatchStatus::ReturnPending])
+            ->exists();
+        if (!$warehouse || $hasGoodsOut) {
+            return collect();
+        }
+
+        $otherPackingOrderIds = Order::whereIn('id', $this->getAwaitingOrderIds(warehouse: $warehouse))
+            ->where('order_status', 'processing')
+            ->whereKeyNot($order->id)
+            ->pluck('id');
+        $heldQuantities = $this->getWarehouseLines(orderIds: $otherPackingOrderIds)
+            ->groupBy('product_id')
+            ->map(fn (Collection $lines) => (float)$lines->sum('qty'));
+        $orderLines = $this->getWarehouseLines(orderIds: [$order->id]);
+        $availableQuantities = $this->getStockQuantities(warehouse: $warehouse, orderedLines: $orderLines)
+            ->map(fn (float $quantity, int $productId) => round(max($quantity - ($heldQuantities[$productId] ?? 0), 0), 3));
+
+        return $this->compareWithStock(orderedLines: $orderLines, stockQuantities: $availableQuantities)
+            ->where('shortage', '>', 0)
+            ->map(function (array $item) {
+                $unit = WarehouseUnit::ofProduct($item['product']);
+                return [
+                    'product_id' => $item['product_id'],
+                    'name' => $item['product']?->localized_name ?? $item['product']?->name ?? translate('deleted_product') . ' #' . $item['product_id'],
+                    'unit' => $unit->value,
+                    'unit_label' => $unit->label(),
+                    'needed' => $item['needed'],
+                    'available' => $item['in_stock'],
+                ];
+            })
+            ->values();
     }
 
     /**

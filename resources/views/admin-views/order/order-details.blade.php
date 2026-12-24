@@ -2243,6 +2243,13 @@
           data-text="{{ translate("order_is_already_delivered_you_can_not_change_it") }}!"></span>
     <span id="message-order-status-paid-first-text"
           data-text="{{ translate("before_delivered_you_need_to_make_payment_status_paid") }}!"></span>
+    <span id="missing-goods-text" data-url="{{ route('admin.orders.missing-goods', $order['id']) }}"
+          data-title="{{ translate('this_order_lacks_goods') }}"
+          data-subtitle="{{ translate('goods_held_by_other_packaging_orders_are_not_counted') }}"
+          data-quantities="{{ translate('needs_x_available_y') }}"
+          data-failed="{{ translate('could_not_check_the_stock') }}"
+          data-confirm="{{ translate('move_it_anyway') }}"
+          data-cancel="{{ translate('leave_it_as_it_is') }}"></span>
     <span id="order-status-url" data-url="{{ $order->order_source === \App\Enums\OrderSource::EasyOrders ? route('admin.orders.easy-orders.status') : route('admin.orders.status') }}"></span>
     <span id="payment-status-url" data-url="{{ $order->order_source === \App\Enums\OrderSource::EasyOrders ? route('admin.orders.easy-orders.payment-status') : route('admin.orders.payment-status') }}"></span>
 
@@ -2300,7 +2307,7 @@
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/file-upload/pdf-worker.min.js') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/file-upload/multiple-document-upload.js') }}"></script>
 
-    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js?v=1.1') }}"></script>
+    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js?v=1.2') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/backend/admin/js/order-edit.js') }}"></script>
     <script>
         openOffcanvasAfterModal('#confirm-edit-order', '#confirm-edit-order-modal', '#offcanvasEditProducts');

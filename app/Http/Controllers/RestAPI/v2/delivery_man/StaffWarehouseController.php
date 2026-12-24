@@ -63,6 +63,19 @@ class StaffWarehouseController extends Controller
     }
 
     /**
+     * Asked before an order is moved to packaging by hand.
+     */
+    public function getMissingGoods(Request $request): JsonResponse
+    {
+        $order = Order::find($request->integer('order_id'));
+        if (!$order) {
+            return response()->json(['message' => translate('order_not_found')], 404);
+        }
+
+        return response()->json(['missing_goods' => $this->warehouseOrderService->getMissingGoods(order: $order)]);
+    }
+
+    /**
      * Only the products that are short. Confirmed orders come first: the ones already being packed hold their goods.
      */
     private function formatShortages(Collection $items): Collection
