@@ -63,18 +63,19 @@ class StaffAppWarehouseTest extends TestCase
     public function test_staff_see_only_the_products_in_stock_with_their_quantity_and_unit(): void
     {
         $salmon = $this->createProduct('Salmon', arabicName: 'سلمون');
-        $caviar = $this->createProduct('Caviar');
+        $tuna = $this->createProduct('Tuna', arabicName: 'تونة');
         $this->createProduct('Shrimp');
         $this->setStock(productId: $salmon, quantity: 2.5);
-        $this->setStock(productId: $caviar, quantity: 12);
-        app(WarehouseStockService::class)->setUnit(productId: $caviar, unit: WarehouseUnit::Piece);
+        $this->setStock(productId: $tuna, quantity: 12);
+        app(WarehouseStockService::class)->setUnit(productId: $tuna, unit: WarehouseUnit::Piece);
 
         $response = $this->getJson(self::AVAILABLE_STOCK_URL, $this->authHeader(DeliveryManAppRole::WarehouseSupervisor))->assertOk();
 
+        $this->assertSame(['تونة', 'سلمون'], array_column($response->json('products'), 'name'));
         $products = collect($response->json('products'))->keyBy('product_id');
         $this->assertCount(2, $products);
         $this->assertEquals([2.5, 'kg'], [$products[$salmon]['quantity'], $products[$salmon]['unit']]);
-        $this->assertEquals([12, 'piece'], [$products[$caviar]['quantity'], $products[$caviar]['unit']]);
+        $this->assertEquals([12, 'piece'], [$products[$tuna]['quantity'], $products[$tuna]['unit']]);
     }
 
     public function test_delivery_men_are_refused(): void

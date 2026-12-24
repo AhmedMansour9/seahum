@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Warehouse;
 
+use App\Enums\OrderSource;
 use App\Services\OrderStatusUpdateService;
 use App\Services\WarehouseOrderService;
 use App\Services\WarehouseProductComponentService;
@@ -9,7 +10,7 @@ use Mockery\MockInterface;
 use Tests\TestCase;
 
 /**
- * Confirmed orders move to packaging by themselves, oldest first, only when their branch has everything they need.
+ * Confirmed orders move to packaging by themselves, highest total first, only when their branch has everything they need.
  */
 class WarehouseAutoPackingTest extends TestCase
 {
@@ -59,6 +60,25 @@ class WarehouseAutoPackingTest extends TestCase
         $orderDueToday->forceFill(['scheduled_for' => $today->toDateString()])->save();
 
         $this->assertSame([$orderDueToday->id], app(WarehouseOrderService::class)->getConfirmedOrderIdsInStock());
+    }
+
+    public function test_the_highest_total_with_shipping_gets_the_stock_first_and_the_older_order_when_equal(): void
+    {
+        $shrimp = $this->createProduct('Shrimp');
+        $this->setStock(productId: $shrimp, quantity: 3);
+        $cheapOrder = $this->createOrder(lines: [[$shrimp, 1]]);
+        $cheapOrder->forceFill(['order_amount' => 500])->save();
+        $storeOrder = $this->createOrder(lines: [[$shrimp, 1]]);
+        $storeOrder->forceFill(['order_amount' => 1000])->save();
+        $equalNewerOrder = $this->createOrder(lines: [[$shrimp, 1]]);
+        $equalNewerOrder->forceFill(['order_amount' => 1000])->save();
+        $easyOrdersOrder = $this->createOrder(lines: [[$shrimp, 1]]);
+        $easyOrdersOrder->forceFill(['order_source' => OrderSource::EasyOrders, 'order_amount' => 950, 'shipping_cost' => 70])->save();
+
+        $this->assertSame(
+            [$easyOrdersOrder->id, $storeOrder->id, $equalNewerOrder->id],
+            app(WarehouseOrderService::class)->getConfirmedOrderIdsInStock(),
+        );
     }
 
     public function test_a_governorate_order_waits_for_staff_and_holds_stock_only_once_they_pack_it(): void

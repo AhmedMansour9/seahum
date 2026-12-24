@@ -53,6 +53,9 @@ trait InteractsWithWarehouse
             $table->string('delivery_type')->nullable();
             $table->date('scheduled_for')->nullable();
             $table->string('governorate')->nullable();
+            $table->string('order_source')->nullable();
+            $table->decimal('order_amount', 12, 2)->default(0);
+            $table->decimal('shipping_cost', 12, 2)->default(0);
             $table->decimal('discount_amount', 12, 2)->default(0);
             $table->decimal('extra_discount', 12, 2)->default(0);
             $table->timestamps();
