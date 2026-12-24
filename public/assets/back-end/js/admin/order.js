@@ -263,6 +263,17 @@ function updateDeliveryPeriod(deliveryPeriod) {
     });
 }
 
+/** Moving an order to packing also asks for the delivery time when it has none yet. */
+function addMissingDeliveryPeriodChoice(confirmation) {
+    const choice = $("#delivery-period-choice").data();
+    if (!choice || choice.current) {
+        return confirmation;
+    }
+    const {html, didOpen, preConfirm} = getDeliveryPeriodChoice();
+    const body = $('<div></div>').append(confirmation.html ?? $('<p></p>').text(confirmation.text), $('<hr>'), $('<strong class="d-block mb-3"></strong>').text(choice.title), html);
+    return {...confirmation, text: '', html: body[0], didOpen, preConfirm};
+}
+
 async function getStatusConfirmation(status) {
     const texts = $("#missing-goods-text").data();
     const confirmation = {
@@ -274,9 +285,13 @@ async function getStatusConfirmation(status) {
     if (status === 'confirmed') {
         return {...confirmation, ...getDeliveryPeriodChoice()};
     }
-    if (status !== 'processing' || !texts) {
+    if (status !== 'processing') {
         return confirmation;
     }
+    return addMissingDeliveryPeriodChoice(texts ? await getPackingConfirmation(texts, confirmation) : confirmation);
+}
+
+async function getPackingConfirmation(texts, confirmation) {
     $("#loading").fadeIn();
     try {
         const response = await $.get({url: texts.url, timeout: 10000});
@@ -321,7 +336,7 @@ $("#order_status").on('change', async function (e) {
                 data: {
                     "id": $(this).data('id'),
                     "order_status": value,
-                    "delivery_period": value === 'confirmed' ? result.value.deliveryPeriod : null
+                    "delivery_period": result.value.deliveryPeriod ?? null
                 },
                 success: function (response) {
                     if (response?.status) {

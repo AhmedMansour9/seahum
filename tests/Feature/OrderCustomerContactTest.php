@@ -98,12 +98,16 @@ class OrderCustomerContactTest extends TestCase
         $this->putJson($statusEndpoint, ['order_id' => $orderId, 'status' => 'confirmed', 'delivery_period' => ' بعد العشا '], $headers)->assertOk();
         $this->assertSame('بعد العشا', $getPeriod());
         $this->putJson($statusEndpoint, ['order_id' => $orderId, 'status' => 'confirmed'], $headers)->assertOk();
-        $this->putJson($statusEndpoint, ['order_id' => $orderId, 'status' => 'processing', 'delivery_period' => 'قبل 2'], $headers)->assertOk();
+        $this->putJson($statusEndpoint, ['order_id' => $orderId, 'status' => 'processing'], $headers)->assertOk();
         $this->assertSame('بعد العشا', $getPeriod());
+        $this->putJson($statusEndpoint, ['order_id' => $orderId, 'status' => 'delivered', 'delivery_period' => 'قبل 2'], $headers)->assertOk();
+        $this->assertSame('بعد العشا', $getPeriod());
+        $this->putJson($statusEndpoint, ['order_id' => $orderId, 'status' => 'processing', 'delivery_period' => 'قبل 2'], $headers)->assertOk();
+        $this->assertSame('قبل 2', $getPeriod());
 
         $periodEndpoint = '/api/v2/delivery-man/staff/update-delivery-period';
         $this->putJson($periodEndpoint, ['order_id' => $orderId, 'delivery_period' => str_repeat('و', 51)], $headers)->assertForbidden();
-        $this->assertSame('بعد العشا', $getPeriod());
+        $this->assertSame('قبل 2', $getPeriod());
         $this->putJson($periodEndpoint, ['order_id' => $orderId, 'delivery_period' => null], $headers)->assertOk();
         $this->assertNull($getPeriod());
     }

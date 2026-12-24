@@ -45,7 +45,7 @@ class EasyOrdersOrderController
                 'message' => translate('Order_not_found'),
             ], 404);
         }
-        $orderDeliveryPeriodService->saveOnConfirmation(orderId: $validated['id'], status: $validated['order_status'], deliveryPeriod: $validated['delivery_period'] ?? null);
+        $orderDeliveryPeriodService->saveOnStatusChange(orderId: $validated['id'], status: $validated['order_status'], deliveryPeriod: $validated['delivery_period'] ?? null);
 
         return response()->json([
             'status' => 1,

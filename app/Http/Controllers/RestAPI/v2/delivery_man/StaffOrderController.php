@@ -249,7 +249,7 @@ class StaffOrderController extends Controller
 
         $statusResult = $this->deliveryAppOrderStatusService->changeStatus(order: $order, status: $request['status'], deliveryManId: $staff['id'], cancelReason: $request['cancel_reason']);
         if ($statusResult['status']) {
-            $this->orderDeliveryPeriodService->saveOnConfirmation(orderId: $order['id'], status: $request['status'], deliveryPeriod: $request['delivery_period']);
+            $this->orderDeliveryPeriodService->saveOnStatusChange(orderId: $order['id'], status: $request['status'], deliveryPeriod: $request['delivery_period']);
         }
 
         return response()->json($statusResult);
@@ -291,7 +291,7 @@ class StaffOrderController extends Controller
         if ($request['result'] === 'postponed') {
             $this->deliveryAppStaffService->updateScheduledFor(orderId: $order['id'], scheduledFor: $request['scheduled_for']);
         }
-        $this->orderDeliveryPeriodService->saveOnConfirmation(orderId: $order['id'], status: $request['result'], deliveryPeriod: $request['delivery_period']);
+        $this->orderDeliveryPeriodService->saveOnStatusChange(orderId: $order['id'], status: $request['result'], deliveryPeriod: $request['delivery_period']);
         $this->orderContactService->record(orderId: $order['id'], result: $request['result'], note: $request['note']);
 
         return response()->json(['status' => 1, 'message' => translate('successfully_updated')]);

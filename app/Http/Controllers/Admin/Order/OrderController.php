@@ -737,7 +737,7 @@ class OrderController extends BaseController
             status: $request['order_status'],
         );
         if ($statusResult['status']) {
-            $orderDeliveryPeriodService->saveOnConfirmation(orderId: $request['id'], status: $request['order_status'], deliveryPeriod: $request['delivery_period']);
+            $orderDeliveryPeriodService->saveOnStatusChange(orderId: $request['id'], status: $request['order_status'], deliveryPeriod: $request['delivery_period']);
         }
 
         return response()->json($statusResult);
