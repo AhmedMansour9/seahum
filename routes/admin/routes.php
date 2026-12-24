@@ -255,6 +255,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
     });
 
     Route::group(['prefix' => 'orders', 'as' => 'orders.', 'middleware' => ['module:orders']], function () {
+        Route::get('missing-goods/{orderId}', [WarehouseOrderController::class, 'getMissingGoods'])->name('missing-goods');
         Route::get('easy-orders/export/{status}', [OrderController::class, 'exportEasyOrdersList'])->name('easy-orders.export-excel');
         Route::get('easy-orders/{status?}', [OrderController::class, 'easyOrdersIndex'])->name('easy-orders');
         Route::post('easy-orders/status', [EasyOrdersOrderController::class, 'updateStatus'])->name('easy-orders.status');

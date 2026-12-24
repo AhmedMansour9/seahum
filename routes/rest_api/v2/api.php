@@ -197,6 +197,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                 Route::controller(StaffWarehouseController::class)->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {
                     Route::get('shortages', 'getShortages');
                     Route::get('available-stock', 'getAvailableStock');
+                    Route::get('missing-goods', 'getMissingGoods');
                 });
 
                 Route::controller(StaffOrderController::class)->group(function () {

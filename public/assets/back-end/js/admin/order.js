@@ -181,18 +181,61 @@ $(".payment-status").on('click', function (e) {
     })
 });
 
-$("#order_status").on('change', function (e) {
-    let value = $(this).val();
-    Swal.fire({
+function getMissingGoodsMessage(missingGoods) {
+    const texts = $("#missing-goods-text").data();
+    const list = $('<ul class="list-unstyled d-flex flex-column gap-2 mb-3 text-start"></ul>');
+    missingGoods.forEach((item) => {
+        const quantities = texts.quantities
+            .replace(':needed', `${item.needed} ${item.unit_label}`)
+            .replace(':available', `${item.available} ${item.unit_label}`);
+        list.append($('<li></li>').append($('<strong class="d-block"></strong>').text(item.name), $('<span class="text-danger"></span>').text(quantities)));
+    });
+    return $('<div></div>').append(list, $('<small></small>').text(texts.subtitle))[0];
+}
+
+async function getStatusConfirmation(status) {
+    const texts = $("#missing-goods-text").data();
+    const confirmation = {
         title: $("#message-status-title-text").data('text'),
         text: $("#message-status-subtitle-text").data('text'),
+        confirmButtonText: $("#message-status-confirm-text").data('text'),
+        cancelButtonText: $("#message-status-cancel-text").data('text'),
+    };
+    if (status !== 'processing' || !texts) {
+        return confirmation;
+    }
+    $("#loading").fadeIn();
+    try {
+        const response = await $.get({url: texts.url, timeout: 10000});
+        if (!response.missing_goods.length) {
+            return confirmation;
+        }
+        return {
+            title: texts.title,
+            html: getMissingGoodsMessage(response.missing_goods),
+            confirmButtonText: texts.confirm,
+            cancelButtonText: texts.cancel,
+        };
+    } catch (error) {
+        return {...confirmation, text: texts.failed};
+    } finally {
+        $("#loading").fadeOut();
+    }
+}
+
+$("#order_status").on('change', async function (e) {
+    let value = $(this).val();
+    const confirmation = await getStatusConfirmation(value);
+    Swal.fire({
+        ...confirmation,
         showCancelButton: true,
         icon: "warning",
         confirmButtonColor: '#377dff',
         cancelButtonColor: '#dd3333',
-        confirmButtonText: $("#message-status-confirm-text").data('text'),
-        cancelButtonText: $("#message-status-cancel-text").data('text'),
     }).then((result) => {
+        if (!result.value) {
+            $(this).val($(this).find('option[selected]').val());
+        }
         if (result.value) {
             $.ajaxSetup({
                 headers: {

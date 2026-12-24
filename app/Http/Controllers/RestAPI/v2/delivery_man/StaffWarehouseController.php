@@ -27,8 +27,9 @@ class StaffWarehouseController extends Controller
     }
 
     /**
-     * What the open orders still lack. With `by_region` the confirmed governorate orders are listed apart;
-     * app versions that do not send it keep getting everything in one list.
+     * What the open orders still lack. With `by_region` the confirmed governorate orders are listed apart,
+     * and `with_unconfirmed` adds the governorate orders still waiting for confirmation.
+     * App versions that do not send them keep getting what they know how to show.
      */
     public function getShortages(Request $request): JsonResponse
     {
@@ -38,7 +39,9 @@ class StaffWarehouseController extends Controller
                 'shortages' => $this->formatShortages(items: $warehouse ? $this->warehouseOrderService->getShortages(warehouse: $warehouse) : collect()),
             ]);
         }
-        $shortagesByRegion = $warehouse ? $this->warehouseOrderService->getShortagesByRegion(warehouse: $warehouse) : ['greater_cairo' => collect(), 'governorates' => collect()];
+        $shortagesByRegion = $warehouse
+            ? $this->warehouseOrderService->getShortagesByRegion(warehouse: $warehouse, withUnconfirmedGovernorateOrders: $request->boolean('with_unconfirmed'))
+            : ['greater_cairo' => collect(), 'governorates' => collect()];
 
         return response()->json([
             'shortages' => $this->formatShortages(items: $shortagesByRegion['greater_cairo']),
@@ -63,6 +66,19 @@ class StaffWarehouseController extends Controller
     }
 
     /**
+     * Asked before an order is moved to packaging by hand.
+     */
+    public function getMissingGoods(Request $request): JsonResponse
+    {
+        $order = Order::find($request->integer('order_id'));
+        if (!$order) {
+            return response()->json(['message' => translate('order_not_found')], 404);
+        }
+
+        return response()->json(['missing_goods' => $this->warehouseOrderService->getMissingGoods(order: $order)]);
+    }
+
+    /**
      * Only the products that are short. Confirmed orders come first: the ones already being packed hold their goods.
      */
     private function formatShortages(Collection $items): Collection
@@ -78,6 +94,7 @@ class StaffWarehouseController extends Controller
             'needed' => $item['needed'],
             'in_stock' => $item['in_stock'],
             'shortage' => $item['shortage'],
+            'unconfirmed_shortage' => $item['unconfirmed_shortage'] ?? 0,
             'orders' => collect($item['order_ids'])
                 ->map(fn (int $orderId) => ['id' => $orderId, 'status' => $orderStatuses[$orderId] ?? null])
                 ->sortBy(fn (array $order) => $order['status'] === 'confirmed' ? 0 : 1)

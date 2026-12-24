@@ -3173,4 +3173,10 @@ ____________________________________________________on_search_engines_and_see_th
 	"order_canceled" => "Order canceled",
 	"note_saved" => "Note saved",
 	"this_order_is_already_finished" => "This order is already finished",
+	"this_order_lacks_goods" => "This order is short of goods",
+	"goods_held_by_other_packaging_orders_are_not_counted" => "Goods held for other orders in packaging are not counted as available.",
+	"needs_x_available_y" => "Needs :needed, available :available",
+	"could_not_check_the_stock" => "Could not check the stock. Make sure the goods are there before moving it.",
+	"move_it_anyway" => "Move it anyway",
+	"leave_it_as_it_is" => "Leave it as it is",
 ];

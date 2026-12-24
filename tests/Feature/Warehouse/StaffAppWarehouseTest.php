@@ -5,6 +5,7 @@ namespace Tests\Feature\Warehouse;
 use App\Enums\DeliveryManAppRole;
 use App\Enums\Warehouse\WarehouseUnit;
 use App\Http\Middleware\ActivationCheckMiddleware;
+use App\Services\WarehouseProductComponentService;
 use App\Services\WarehouseStockService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -20,6 +21,7 @@ class StaffAppWarehouseTest extends TestCase
     use InteractsWithWarehouse;
 
     private const SHORTAGES_URL = '/api/v2/delivery-man/staff/shortages';
+    private const MISSING_GOODS_URL = '/api/v2/delivery-man/staff/missing-goods?order_id=';
     private const AVAILABLE_STOCK_URL = '/api/v2/delivery-man/staff/available-stock';
 
     protected function setUp(): void
@@ -85,6 +87,39 @@ class StaffAppWarehouseTest extends TestCase
         $this->assertSame([$cairoOrder->id, $packedGovernorateOrder->id], array_column($response->json('shortages.0.orders'), 'id'));
     }
 
+    public function test_governorate_orders_waiting_for_confirmation_are_counted_and_told_apart_when_asked_for(): void
+    {
+        $shrimp = $this->createProduct('Shrimp');
+        $salmon = $this->createProduct('Salmon');
+        $this->setStock(productId: $shrimp, quantity: 2);
+        $confirmedOrder = $this->createOrder(lines: [[$shrimp, 3]]);
+        $unconfirmedOrder = $this->createOrder(lines: [[$shrimp, 4], [$salmon, 1]], status: 'pending');
+        foreach ([$confirmedOrder, $unconfirmedOrder] as $governorateOrder) {
+            $governorateOrder->forceFill(['governorate' => 'الإسكندرية'])->save();
+        }
+        $this->createOrder(lines: [[$salmon, 9]], status: 'pending')->forceFill(['governorate' => 'القاهرة'])->save();
+        $headers = $this->authHeader(DeliveryManAppRole::Admin);
+
+        $this->getJson(self::SHORTAGES_URL . '?by_region=1', $headers)
+            ->assertJsonCount(1, 'governorate_shortages')
+            ->assertJsonPath('governorate_shortages.0.shortage', 1)
+            ->assertJsonPath('governorate_shortages.0.unconfirmed_shortage', 0);
+        $this->getJson(self::SHORTAGES_URL . '?by_region=1&with_unconfirmed=1', $headers)
+            ->assertOk()
+            ->assertJsonCount(0, 'shortages')
+            ->assertJsonCount(2, 'governorate_shortages')
+            ->assertJsonPath('governorate_shortages.0.product_id', $shrimp)
+            ->assertJsonPath('governorate_shortages.0.needed', 7)
+            ->assertJsonPath('governorate_shortages.0.shortage', 5)
+            ->assertJsonPath('governorate_shortages.0.unconfirmed_shortage', 4)
+            ->assertJsonPath('governorate_shortages.0.orders', [
+                ['id' => $confirmedOrder->id, 'status' => 'confirmed'],
+                ['id' => $unconfirmedOrder->id, 'status' => 'pending'],
+            ])
+            ->assertJsonPath('governorate_shortages.1.product_id', $salmon)
+            ->assertJsonPath('governorate_shortages.1.unconfirmed_shortage', 1);
+    }
+
     public function test_staff_see_only_the_products_in_stock_with_their_quantity_and_unit(): void
     {
         $salmon = $this->createProduct('Salmon', arabicName: 'سلمون');
@@ -103,8 +138,53 @@ class StaffAppWarehouseTest extends TestCase
         $this->assertEquals([12, 'piece'], [$products[$tuna]['quantity'], $products[$tuna]['unit']]);
     }
 
+    public function test_staff_are_told_what_an_order_lacks_after_the_goods_other_packing_orders_hold(): void
+    {
+        $shrimp = $this->createProduct('Shrimp', arabicName: 'جمبري');
+        $salmon = $this->createProduct('Salmon');
+        $offer = $this->createProduct('Offer');
+        app(WarehouseProductComponentService::class)->saveComponents(productId: $offer, components: [$shrimp => 2]);
+        $this->setStock(productId: $shrimp, quantity: 5);
+        $this->setStock(productId: $salmon, quantity: 1);
+        $this->createOrder(lines: [[$shrimp, 2]], status: 'processing');
+        $this->createOrder(lines: [[$shrimp, 5]]);
+        $shortOrder = $this->createOrder(lines: [[$offer, 2], [$salmon, 1]]);
+        $coveredOrder = $this->createOrder(lines: [[$shrimp, 3]]);
+        $headers = $this->authHeader(DeliveryManAppRole::CustomerService);
+
+        $missingGoods = $this->getJson(self::MISSING_GOODS_URL . $shortOrder->id, $headers)->assertOk()->json('missing_goods');
+        $this->assertCount(1, $missingGoods);
+        $this->assertSame([$shrimp, 'جمبري', 'kg'], [$missingGoods[0]['product_id'], $missingGoods[0]['name'], $missingGoods[0]['unit']]);
+        $this->assertEquals([4, 3], [$missingGoods[0]['needed'], $missingGoods[0]['available']]);
+        $this->getJson(self::MISSING_GOODS_URL . $coveredOrder->id, $headers)->assertOk()->assertExactJson(['missing_goods' => []]);
+        $this->getJson(self::MISSING_GOODS_URL . 999, $headers)->assertNotFound();
+    }
+
+    public function test_an_order_whose_goods_already_left_lacks_nothing(): void
+    {
+        $shrimp = $this->createProduct('Shrimp');
+        $this->setStock(productId: $shrimp, quantity: 1);
+        $order = $this->createOrder(lines: [[$shrimp, 1]], status: 'processing');
+        $this->changeOrderStatus($order, 'out_for_delivery');
+
+        $this->getJson(self::MISSING_GOODS_URL . $order->id, $this->authHeader(DeliveryManAppRole::Admin))->assertOk()->assertExactJson(['missing_goods' => []]);
+    }
+
+    public function test_the_admin_order_page_gets_the_same_missing_goods(): void
+    {
+        $shrimp = $this->createProduct('Shrimp');
+        $order = $this->createOrder(lines: [[$shrimp, 2]]);
+
+        $this->actingAs($this->createAdmin(), 'admin')
+            ->getJson(route('admin.orders.missing-goods', $order->id))
+            ->assertOk()
+            ->assertJsonCount(1, 'missing_goods')
+            ->assertJsonPath('missing_goods.0.product_id', $shrimp);
+    }
+
     public function test_delivery_men_are_refused(): void
     {
+        $this->getJson(self::MISSING_GOODS_URL . 1, $this->authHeader(DeliveryManAppRole::DeliveryMan))->assertForbidden();
         $this->getJson(self::AVAILABLE_STOCK_URL, $this->authHeader(DeliveryManAppRole::DeliveryMan))->assertForbidden();
         $this->getJson(self::SHORTAGES_URL, $this->authHeader(DeliveryManAppRole::DeliveryMan))->assertForbidden();
     }
