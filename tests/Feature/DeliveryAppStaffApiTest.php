@@ -61,6 +61,30 @@ class DeliveryAppStaffApiTest extends TestCase
         $response->assertJsonPath('orders.0.customer.longitude', null);
     }
 
+    public function test_each_order_says_how_many_times_its_customer_has_bought(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $setCustomer = fn (int $orderId, string $phone, ?int $customerId = null) => DB::table('orders')->where('id', $orderId)->update([
+            'shipping_address_data' => json_encode(['contact_person_name' => 'Mona Adel', 'phone' => $phone]),
+            'customer_id' => $customerId,
+            'is_guest' => $customerId === null ? 1 : 0,
+        ]);
+        $setCustomer($this->createOrder(status: 'delivered'), '01011111111');
+        $setCustomer($this->createOrder(status: 'canceled'), '01011111111');
+        $setCustomer($this->createOrder(status: 'pending'), '01011111111');
+        $setCustomer($this->createOrder(status: 'delivered'), '01033333333', 9);
+        $setCustomer($samePhone = $this->createOrder(status: 'pending'), '+201011111111');
+        $setCustomer($sameAccount = $this->createOrder(status: 'confirmed'), '01044444444', 9);
+        $setCustomer($newCustomer = $this->createOrder(status: 'confirmed'), '01022222222');
+
+        $orders = collect($this->getJson(self::STAFF_ENDPOINT . 'orders', $this->authHeader($token))->assertOk()->json('orders'))->keyBy('id');
+
+        $this->assertSame(2, $orders[$samePhone]['customer_orders_count']);
+        $this->assertSame(2, $orders[$sameAccount]['customer_orders_count']);
+        $this->assertSame(1, $orders[$newCustomer]['customer_orders_count']);
+        $this->getJson(self::STAFF_ENDPOINT . "order-details?order_id={$samePhone}", $this->authHeader($token))->assertOk()->assertJsonPath('customer_orders_count', 2);
+    }
+
     public function test_orders_can_be_filtered_by_status(): void
     {
         $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
