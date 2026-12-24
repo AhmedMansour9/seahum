@@ -80,7 +80,7 @@ class Order extends Model
 {
     use DemoMaskingTrait;
 
-    private const OPEN_ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'out_for_delivery'];
+    public const OPEN_ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'out_for_delivery'];
 
     protected $fillable = [
         'id',

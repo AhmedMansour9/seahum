@@ -9,6 +9,7 @@ use App\Models\DeliveryMan;
 use App\Models\Order;
 use App\Services\StaffNotificationService;
 use App\Utils\OrderManager;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -185,6 +186,71 @@ class StaffNotificationServiceTest extends TestCase
         $this->assertEqualsCanonicalizing([$failingAdminId, $customerServiceId], $notifiedIds);
     }
 
+    public function test_admins_get_the_governorates_with_two_or_more_orders_not_shipped_yet(): void
+    {
+        $this->addOpenOrderColumns();
+        $adminId = $this->createAccount(role: DeliveryManAppRole::Admin);
+        $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $this->createAccount(role: DeliveryManAppRole::Admin, isActive: false);
+        $this->addOpenOrder(['governorate' => 'الإسكندرية', 'order_amount' => 1000, 'shipping_cost' => 100, 'order_source' => OrderSource::EasyOrders->value]);
+        $this->addOpenOrder(['governorate' => 'الإسكندرية', 'order_amount' => 500, 'shipping_cost' => 50, 'order_status' => 'pending']);
+        foreach (['confirmed', 'processing', 'confirmed'] as $status) {
+            $this->addOpenOrder(['governorate' => 'الغربية', 'order_amount' => 200, 'order_status' => $status]);
+        }
+        $this->addOpenOrder(['governorate' => 'أسوان', 'order_amount' => 900]);
+        $this->addOpenOrder(['governorate' => 'أسوان', 'order_amount' => 900, 'order_status' => 'out_for_delivery']);
+        $this->addOpenOrder(['governorate' => 'القاهرة']);
+        $this->addOpenOrder(['governorate' => 'القاهرة']);
+
+        $pushes = [];
+        $this->assertSame(2, $this->serviceRecordingPushes(pushes: $pushes)->notifyGovernorateBatches());
+
+        $this->assertSame([$adminId], array_column($pushes, 'account_id'));
+        $this->assertSame("الغربية: 3 أوردر • 600 ج.م\nالإسكندرية: 2 أوردر • 1,600 ج.م (1 لسه متأكدش)", $pushes[0]['description']);
+    }
+
+    public function test_admins_get_the_orders_above_five_thousand_that_are_not_delivered(): void
+    {
+        $this->addOpenOrderColumns();
+        $adminId = $this->createAccount(role: DeliveryManAppRole::Admin);
+        $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $this->addOpenOrder(['order_amount' => 5000]);
+        $this->addOpenOrder(['order_amount' => 9000, 'order_status' => 'delivered']);
+        $this->addOpenOrder(['order_amount' => 9000, 'order_status' => 'canceled']);
+        $aboveWithShipping = $this->addOpenOrder(['order_amount' => 4950, 'shipping_cost' => 60, 'order_source' => OrderSource::EasyOrders->value, 'order_status' => 'out_for_delivery']);
+
+        $pushes = [];
+        $service = $this->serviceRecordingPushes(pushes: $pushes);
+        $this->assertSame(1, $service->notifyHighValueOpenOrders());
+        $this->assertSame([$adminId, $aboveWithShipping, "#{$aboveWithShipping} • 5,010 ج.م • خارج للتوصيل"], [$pushes[0]['account_id'], $pushes[0]['order_id'], $pushes[0]['description']]);
+
+        $biggest = $this->addOpenOrder(['order_amount' => 9799, 'governorate' => 'المنوفية', 'order_status' => 'pending']);
+        $this->assertSame(2, $service->notifyHighValueOpenOrders());
+        $this->assertSame(0, $pushes[1]['order_id']);
+        $this->assertStringStartsWith("#{$biggest} • 9,799 ج.م • المنوفية • لسه متأكدش\n", $pushes[1]['description']);
+    }
+
+    public function test_admins_get_nothing_when_no_order_needs_attention(): void
+    {
+        $this->addOpenOrderColumns();
+        $this->createAccount(role: DeliveryManAppRole::Admin);
+        $this->addOpenOrder(['governorate' => 'أسوان', 'order_amount' => 900]);
+
+        $pushes = [];
+        $service = $this->serviceRecordingPushes(pushes: $pushes);
+
+        $this->assertSame([0, 0], [$service->notifyGovernorateBatches(), $service->notifyHighValueOpenOrders()]);
+        $this->assertSame([], $pushes);
+    }
+
+    public function test_the_admin_digest_runs_at_midnight_noon_and_six_in_cairo(): void
+    {
+        $this->artisan('schedule:list')->assertSuccessful();
+        $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains($event->command, 'orders:notify-admins-open-orders'));
+
+        $this->assertSame(['0 0,12,18 * * *', 'Africa/Cairo'], [$event?->expression, $event?->timezone]);
+    }
+
     public function test_a_failing_push_never_breaks_the_order_flow(): void
     {
         $this->createAccount(role: DeliveryManAppRole::Admin);
@@ -195,6 +261,34 @@ class StaffNotificationServiceTest extends TestCase
         $service->notifyNewOrder(order: $order);
 
         $this->assertTrue(true);
+    }
+
+    private function addOpenOrderColumns(): void
+    {
+        Schema::table('orders', function (Blueprint $table) {
+            $table->string('order_status')->default('confirmed');
+            $table->string('governorate')->nullable();
+            $table->decimal('order_amount', 12, 2)->default(0);
+        });
+    }
+
+    private function addOpenOrder(array $attributes): int
+    {
+        return DB::table('orders')->insertGetId($attributes);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $pushes Filled with what each account is sent.
+     */
+    private function serviceRecordingPushes(array &$pushes): StaffNotificationService
+    {
+        $service = Mockery::mock(StaffNotificationService::class)->makePartial()->shouldAllowMockingProtectedMethods();
+        $service->shouldReceive('sendPushNotificationToDeliveryManDevices')
+            ->andReturnUsing(function (DeliveryMan $deliveryMan, array $data) use (&$pushes) {
+                $pushes[] = ['account_id' => $deliveryMan->id, ...$data];
+            });
+
+        return $service;
     }
 
     private function createAccount(DeliveryManAppRole $role, bool $isActive = true): int

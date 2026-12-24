@@ -8,6 +8,7 @@ use App\Models\DeliveryMan;
 use App\Models\Order;
 use App\Traits\PushNotificationTrait;
 use App\Utils\OrderManager;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -20,6 +21,19 @@ class StaffNotificationService
 
     public const NEW_ORDER_TYPE = 'staff_new_order';
     public const POSTPONED_TODAY_TYPE = 'staff_postponed_today';
+    public const GOVERNORATE_BATCHES_TYPE = 'admin_governorate_batches';
+    public const HIGH_VALUE_ORDERS_TYPE = 'admin_high_value_orders';
+
+    private const MIN_GOVERNORATE_BATCH_ORDERS = 2;
+    private const HIGH_VALUE_ABOVE = 5000;
+    private const MAX_LISTED_ORDERS = 20;
+    private const NOT_SHIPPED_STATUSES = ['pending', 'confirmed', 'processing'];
+    private const STATUS_LABELS = [
+        'pending' => 'لسه متأكدش',
+        'confirmed' => 'مؤكد',
+        'processing' => 'في التعبئة',
+        'out_for_delivery' => 'خارج للتوصيل',
+    ];
 
     /**
      * Notifies every active staff account about a newly placed order.
@@ -43,7 +57,6 @@ class StaffNotificationService
 
     /**
      * Tells every active staff account how many postponed orders are due today; returns that count.
-     * One account failing to receive the push must not keep it from the others, so errors are only logged.
      */
     public function notifyPostponedOrdersDueToday(): int
     {
@@ -61,15 +74,74 @@ class StaffNotificationService
             'order_id' => 0,
             'type' => self::POSTPONED_TODAY_TYPE,
         ];
-        foreach ($this->getStaffAccounts() as $staffAccount) {
-            try {
-                $this->sendPushNotificationToDeliveryManDevices(deliveryMan: $staffAccount, data: $data);
-            } catch (Throwable $exception) {
-                Log::warning('Staff postponed orders notification failed', ['delivery_man_id' => $staffAccount['id'], 'error' => $exception->getMessage()]);
-            }
-        }
+        $this->sendToAccounts(accounts: $this->getStaffAccounts(), data: $data);
 
         return $dueTodayCount;
+    }
+
+    /**
+     * Tells the admins which governorates have enough orders to be sent together, with their number and value; returns how many governorates.
+     */
+    public function notifyGovernorateBatches(): int
+    {
+        $ordersByGovernorate = Order::governorate()
+            ->where('order_type', 'default_type')
+            ->whereIn('order_status', self::NOT_SHIPPED_STATUSES)
+            ->get(['id', 'governorate', 'order_status', 'order_source', 'order_amount', 'shipping_cost'])
+            ->groupBy('governorate')
+            ->filter(fn (Collection $orders) => $orders->count() >= self::MIN_GOVERNORATE_BATCH_ORDERS)
+            ->sortByDesc(fn (Collection $orders) => $orders->count());
+        if ($ordersByGovernorate->isEmpty()) {
+            return 0;
+        }
+
+        $this->sendToAccounts(accounts: $this->getStaffAccounts(roles: [DeliveryManAppRole::Admin]), data: [
+            'title' => '📍 محافظات فيها أوردرين أو أكتر: ' . $ordersByGovernorate->count(),
+            'description' => $ordersByGovernorate->map(function (Collection $orders, string $governorate) {
+                $unconfirmedCount = $orders->where('order_status', 'pending')->count();
+                return $governorate . ': ' . $orders->count() . ' أوردر • ' . $this->formatMoney(amount: $orders->sum(fn (Order $order) => $this->getTotalWithShipping(order: $order)))
+                    . ($unconfirmedCount > 0 ? ' (' . $unconfirmedCount . ' لسه متأكدش)' : '');
+            })->implode("\n"),
+            'image' => '',
+            'order_id' => 0,
+            'type' => self::GOVERNORATE_BATCHES_TYPE,
+        ]);
+
+        return $ordersByGovernorate->count();
+    }
+
+    /**
+     * Lists to the admins the big orders, from anywhere, that are not delivered yet; returns how many.
+     */
+    public function notifyHighValueOpenOrders(): int
+    {
+        $orders = Order::where('order_type', 'default_type')
+            ->whereIn('order_status', Order::OPEN_ORDER_STATUSES)
+            ->get(['id', 'governorate', 'order_status', 'order_source', 'order_amount', 'shipping_cost'])
+            ->filter(fn (Order $order) => $this->getTotalWithShipping(order: $order) > self::HIGH_VALUE_ABOVE)
+            ->sortByDesc(fn (Order $order) => $this->getTotalWithShipping(order: $order));
+        if ($orders->isEmpty()) {
+            return 0;
+        }
+
+        $lines = $orders->take(self::MAX_LISTED_ORDERS)->map(fn (Order $order) => implode(' • ', array_filter([
+            '#' . $order->id,
+            $this->formatMoney(amount: $this->getTotalWithShipping(order: $order)),
+            $order->governorate,
+            self::STATUS_LABELS[$order->order_status] ?? null,
+        ])));
+        if ($orders->count() > self::MAX_LISTED_ORDERS) {
+            $lines->push('+' . ($orders->count() - self::MAX_LISTED_ORDERS) . ' كمان');
+        }
+        $this->sendToAccounts(accounts: $this->getStaffAccounts(roles: [DeliveryManAppRole::Admin]), data: [
+            'title' => '💰 أوردرات فوق ' . number_format(self::HIGH_VALUE_ABOVE) . ' لسه متوصلتش: ' . $orders->count(),
+            'description' => $lines->implode("\n"),
+            'image' => '',
+            'order_id' => $orders->count() === 1 ? $orders->first()->id : 0,
+            'type' => self::HIGH_VALUE_ORDERS_TYPE,
+        ]);
+
+        return $orders->count();
     }
 
     /**
@@ -99,12 +171,40 @@ class StaffNotificationService
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, DeliveryMan>
+     * One account failing to receive the push must not keep it from the others, so errors are only logged.
      */
-    private function getStaffAccounts(): \Illuminate\Support\Collection
+    private function sendToAccounts(Collection $accounts, array $data): void
+    {
+        foreach ($accounts as $account) {
+            try {
+                $this->sendPushNotificationToDeliveryManDevices(deliveryMan: $account, data: $data);
+            } catch (Throwable $exception) {
+                Log::warning('Staff notification failed', ['type' => $data['type'], 'delivery_man_id' => $account['id'], 'error' => $exception->getMessage()]);
+            }
+        }
+    }
+
+    /**
+     * EasyOrders orders keep their shipping outside order_amount.
+     */
+    private function getTotalWithShipping(Order $order): float
+    {
+        return usdToDefaultCurrency(amount: (float)$order->order_amount + ($order->order_source === OrderSource::EasyOrders ? (float)$order->shipping_cost : 0));
+    }
+
+    private function formatMoney(float $amount): string
+    {
+        return number_format($amount) . ' ' . config('order_whatsapp.currency_label');
+    }
+
+    /**
+     * @param array<int, DeliveryManAppRole> $roles
+     * @return Collection<int, DeliveryMan>
+     */
+    private function getStaffAccounts(array $roles = [DeliveryManAppRole::Admin, DeliveryManAppRole::CustomerService]): Collection
     {
         return DeliveryMan::where(['seller_id' => 0, 'is_active' => 1])
-            ->whereIn('app_role', [DeliveryManAppRole::Admin->value, DeliveryManAppRole::CustomerService->value])
+            ->whereIn('app_role', array_column($roles, 'value'))
             ->get();
     }
 }
