@@ -57,6 +57,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property float $deliveryman_charge
  * @property DateTime $expected_delivery_date
  * @property Carbon|null $scheduled_for
+ * @property string|null $delivery_period
  * @property string|null $governorate
  * @property string|null $area
  * @property int|null $manual_rank
@@ -126,6 +127,7 @@ class Order extends Model
         'deliveryman_charge',
         'expected_delivery_date',
         'scheduled_for',
+        'delivery_period',
         'governorate',
         'area',
         'manual_rank',

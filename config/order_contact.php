@@ -24,6 +24,21 @@ return [
     ],
 
     /*
+     * Times of day the customer can be promised when the order is confirmed. The label is what gets saved on
+     * the order, and staff can type a time of their own instead. The value is only the icon shown next to it.
+     */
+    'delivery_periods' => [
+        'أي وقت' => '👌',
+        'في أسرع وقت' => '⚡',
+        'قبل 2' => '☀️',
+        'من 2 لـ 6' => '🌤️',
+        'بعد الشغل (بعد 5)' => '💼',
+        'من 6 لـ 10' => '🌙',
+        'بعد 10 بالليل' => '🌃',
+        'يتكلم قبلها' => '📞',
+    ],
+
+    /*
      * Ready answers of the delivery man on his own orders. The cancel reasons are the ones above that he can
      * meet at the door, so the stats count them together.
      */

@@ -22,6 +22,7 @@ use App\Services\CustomerWalletService;
 use App\Services\OrderEditReturnAmountService;
 use App\Services\OrderEditService;
 use App\Services\OrderInvoicePdfService;
+use App\Services\OrderDeliveryPeriodService;
 use App\Services\OrderStatusUpdateService;
 use App\Services\DeliveryManAssignmentService;
 use App\Services\ProductService;
@@ -720,18 +721,24 @@ class OrderController extends BaseController
         ]);
     }
 
-    public function updateStatus(Request $request, OrderStatusUpdateService $orderStatusUpdateService): JsonResponse
+    public function updateStatus(Request $request, OrderStatusUpdateService $orderStatusUpdateService, OrderDeliveryPeriodService $orderDeliveryPeriodService): JsonResponse
     {
+        $request->validate(['delivery_period' => OrderDeliveryPeriodService::VALIDATION_RULE]);
         $order = $this->orderRepo->getFirstWhere(params: ['id' => $request['id']]);
 
         if ($order['order_source'] === OrderSource::EasyOrders) {
             abort(404);
         }
 
-        return response()->json($orderStatusUpdateService->updateStatus(
+        $statusResult = $orderStatusUpdateService->updateStatus(
             orderId: $request['id'],
             status: $request['order_status'],
-        ));
+        );
+        if ($statusResult['status']) {
+            $orderDeliveryPeriodService->saveOnConfirmation(orderId: $request['id'], status: $request['order_status'], deliveryPeriod: $request['delivery_period']);
+        }
+
+        return response()->json($statusResult);
     }
 
     public function updateAddress(Request $request): RedirectResponse
@@ -792,6 +799,18 @@ class OrderController extends BaseController
         ]);
 
         $this->orderRepo->update(id: $validated['order_id'], data: ['scheduled_for' => $validated['scheduled_for'] ?? null]);
+
+        return response()->json(['status' => true, 'message' => translate('successfully_updated')]);
+    }
+
+    public function updateDeliveryPeriod(Request $request, OrderDeliveryPeriodService $orderDeliveryPeriodService): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_id' => 'required|exists:orders,id',
+            'delivery_period' => OrderDeliveryPeriodService::VALIDATION_RULE,
+        ]);
+
+        $orderDeliveryPeriodService->update(orderId: $validated['order_id'], deliveryPeriod: $validated['delivery_period'] ?? null);
 
         return response()->json(['status' => true, 'message' => translate('successfully_updated')]);
     }

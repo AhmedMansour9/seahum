@@ -27,6 +27,7 @@ class DeliveryAppStaffService
         private readonly EasyOrdersOrderEditService       $easyOrdersOrderEditService,
         private readonly DeliveryAppStaffOrderEditService $deliveryAppStaffOrderEditService,
         private readonly OrderContactService              $orderContactService,
+        private readonly OrderDeliveryPeriodService       $orderDeliveryPeriodService,
     )
     {
     }
@@ -281,6 +282,7 @@ class DeliveryAppStaffService
                 'phone' => $order->deliveryMan['phone'],
             ] : null,
             'scheduled_for' => $order['scheduled_for']?->format('Y-m-d'),
+            'delivery_period' => $order['delivery_period'],
             'governorate' => $order['governorate'],
             'area' => $order['area'],
             'manual_rank' => $order['manual_rank'],
@@ -307,6 +309,7 @@ class DeliveryAppStaffService
 
         return array_merge($this->formatOrderList(orders: collect([$order]))->first(), [
             'cancel_reasons' => config('order_contact.cancel_reasons'),
+            'delivery_periods' => $this->orderDeliveryPeriodService->getChoices(),
             'delivery_man_actions' => config('order_contact.delivery_man'),
             'delivery_man_notes' => $this->orderContactService->getDeliveryManNotes(orderId: $order['id']),
             'order_note' => $order['order_note'],

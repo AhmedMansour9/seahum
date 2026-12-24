@@ -36,6 +36,7 @@ class OrderActivityLogService
         'deliveryman_charge',
         'expected_delivery_date',
         'scheduled_for',
+        'delivery_period',
         'order_note',
         'shipping_address_data',
         'billing_address_data',

@@ -289,6 +289,11 @@
                                                         {{ $order['governorate'] }}
                                                     </span>
                                             @endif
+                                            @if($order['delivery_period'])
+                                                <span class="badge text-bg-success w-max-content">
+                                                        {{ translate('delivery_period') }}: {{ $order['delivery_period'] }}
+                                                    </span>
+                                            @endif
                                             @if($order['scheduled_for'])
                                                 <span class="badge text-bg-warning w-max-content">
                                                         {{ translate('postponed') }}: {{ $order['scheduled_for']->locale(app()->getLocale())->translatedFormat('d F Y') }}
@@ -474,7 +479,7 @@
 @endsection
 
 @push('script')
-    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js?v=1.2') }}"></script>
+    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js?v=1.4') }}"></script>
     <script>
         "use strict";
         (function () {

@@ -16,6 +16,7 @@ use App\Services\DeliveryManLocationService;
 use App\Services\EasyOrdersOrderEditService;
 use App\Services\EasyOrdersWebhookService;
 use App\Services\OrderContactService;
+use App\Services\OrderDeliveryPeriodService;
 use App\Services\OrderInvoicePdfService;
 use App\Services\OrderPaymentProofService;
 use App\Services\OrderStatusUpdateService;
@@ -40,6 +41,7 @@ class StaffOrderController extends Controller
         private readonly OrderPaymentProofService $orderPaymentProofService,
         private readonly DeliveryAppOrderStatusService $deliveryAppOrderStatusService,
         private readonly OrderContactService $orderContactService,
+        private readonly OrderDeliveryPeriodService $orderDeliveryPeriodService,
         private readonly DeliveryManLocationService $deliveryManLocationService,
     ) {}
 
@@ -201,12 +203,32 @@ class StaffOrderController extends Controller
         return response()->json(['status' => 1, 'message' => translate('successfully_updated')]);
     }
 
+    public function updateDeliveryPeriod(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|integer',
+            'delivery_period' => OrderDeliveryPeriodService::VALIDATION_RULE,
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
+        }
+
+        if (! Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])->exists()) {
+            return $this->orderNotFoundResponse();
+        }
+
+        $this->orderDeliveryPeriodService->update(orderId: $request['order_id'], deliveryPeriod: $request['delivery_period']);
+
+        return response()->json(['status' => 1, 'message' => translate('successfully_updated')]);
+    }
+
     public function updateOrderStatus(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
             'order_id' => 'required|integer',
             'status' => ['required', Rule::in(getOrderStatusList())],
             'cancel_reason' => 'nullable|string|max:150',
+            'delivery_period' => OrderDeliveryPeriodService::VALIDATION_RULE,
         ]);
         if ($validator->fails()) {
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
@@ -223,7 +245,12 @@ class StaffOrderController extends Controller
             return response()->json(['status' => 0, 'message' => translate('your_role_cannot_set_this_order_status')], 403);
         }
 
-        return response()->json($this->deliveryAppOrderStatusService->changeStatus(order: $order, status: $request['status'], deliveryManId: $staff['id'], cancelReason: $request['cancel_reason']));
+        $statusResult = $this->deliveryAppOrderStatusService->changeStatus(order: $order, status: $request['status'], deliveryManId: $staff['id'], cancelReason: $request['cancel_reason']);
+        if ($statusResult['status']) {
+            $this->orderDeliveryPeriodService->saveOnConfirmation(orderId: $order['id'], status: $request['status'], deliveryPeriod: $request['delivery_period']);
+        }
+
+        return response()->json($statusResult);
     }
 
     /**
@@ -237,6 +264,7 @@ class StaffOrderController extends Controller
             'note' => 'nullable|string|max:500',
             'scheduled_for' => 'required_if:result,postponed|nullable|date_format:Y-m-d',
             'cancel_reason' => 'required_if:result,cancel_requested|nullable|string|max:150',
+            'delivery_period' => OrderDeliveryPeriodService::VALIDATION_RULE,
         ]);
         if ($validator->fails()) {
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
@@ -261,6 +289,7 @@ class StaffOrderController extends Controller
         if ($request['result'] === 'postponed') {
             $this->deliveryAppStaffService->updateScheduledFor(orderId: $order['id'], scheduledFor: $request['scheduled_for']);
         }
+        $this->orderDeliveryPeriodService->saveOnConfirmation(orderId: $order['id'], status: $request['result'], deliveryPeriod: $request['delivery_period']);
         $this->orderContactService->record(orderId: $order['id'], result: $request['result'], note: $request['note']);
 
         return response()->json(['status' => 1, 'message' => translate('successfully_updated')]);
