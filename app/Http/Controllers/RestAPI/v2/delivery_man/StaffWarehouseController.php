@@ -58,13 +58,13 @@ class StaffWarehouseController extends Controller
         $products = $warehouse ? $this->warehouseStockService->getAvailableProducts(warehouse: $warehouse) : collect();
 
         return response()->json([
-            'products' => $products->map(fn (Product $product) => [
+            'products' => $products->toBase()->map(fn (Product $product) => [
                 'product_id' => $product->id,
                 'name' => $product->localized_name ?? $product->name,
                 'thumbnail_full_url' => $product->thumbnail_full_url,
                 'unit' => $product->warehouse_unit,
                 'quantity' => (float)$product->warehouse_quantity,
-            ]),
+            ])->sortBy('name')->values(),
         ]);
     }
 }
