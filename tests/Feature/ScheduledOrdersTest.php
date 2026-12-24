@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\Repositories\OrderRepositoryInterface;
 use App\Models\Order;
 use App\Services\DeliveryAppStaffOrderCreateService;
 use App\Services\DeliveryAppStaffService;
@@ -41,6 +42,7 @@ class ScheduledOrdersTest extends TestCase
             $table->unsignedBigInteger('delivery_man_id')->nullable();
             $table->text('shipping_address_data')->nullable();
             $table->date('scheduled_for')->nullable();
+            $table->string('delivery_period', 50)->nullable();
             $table->string('governorate', 100)->nullable();
             $table->string('area', 100)->nullable();
             $table->timestamps();
@@ -162,6 +164,29 @@ class ScheduledOrdersTest extends TestCase
         $this->assertSame(['delivered' => 1, 'pending' => 1], $service->getStatusCounts(filters: [])->sortKeys()->all());
         $this->assertSame(['confirmed' => 1, 'out_for_delivery' => 1, 'pending' => 1, 'processing' => 1], $service->getStatusCounts(filters: ['governorates' => '1'])->sortKeys()->all());
         $this->assertSame(4, $service->getGovernoratesCount(filters: []));
+    }
+
+    public function test_orders_are_filtered_and_counted_by_delivery_period(): void
+    {
+        $create = fn (string $status, ?string $period): int => DB::table('orders')->insertGetId(['order_status' => $status, 'delivery_period' => $period]);
+        $afternoon = [$create('confirmed', 'من 2 لـ 6'), $create('processing', 'من 2 لـ 6')];
+        $deliveredAfternoon = $create('delivered', 'من 2 لـ 6');
+        $specific = [$create('confirmed', 'الساعة 3:30 م'), $create('confirmed', 'بعد العشا')];
+        $withoutPeriod = $create('confirmed', null);
+        $create('pending', null);
+        $create('delivered', null);
+
+        $getIds = fn (array $filters): array => app(OrderRepositoryInterface::class)
+            ->getListWhereIn(orderBy: ['id' => 'asc'], filters: $filters, dataLimit: 'all')->pluck('id')->all();
+        $this->assertSame([...$afternoon, $deliveredAfternoon], $getIds(['delivery_period' => 'من 2 لـ 6']));
+        $this->assertSame($specific, $getIds(['delivery_period' => 'specific']));
+        $this->assertSame([$withoutPeriod], $getIds(['delivery_period' => 'none']));
+
+        $service = app(DeliveryAppStaffService::class);
+        $this->assertSame(['confirmed' => 1, 'processing' => 1], $service->getStatusCounts(filters: ['delivery_period' => 'من 2 لـ 6'])->sortKeys()->all());
+        $getCounts = fn (array $filters): array => array_filter(array_column($service->getDeliveryPeriodCounts(filters: $filters), 'count', 'value'));
+        $this->assertSame(['من 2 لـ 6' => 2, 'specific' => 2, 'none' => 1], $getCounts(['delivery_period' => 'specific']));
+        $this->assertSame(['من 2 لـ 6' => 1], $getCounts(['status' => 'processing']));
     }
 
     public function test_a_delivery_man_filter_shows_his_governorate_orders_too(): void

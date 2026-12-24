@@ -3180,9 +3180,11 @@ ____________________________________________________on_search_engines_and_see_th
 	"move_it_anyway" => "Move it anyway",
 	"leave_it_as_it_is" => "Leave it as it is",
 	"change_delivery_period" => "Change",
-	"or_type_another_time" => "Or type another time",
+	"or_pick_a_specific_time" => "Or pick a specific time",
 	"delivery_period" => "Delivery time",
 	"no_delivery_period" => "No set time",
 	"when_does_the_customer_want_it" => "When does the customer want it?",
 	"order_activity_field_delivery_period" => "Delivery time",
+	"specific_delivery_time" => "Specific or other time",
+	"confirmed_without_delivery_period" => "Confirmed without a time",
 ];

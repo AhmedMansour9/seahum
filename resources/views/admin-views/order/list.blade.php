@@ -193,7 +193,8 @@
                                                     'order_current_status' => request('order_current_status'),
                                                     'order_amount_settlement' => request('order_amount_settlement'),
                                                     'postponed' => request('postponed'),
-                                                    'governorates' => request('governorates')
+                                                    'governorates' => request('governorates'),
+                                                    'delivery_period' => request('delivery_period')
                                                     ]) }}">
                                 <i class="fi fi-sr-inbox-in"></i>
                                 <span class="fs-12">{{ translate('export') }}</span>
@@ -204,7 +205,7 @@
                                 <span id="selected-invoices-count" class="badge bg-primary ms-1 d-none">0</span>
                             </button>
                             <div class="position-relative">
-                                @if((request('delivery_man_id') || $from || $to || $filter || $searchValue || $vendorId || $customerId || $dateType || request('postponed') || request('governorates')))
+                                @if((request('delivery_man_id') || $from || $to || $filter || $searchValue || $vendorId || $customerId || $dateType || request('postponed') || request('governorates') || request('delivery_period')))
                                     <div
                                         class="position-absolute inset-inline-end-0 top-0 mt-n1 me-n1 btn-circle bg-danger border border-white border-2"
                                         style="--size: 12px;"></div>
@@ -290,8 +291,10 @@
                                                     </span>
                                             @endif
                                             @if($order['delivery_period'])
-                                                <span class="badge text-bg-success w-max-content">
-                                                        {{ translate('delivery_period') }}: {{ $order['delivery_period'] }}
+                                                <span class="badge text-bg-success w-max-content fs-14 fw-bold d-inline-flex align-items-center gap-1"
+                                                      title="{{ translate('delivery_period') }}">
+                                                        <i class="fi fi-sr-clock" aria-hidden="true"></i>
+                                                        {{ $order['delivery_period'] }}
                                                     </span>
                                             @endif
                                             @if($order['scheduled_for'])
@@ -479,7 +482,7 @@
 @endsection
 
 @push('script')
-    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js?v=1.4') }}"></script>
+    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js?v=1.5') }}"></script>
     <script>
         "use strict";
         (function () {

@@ -9,7 +9,7 @@ use App\Models\Order;
  */
 class OrderDeliveryPeriodService
 {
-    /** Staff pick a ready choice or type their own words. */
+    /** Staff pick a ready choice or a specific hour, sent as "الساعة 3:30 م". */
     public const VALIDATION_RULE = 'nullable|string|max:50';
 
     /**

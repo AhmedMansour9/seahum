@@ -125,6 +125,32 @@ class DeliveryAppStaffService
     }
 
     /**
+     * The delivery times to filter by, each with its number of open orders for the same filters: the ready choices,
+     * then any other time and the confirmed orders with no time yet.
+     *
+     * @param array<string, mixed> $filters
+     * @return array<int, array{value: string, icon: string, count: int}>
+     */
+    public function getDeliveryPeriodCounts(array $filters): array
+    {
+        $choices = array_column($this->orderDeliveryPeriodService->getChoices(), 'icon', 'label');
+        $orderFilters = Arr::except($filters, ['delivery_period']);
+        $counts = $this->getOrdersQuery(filters: $orderFilters)
+            ->whereNotNull('delivery_period')
+            ->whereIn('order_status', self::OPEN_ORDER_STATUSES)
+            ->selectRaw('delivery_period, count(*) as total')
+            ->groupBy('delivery_period')
+            ->pluck('total', 'delivery_period');
+        $withoutPeriodCount = $this->getOrdersQuery(filters: [...$orderFilters, 'delivery_period' => Order::DELIVERY_PERIOD_NONE])->count();
+
+        return [
+            ...collect($choices)->map(fn (string $icon, string $label): array => ['value' => $label, 'icon' => $icon, 'count' => (int)$counts->get($label, 0)])->values(),
+            ['value' => Order::DELIVERY_PERIOD_SPECIFIC, 'icon' => '🕒', 'count' => (int)$counts->except(array_keys($choices))->sum()],
+            ['value' => Order::DELIVERY_PERIOD_NONE, 'icon' => '❔', 'count' => $withoutPeriodCount],
+        ];
+    }
+
+    /**
      * Sets the governorate and, for Cairo or Giza, the area; an area outside the governorate is cleared.
      */
     public function updateGovernorate(string|int $orderId, ?string $governorate, ?string $area = null): bool
@@ -182,6 +208,7 @@ class DeliveryAppStaffService
             ->when(empty($filters['governorates']) && empty($filters['postponed']) && empty($filters['delivery_man_id']), fn ($query) => $query->withoutOpenGovernorateOrders())
             ->when(!empty($filters['governorate']), fn ($query) => $this->whereColumnOrNone(query: $query, column: 'governorate', value: $filters['governorate']))
             ->when(!empty($filters['area']), fn ($query) => $this->whereColumnOrNone(query: $query, column: 'area', value: $filters['area']))
+            ->when(!empty($filters['delivery_period']), fn ($query) => $query->inDeliveryPeriod($filters['delivery_period'])->whereIn('order_status', self::OPEN_ORDER_STATUSES))
             ->when(!empty($filters['order_source']), fn ($query) => $query->where('order_source', $filters['order_source']))
             ->when(!empty($filters['delivery_man_id']), fn ($query) => $query->where('delivery_man_id', $filters['delivery_man_id']))
             ->when(($filters['date_type'] ?? null) === 'today', fn ($query) => $query->whereBetween('updated_at', BusinessDay::todayRange()))

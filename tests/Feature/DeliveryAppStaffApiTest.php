@@ -899,6 +899,7 @@ class DeliveryAppStaffApiTest extends TestCase
             $table->string('governorate', 100)->nullable();
             $table->string('area', 100)->nullable();
             $table->date('scheduled_for')->nullable();
+            $table->string('delivery_period', 50)->nullable();
             $table->unsignedInteger('manual_rank')->nullable();
             $table->string('delivery_type')->nullable();
             $table->string('delivery_service_name')->nullable();

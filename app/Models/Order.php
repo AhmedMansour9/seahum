@@ -83,6 +83,13 @@ class Order extends Model
 
     public const OPEN_ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'out_for_delivery'];
 
+    /** Filter values next to the ready delivery times: orders with none yet, and any other time, such as a picked hour. */
+    public const DELIVERY_PERIOD_NONE = 'none';
+
+    public const DELIVERY_PERIOD_SPECIFIC = 'specific';
+
+    private const DELIVERY_PERIOD_NEEDED_STATUSES = ['confirmed', 'processing', 'out_for_delivery'];
+
     protected $fillable = [
         'id',
         'customer_id',
@@ -302,6 +309,22 @@ class Order extends Model
         return $query->where(fn (Builder $query) => $query->whereNull('scheduled_for')
             ->orWhereDate('scheduled_for', '<=', now(config('order_regions.timezone'))->toDateString())
             ->orWhereNotIn('order_status', self::OPEN_ORDER_STATUSES));
+    }
+
+    /**
+     * Orders promised at a delivery time: a ready choice, any other time, or, for DELIVERY_PERIOD_NONE,
+     * the confirmed orders still waiting for one.
+     *
+     * @param Builder<Order> $query
+     * @return Builder<Order>
+     */
+    public function scopeInDeliveryPeriod(Builder $query, string $deliveryPeriod): Builder
+    {
+        return match ($deliveryPeriod) {
+            self::DELIVERY_PERIOD_NONE => $query->whereNull('delivery_period')->whereIn('order_status', self::DELIVERY_PERIOD_NEEDED_STATUSES),
+            self::DELIVERY_PERIOD_SPECIFIC => $query->whereNotNull('delivery_period')->whereNotIn('delivery_period', array_keys(config('order_contact.delivery_periods'))),
+            default => $query->where('delivery_period', $deliveryPeriod),
+        };
     }
 
     /**

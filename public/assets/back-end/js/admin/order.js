@@ -198,6 +198,20 @@ function selectDeliveryPeriodChip(chip) {
     $(chip).removeClass('btn-outline-primary').addClass('active btn-primary').attr('aria-pressed', true);
 }
 
+/** "15:30" as it is saved on the order, "الساعة 3:30 م"; the delivery app writes it the same way. */
+function toDeliveryTimeLabel(time) {
+    if (!time) {
+        return '';
+    }
+    const [hours, minutes] = time.split(':').map(Number);
+    return `الساعة ${hours % 12 || 12}${minutes ? ':' + String(minutes).padStart(2, '0') : ''} ${hours < 12 ? 'ص' : 'م'}`;
+}
+
+function fromDeliveryTimeLabel(label) {
+    const [, hours, minutes = '00', half] = label.match(/^الساعة (\d{1,2})(?::(\d{2}))? ([صم])$/) ?? [];
+    return hours ? `${String(hours % 12 + (half === 'م' ? 12 : 0)).padStart(2, '0')}:${minutes}` : '';
+}
+
 function getDeliveryPeriodChoice() {
     const choice = $("#delivery-period-choice").data();
     if (!choice) {
@@ -209,24 +223,24 @@ function getDeliveryPeriodChoice() {
         const chip = $('<button type="button" class="btn btn-outline-primary delivery-period-chip"></button>');
         chips.append(chip.attr('data-period', period.label).text(`${period.icon} ${period.label}`));
     });
-    const typedPeriod = $('<input type="text" class="form-control" id="typed-delivery-period" maxlength="50">')
-        .attr({placeholder: choice.placeholder, 'aria-label': choice.placeholder, value: choice.periods.some((period) => period.label === current) ? '' : current});
+    const specificTime = $('<label class="d-flex flex-wrap align-items-center justify-content-center gap-2 fs-14"></label>')
+        .append($('<span></span>').text(`🕒 ${choice.specific}`), $('<input type="time" class="form-control w-auto" id="specific-delivery-time">').attr('value', fromDeliveryTimeLabel(current)));
     return {
         title: choice.title,
         text: '',
-        html: $('<div class="p-1"></div>').append(chips, typedPeriod)[0],
+        html: $('<div class="p-1"></div>').append(chips, specificTime)[0],
         icon: undefined,
         didOpen: () => selectDeliveryPeriodChip($('.delivery-period-chip').filter((index, chip) => $(chip).data('period') === current)),
-        preConfirm: () => ({deliveryPeriod: $("#typed-delivery-period").val().trim() || $(".delivery-period-chip.active").data('period') || ''}),
+        preConfirm: () => ({deliveryPeriod: toDeliveryTimeLabel($("#specific-delivery-time").val()) || $(".delivery-period-chip.active").data('period') || ''}),
     };
 }
 
 $(document).on('click', '.delivery-period-chip', function () {
     selectDeliveryPeriodChip($(this).hasClass('active') ? null : this);
-    $("#typed-delivery-period").val('');
+    $("#specific-delivery-time").val('');
 });
 
-$(document).on('input', '#typed-delivery-period', function () {
+$(document).on('input', '#specific-delivery-time', function () {
     selectDeliveryPeriodChip(null);
 });
 
