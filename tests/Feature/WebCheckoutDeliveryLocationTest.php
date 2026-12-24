@@ -61,6 +61,12 @@ class WebCheckoutDeliveryLocationTest extends TestCase
         $this->assertStringNotContainsString('151.2195', file_get_contents(resource_path('themes/default/web-views/seafood/partials/_address-map-scripts.blade.php')));
     }
 
+    public function test_the_customer_app_needs_an_account_to_buy_while_the_website_keeps_its_guest_setting(): void
+    {
+        $this->assertStringContainsString("'guest_checkout' => 0,", file_get_contents(app_path('Http/Controllers/RestAPI/v1/ConfigController.php')));
+        $this->assertStringContainsString("'guest_checkout_status' => getWebConfig(name: 'guest_checkout')", file_get_contents(app_path('Providers/AppServiceProvider.php')));
+    }
+
     private function useDefaultLocation(string $latitude, string $longitude): void
     {
         $setting = new BusinessSetting();
