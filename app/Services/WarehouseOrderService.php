@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\OrderSource;
 use App\Enums\Warehouse\WarehouseDispatchStatus;
 use App\Enums\Warehouse\WarehouseMovementType;
 use App\Models\DeliveryMan;
@@ -330,7 +331,7 @@ class WarehouseOrderService
     }
 
     /**
-     * Confirmed orders the warehouse can pack right now, oldest first: every line is a known product (EasyOrders items linked)
+     * Confirmed orders the warehouse can pack right now, highest total first (the older one when equal): every line is a known product (EasyOrders items linked)
      * and the order's branch still has enough of each, after what the orders already being packed there hold.
      * An order postponed to a later day waits for its day; orders outside Cairo and Giza wait for staff,
      * who gather several of them before packing.
@@ -343,7 +344,7 @@ class WarehouseOrderService
         $awaitingOrders = Order::whereIn('order_status', self::AWAITING_DISPATCH_STATUSES)
             ->whereNotIn('id', WarehouseOrderDispatch::whereIn('status', [WarehouseDispatchStatus::Dispatched, WarehouseDispatchStatus::ReturnPending])->select('order_id'))
             ->orderBy('id')
-            ->get(['id', 'order_status', 'delivery_man_id', 'scheduled_for', 'governorate']);
+            ->get(['id', 'order_status', 'delivery_man_id', 'scheduled_for', 'governorate', 'order_source', 'order_amount', 'shipping_cost']);
         if (!$mainWarehouseId || !$awaitingOrders->contains('order_status', 'confirmed')) {
             return [];
         }
@@ -380,8 +381,10 @@ class WarehouseOrderService
         }
 
         $today = now(config('order_regions.timezone'))->toDateString();
+        // EasyOrders orders keep their shipping outside order_amount.
+        $getOrderTotal = fn (Order $order) => (float)$order->order_amount + ($order->order_source === OrderSource::EasyOrders ? (float)$order->shipping_cost : 0);
         $orderIdsInStock = [];
-        foreach ($awaitingOrders->where('order_status', 'confirmed') as $confirmedOrder) {
+        foreach ($awaitingOrders->where('order_status', 'confirmed')->sortByDesc($getOrderTotal) as $confirmedOrder) {
             $neededQuantities = $neededQuantitiesByOrder->get($confirmedOrder->id, []);
             $hasEveryLineKnown = $productLinesByOrder->get($confirmedOrder->id, collect())->count() === ($orderLineCounts[$confirmedOrder->id] ?? 0);
             $isPostponed = $confirmedOrder->scheduled_for?->format('Y-m-d') > $today;
