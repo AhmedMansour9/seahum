@@ -3,7 +3,9 @@
 namespace Tests\Feature\Warehouse;
 
 use App\Enums\DeliveryManAppRole;
+use App\Enums\Warehouse\WarehouseUnit;
 use App\Http\Middleware\ActivationCheckMiddleware;
+use App\Services\WarehouseStockService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -11,13 +13,14 @@ use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
- * The staff of the delivery man app see what the open orders lack, with the orders waiting for each product.
+ * The staff of the delivery man app see what the open orders lack, with the orders waiting for each product, and what is in stock.
  */
-class StaffAppShortagesTest extends TestCase
+class StaffAppWarehouseTest extends TestCase
 {
     use InteractsWithWarehouse;
 
     private const SHORTAGES_URL = '/api/v2/delivery-man/staff/shortages';
+    private const AVAILABLE_STOCK_URL = '/api/v2/delivery-man/staff/available-stock';
 
     protected function setUp(): void
     {
@@ -57,8 +60,26 @@ class StaffAppShortagesTest extends TestCase
             ]);
     }
 
+    public function test_staff_see_only_the_products_in_stock_with_their_quantity_and_unit(): void
+    {
+        $salmon = $this->createProduct('Salmon', arabicName: 'سلمون');
+        $caviar = $this->createProduct('Caviar');
+        $this->createProduct('Shrimp');
+        $this->setStock(productId: $salmon, quantity: 2.5);
+        $this->setStock(productId: $caviar, quantity: 12);
+        app(WarehouseStockService::class)->setUnit(productId: $caviar, unit: WarehouseUnit::Piece);
+
+        $response = $this->getJson(self::AVAILABLE_STOCK_URL, $this->authHeader(DeliveryManAppRole::WarehouseSupervisor))->assertOk();
+
+        $products = collect($response->json('products'))->keyBy('product_id');
+        $this->assertCount(2, $products);
+        $this->assertEquals([2.5, 'kg'], [$products[$salmon]['quantity'], $products[$salmon]['unit']]);
+        $this->assertEquals([12, 'piece'], [$products[$caviar]['quantity'], $products[$caviar]['unit']]);
+    }
+
     public function test_delivery_men_are_refused(): void
     {
+        $this->getJson(self::AVAILABLE_STOCK_URL, $this->authHeader(DeliveryManAppRole::DeliveryMan))->assertForbidden();
         $this->getJson(self::SHORTAGES_URL, $this->authHeader(DeliveryManAppRole::DeliveryMan))->assertForbidden();
     }
 

@@ -52,6 +52,14 @@ class WarehouseStockService
         return $this->getStockListQuery(warehouse: $warehouse)->get();
     }
 
+    /**
+     * @return Collection<int, Product>
+     */
+    public function getAvailableProducts(Warehouse $warehouse): Collection
+    {
+        return $this->getStockListQuery(warehouse: $warehouse, stockFilter: self::STOCK_FILTER_AVAILABLE)->get();
+    }
+
     public function getLastMovementId(): int
     {
         return (int)WarehouseStockMovement::max('id');

@@ -5,23 +5,28 @@ namespace App\Http\Controllers\RestAPI\v2\delivery_man;
 use App\Enums\Warehouse\WarehouseUnit;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\Product;
 use App\Services\WarehouseOrderService;
 use App\Services\WarehouseService;
+use App\Services\WarehouseStockService;
 use Illuminate\Http\JsonResponse;
 
 /**
- * What the open orders still lack in the main warehouse, for the staff of the delivery man app; same figures as the admin shortages page.
- * Confirmed orders come first: the ones already being packed hold their goods.
+ * The main warehouse for the staff of the delivery man app; same figures as the admin shortages and stock pages.
  */
-class StaffShortagesController extends Controller
+class StaffWarehouseController extends Controller
 {
     public function __construct(
         private readonly WarehouseService      $warehouseService,
         private readonly WarehouseOrderService $warehouseOrderService,
+        private readonly WarehouseStockService $warehouseStockService,
     )
     {
     }
 
+    /**
+     * What the open orders still lack. Confirmed orders come first: the ones already being packed hold their goods.
+     */
     public function getShortages(): JsonResponse
     {
         $warehouse = $this->warehouseService->resolveWarehouse(warehouseId: null);
@@ -43,6 +48,22 @@ class StaffShortagesController extends Controller
                     ->map(fn (int $orderId) => ['id' => $orderId, 'status' => $orderStatuses[$orderId] ?? null])
                     ->sortBy(fn (array $order) => $order['status'] === 'confirmed' ? 0 : 1)
                     ->values(),
+            ]),
+        ]);
+    }
+
+    public function getAvailableStock(): JsonResponse
+    {
+        $warehouse = $this->warehouseService->resolveWarehouse(warehouseId: null);
+        $products = $warehouse ? $this->warehouseStockService->getAvailableProducts(warehouse: $warehouse) : collect();
+
+        return response()->json([
+            'products' => $products->map(fn (Product $product) => [
+                'product_id' => $product->id,
+                'name' => $product->localized_name ?? $product->name,
+                'thumbnail_full_url' => $product->thumbnail_full_url,
+                'unit' => $product->warehouse_unit,
+                'quantity' => (float)$product->warehouse_quantity,
             ]),
         ]);
     }

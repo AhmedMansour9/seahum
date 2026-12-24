@@ -53,6 +53,7 @@ class WarehouseSupervisorRoleTest extends TestCase
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('orders'));
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('update-order-status'));
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('shortages'));
+        $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('available-stock'));
         $this->assertContains('delivery_man_role:admin', $this->routeMiddleware('order-activity'));
         $this->assertSame(['admin', 'customer_service'], $this->allowedRoles('order-contact'));
         $this->assertSame(['admin', 'customer_service', 'warehouse_supervisor'], $this->allowedRoles('update-order-ranks'));

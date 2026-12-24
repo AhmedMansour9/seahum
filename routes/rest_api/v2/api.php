@@ -6,7 +6,7 @@ use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManOrderActionController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\OrderNotesFeedController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffOrderController;
-use App\Http\Controllers\RestAPI\v2\delivery_man\StaffShortagesController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\StaffWarehouseController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WeeklyBonusController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WithdrawController;
 use App\Http\Controllers\RestAPI\v2\seller\auth\ForgotPasswordController;
@@ -194,7 +194,10 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
             Route::get('weekly-bonus', [WeeklyBonusController::class, 'getLeaderboard'])->middleware('delivery_man_role:delivery_man,admin');
 
             Route::group(['prefix' => 'staff'], function () {
-                Route::get('shortages', [StaffShortagesController::class, 'getShortages'])->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor');
+                Route::controller(StaffWarehouseController::class)->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {
+                    Route::get('shortages', 'getShortages');
+                    Route::get('available-stock', 'getAvailableStock');
+                });
 
                 Route::controller(StaffOrderController::class)->group(function () {
                     Route::get('order-details', 'getOrderDetails');
