@@ -217,6 +217,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::group(['middleware' => ['delivery_man_role:admin,customer_service']], function () {
                         Route::put('order-contact', 'recordCustomerContact');
                         Route::put('update-scheduled-for', 'updateScheduledFor');
+                        Route::put('update-delivery-period', 'updateDeliveryPeriod');
                         Route::put('update-governorate', 'updateGovernorate');
                         Route::put('update-easy-orders-order', 'updateEasyOrdersOrder');
                         Route::get('edit-products', 'getEditProducts');

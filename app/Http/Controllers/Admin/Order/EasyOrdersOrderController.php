@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Order;
 use App\Models\Order;
 use App\Services\EasyOrdersOrderEditService;
 use App\Services\EasyOrdersWebhookService;
+use App\Services\OrderDeliveryPeriodService;
 use App\Services\WarehouseOrderService;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
 use Illuminate\Http\JsonResponse;
@@ -18,11 +19,12 @@ class EasyOrdersOrderController
     ) {
     }
 
-    public function updateStatus(Request $request, WarehouseOrderService $warehouseOrderService): JsonResponse
+    public function updateStatus(Request $request, WarehouseOrderService $warehouseOrderService, OrderDeliveryPeriodService $orderDeliveryPeriodService): JsonResponse
     {
         $validated = $request->validate([
             'id' => 'required|integer',
             'order_status' => 'required|string|in:' . implode(',', getOrderStatusList()),
+            'delivery_period' => OrderDeliveryPeriodService::VALIDATION_RULE,
         ]);
 
         $currentOrder = Order::find($validated['id']);
@@ -43,6 +45,7 @@ class EasyOrdersOrderController
                 'message' => translate('Order_not_found'),
             ], 404);
         }
+        $orderDeliveryPeriodService->saveOnConfirmation(orderId: $validated['id'], status: $validated['order_status'], deliveryPeriod: $validated['delivery_period'] ?? null);
 
         return response()->json([
             'status' => 1,

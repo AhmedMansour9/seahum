@@ -79,6 +79,13 @@
                                                     id="clear-scheduled-for">{{ translate('clear') }}</button>
                                         </div>
                                     </div>
+                                    <div class="bg-success bg-opacity-10 px-12 py-10 rounded">
+                                        <div class="form-label fw-semibold fs-12 mb-2">{{ translate('delivery_period') }}</div>
+                                        <div class="d-flex gap-2 align-items-center justify-content-between">
+                                            <span id="delivery-period-value" class="fw-medium text-break" data-empty="{{ translate('no_delivery_period') }}">{{ $order['delivery_period'] ?? translate('no_delivery_period') }}</span>
+                                            <button type="button" class="btn btn-outline-success btn-sm flex-shrink-0" id="change-delivery-period">{{ translate('change_delivery_period') }}</button>
+                                        </div>
+                                    </div>
                                     <div class="bg-info bg-opacity-10 px-12 py-10 rounded">
                                         <label class="form-label fw-semibold fs-12 mb-2" for="order_governorate">{{ translate('governorate') }}</label>
                                         <select id="order_governorate" name="governorate" class="form-select" data-order-id="{{ $order['id'] }}">
@@ -2269,6 +2276,13 @@
     <span id="message-deliveryman-charge-invalid-text" data-text="{{ translate("add_valid_data") }}"></span>
     <span id="add-date-update-url" data-url="{{route('admin.orders.amount-date-update')}}"></span>
     <span id="update-scheduled-for-url" data-url="{{route('admin.orders.update-scheduled-for')}}"></span>
+    <span id="update-delivery-period-url" data-url="{{ route('admin.orders.update-delivery-period') }}"></span>
+    <span id="delivery-period-choice" data-order-id="{{ $order['id'] }}" data-current="{{ $order['delivery_period'] }}"
+          data-periods="{{ json_encode(app(\App\Services\OrderDeliveryPeriodService::class)->getChoices()) }}"
+          data-title="{{ translate('when_does_the_customer_want_it') }}"
+          data-placeholder="{{ translate('or_type_another_time') }}"
+          data-save="{{ translate('save') }}"
+          data-clear="{{ translate('no_delivery_period') }}"></span>
     <span id="update-governorate-url" data-url="{{route('admin.orders.update-governorate')}}"></span>
 
     <span id="customer-name" data-text="{{$order->customer['f_name']??""}} {{$order->customer['l_name']??""}}}"></span>
@@ -2307,7 +2321,7 @@
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/file-upload/pdf-worker.min.js') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/file-upload/multiple-document-upload.js') }}"></script>
 
-    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js?v=1.2') }}"></script>
+    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin/order.js?v=1.4') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/backend/admin/js/order-edit.js') }}"></script>
     <script>
         openOffcanvasAfterModal('#confirm-edit-order', '#confirm-edit-order-modal', '#offcanvasEditProducts');

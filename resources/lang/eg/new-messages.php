@@ -9901,4 +9901,10 @@ ____________________________________________________on_search_engines_and_see_th
 	"move_it_anyway" => "انقله برضه",
 	"leave_it_as_it_is" => "سيبه زي ما هو",
 	"shop_not_found" => "Shop not found",
+	"change_delivery_period" => "غيّره",
+	"or_type_another_time" => "أو اكتب ميعاد تاني",
+	"delivery_period" => "ميعاد التوصيل",
+	"no_delivery_period" => "من غير ميعاد محدد",
+	"when_does_the_customer_want_it" => "العميل عايزه الساعة كام؟",
+	"order_activity_field_delivery_period" => "ميعاد التوصيل",
 ];

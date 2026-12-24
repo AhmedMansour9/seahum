@@ -193,6 +193,62 @@ function getMissingGoodsMessage(missingGoods) {
     return $('<div></div>').append(list, $('<small></small>').text(texts.subtitle))[0];
 }
 
+function selectDeliveryPeriodChip(chip) {
+    $('.delivery-period-chip').removeClass('active btn-primary').addClass('btn-outline-primary').attr('aria-pressed', false);
+    $(chip).removeClass('btn-outline-primary').addClass('active btn-primary').attr('aria-pressed', true);
+}
+
+function getDeliveryPeriodChoice() {
+    const choice = $("#delivery-period-choice").data();
+    if (!choice) {
+        return {};
+    }
+    const current = String(choice.current ?? '');
+    const chips = $('<div class="d-flex flex-wrap justify-content-center gap-2 mb-3"></div>');
+    choice.periods.forEach((period) => {
+        const chip = $('<button type="button" class="btn btn-outline-primary delivery-period-chip"></button>');
+        chips.append(chip.attr('data-period', period.label).text(`${period.icon} ${period.label}`));
+    });
+    const typedPeriod = $('<input type="text" class="form-control" id="typed-delivery-period" maxlength="50">')
+        .attr({placeholder: choice.placeholder, 'aria-label': choice.placeholder, value: choice.periods.some((period) => period.label === current) ? '' : current});
+    return {
+        title: choice.title,
+        text: '',
+        html: $('<div class="p-1"></div>').append(chips, typedPeriod)[0],
+        icon: undefined,
+        didOpen: () => selectDeliveryPeriodChip($('.delivery-period-chip').filter((index, chip) => $(chip).data('period') === current)),
+        preConfirm: () => ({deliveryPeriod: $("#typed-delivery-period").val().trim() || $(".delivery-period-chip.active").data('period') || ''}),
+    };
+}
+
+$(document).on('click', '.delivery-period-chip', function () {
+    selectDeliveryPeriodChip($(this).hasClass('active') ? null : this);
+    $("#typed-delivery-period").val('');
+});
+
+$(document).on('input', '#typed-delivery-period', function () {
+    selectDeliveryPeriodChip(null);
+});
+
+function updateDeliveryPeriod(deliveryPeriod) {
+    const choice = $("#delivery-period-choice");
+    $.ajax({
+        url: $("#update-delivery-period-url").data('url'),
+        method: 'POST',
+        headers: {'X-CSRF-TOKEN': $('meta[name="_token"]').attr('content')},
+        data: {order_id: choice.data('order-id'), delivery_period: deliveryPeriod},
+        success: function (response) {
+            toastMagic.success(response.message);
+            choice.data('current', deliveryPeriod);
+            const value = $("#delivery-period-value");
+            value.text(deliveryPeriod || value.data('empty'));
+        },
+        error: function () {
+            toastMagic.error($("#message-deliveryman-charge-invalid-text").data('text'));
+        }
+    });
+}
+
 async function getStatusConfirmation(status) {
     const texts = $("#missing-goods-text").data();
     const confirmation = {
@@ -201,6 +257,9 @@ async function getStatusConfirmation(status) {
         confirmButtonText: $("#message-status-confirm-text").data('text'),
         cancelButtonText: $("#message-status-cancel-text").data('text'),
     };
+    if (status === 'confirmed') {
+        return {...confirmation, ...getDeliveryPeriodChoice()};
+    }
     if (status !== 'processing' || !texts) {
         return confirmation;
     }
@@ -227,16 +286,16 @@ $("#order_status").on('change', async function (e) {
     let value = $(this).val();
     const confirmation = await getStatusConfirmation(value);
     Swal.fire({
+        icon: "warning",
         ...confirmation,
         showCancelButton: true,
-        icon: "warning",
         confirmButtonColor: '#377dff',
         cancelButtonColor: '#dd3333',
     }).then((result) => {
-        if (!result.value) {
+        if (!result.isConfirmed) {
             $(this).val($(this).find('option[selected]').val());
         }
-        if (result.value) {
+        if (result.isConfirmed) {
             $.ajaxSetup({
                 headers: {
                     'X-CSRF-TOKEN': $('meta[name="_token"]').attr('content')
@@ -247,7 +306,8 @@ $("#order_status").on('change', async function (e) {
                 method: 'POST',
                 data: {
                     "id": $(this).data('id'),
-                    "order_status": value
+                    "order_status": value,
+                    "delivery_period": value === 'confirmed' ? result.value.deliveryPeriod : null
                 },
                 success: function (response) {
                     if (response?.status) {
@@ -349,6 +409,25 @@ $("#order_governorate").on('change', function () {
         },
         error: function () {
             toastMagic.error($("#message-deliveryman-charge-invalid-text").data('text'));
+        }
+    });
+});
+
+$("#change-delivery-period").on('click', function () {
+    const choice = $("#delivery-period-choice").data();
+    Swal.fire({
+        ...getDeliveryPeriodChoice(),
+        showCancelButton: true,
+        showDenyButton: Boolean(choice.current),
+        confirmButtonColor: '#377dff',
+        confirmButtonText: choice.save,
+        denyButtonText: choice.clear,
+        cancelButtonText: $("#message-status-cancel-text").data('text'),
+    }).then((result) => {
+        if (result.isDenied) {
+            updateDeliveryPeriod('');
+        } else if (result.isConfirmed && result.value.deliveryPeriod) {
+            updateDeliveryPeriod(result.value.deliveryPeriod);
         }
     });
 });

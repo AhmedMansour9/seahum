@@ -47,6 +47,7 @@ class OrderCustomerContactTest extends TestCase
             $table->decimal('shipping_cost', 24, 3)->default(0);
             $table->unsignedBigInteger('delivery_man_id')->nullable();
             $table->date('scheduled_for')->nullable();
+            $table->string('delivery_period', 50)->nullable();
             $table->string('cause')->nullable();
             $table->timestamps();
         });
@@ -80,6 +81,41 @@ class OrderCustomerContactTest extends TestCase
         $this->assertSame(['customer_contact_note', 'customer_contact', 'customer_contact'], array_column($timeline, 'field'));
         $this->assertSame('هيرد بعد المغرب', $timeline[0]['new_value']);
         $this->assertSame(DeliveryManAppRole::CustomerService->value, $timeline[0]['actor_role']);
+    }
+
+    public function test_the_delivery_period_is_saved_with_the_confirmation_and_can_be_changed_later(): void
+    {
+        $orderId = DB::table('orders')->insertGetId(['order_status' => 'pending']);
+        $this->mock(OrderStatusUpdateService::class, fn (MockInterface $mock) => $mock->shouldReceive('updateStatus')
+            ->andReturn(['status' => 1, 'message' => 'ok']));
+        $headers = $this->authHeader($this->createStaff());
+        $getPeriod = fn (): ?string => DB::table('orders')->where('id', $orderId)->value('delivery_period');
+
+        $this->putJson(self::CONTACT_ENDPOINT, ['order_id' => $orderId, 'result' => 'confirmed', 'delivery_period' => 'أي وقت'], $headers)->assertOk();
+        $this->assertSame('أي وقت', $getPeriod());
+
+        $statusEndpoint = '/api/v2/delivery-man/staff/update-order-status';
+        $this->putJson($statusEndpoint, ['order_id' => $orderId, 'status' => 'confirmed', 'delivery_period' => ' بعد العشا '], $headers)->assertOk();
+        $this->assertSame('بعد العشا', $getPeriod());
+        $this->putJson($statusEndpoint, ['order_id' => $orderId, 'status' => 'confirmed'], $headers)->assertOk();
+        $this->putJson($statusEndpoint, ['order_id' => $orderId, 'status' => 'processing', 'delivery_period' => 'قبل 2'], $headers)->assertOk();
+        $this->assertSame('بعد العشا', $getPeriod());
+
+        $periodEndpoint = '/api/v2/delivery-man/staff/update-delivery-period';
+        $this->putJson($periodEndpoint, ['order_id' => $orderId, 'delivery_period' => str_repeat('و', 51)], $headers)->assertForbidden();
+        $this->assertSame('بعد العشا', $getPeriod());
+        $this->putJson($periodEndpoint, ['order_id' => $orderId, 'delivery_period' => null], $headers)->assertOk();
+        $this->assertNull($getPeriod());
+    }
+
+    public function test_the_delivery_period_is_not_saved_when_the_order_was_not_confirmed(): void
+    {
+        $orderId = DB::table('orders')->insertGetId(['order_status' => 'pending']);
+        $this->mock(OrderStatusUpdateService::class, fn (MockInterface $mock) => $mock->shouldReceive('updateStatus')
+            ->andReturn(['status' => 0, 'message' => 'no']));
+
+        $this->putJson(self::CONTACT_ENDPOINT, ['order_id' => $orderId, 'result' => 'confirmed', 'delivery_period' => 'قبل 2'], $this->authHeader($this->createStaff()))->assertOk();
+        $this->assertNull(DB::table('orders')->where('id', $orderId)->value('delivery_period'));
     }
 
     public function test_confirmed_answer_confirms_a_pending_order(): void
