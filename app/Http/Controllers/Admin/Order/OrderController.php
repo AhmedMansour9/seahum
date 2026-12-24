@@ -684,7 +684,7 @@ class OrderController extends BaseController
 
     public function printReceipt(string|int $id): View
     {
-        $order = $this->orderRepo->getFirstWhere(params: ['id' => $id], relations: ['deliveryMan', 'customer', 'details.invoiceProductNameTranslation']);
+        $order = $this->orderRepo->getFirstWhere(params: ['id' => $id], relations: ['deliveryMan', 'customer', 'details.invoiceProductNameTranslation', 'luckyWheelGifts']);
         abort_if(is_null($order), 404);
 
         return $this->getReceiptsView(orders: new Collection([$order]));
@@ -703,7 +703,7 @@ class OrderController extends BaseController
         $orders = $this->orderRepo->getListWhereIn(
             orderBy: ['id' => 'asc'],
             whereIn: ['id' => $validated['ids']],
-            relations: ['deliveryMan', 'customer', 'details.invoiceProductNameTranslation'],
+            relations: ['deliveryMan', 'customer', 'details.invoiceProductNameTranslation', 'luckyWheelGifts'],
             dataLimit: 'all'
         );
         abort_if($orders->isEmpty(), 404);

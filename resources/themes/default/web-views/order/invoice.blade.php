@@ -1098,6 +1098,27 @@ $orderTotalPriceSummary = \App\Utils\OrderManager::getOrderTotalPriceSummary(ord
             </tbody>
         </table>
     </div>
+    @if($order->luckyWheelGifts->isNotEmpty())
+        <div class="border rounded mt-3">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th class="p-2 text-left">{{ translate('lucky_wheel_gifts') }}</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach($order->luckyWheelGifts as $luckyWheelGift)
+                    <tr>
+                        <td class="px-2 pt-1 pb-1">
+                            <h6 class="m-0">{{ $luckyWheelGift->getLocalizedName() }}
+                                <span>({{ translate('free_gift') }})</span></h6>
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
     <div class="invoice-end-note">
         <table class="table mt-3">
             <tbody>

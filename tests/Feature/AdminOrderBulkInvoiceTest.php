@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Contracts\Repositories\OrderRepositoryInterface;
 use App\Http\Middleware\ActivationCheckMiddleware;
 use App\Models\Admin;
+use App\Models\Order;
 use App\Services\OrderInvoicePdfService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
 use Tests\TestCase;
 
 /**
@@ -69,6 +71,34 @@ class AdminOrderBulkInvoiceTest extends TestCase
         ]);
     }
 
+    private function prepareTablesForPrinting(): void
+    {
+        foreach (['customer_id', 'order_source', 'external_order_id', 'payment_method', 'order_note', 'shipping_address_data', 'extra_discount_type', 'tax_model'] as $column) {
+            Schema::table('orders', fn (Blueprint $table) => $table->text($column)->nullable());
+        }
+        foreach (['shipping_cost', 'extra_discount', 'discount_amount', 'refer_and_earn_discount', 'is_shipping_free', 'total_tax_amount', 'edit_due_amount', 'edit_return_amount', 'paid_amount'] as $column) {
+            Schema::table('orders', fn (Blueprint $table) => $table->decimal($column)->default(0));
+        }
+        Schema::create('delivery_men', fn (Blueprint $table) => $table->id());
+        Schema::create('currencies', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('symbol');
+            $table->string('code');
+            $table->decimal('exchange_rate')->default(1);
+            $table->boolean('status')->default(1);
+            $table->timestamps();
+        });
+        $currencyId = DB::table('currencies')->insertGetId(['name' => 'Egyptian Pound', 'symbol' => 'EGP', 'code' => 'EGP']);
+        DB::table('business_settings')->insert(['type' => 'system_default_currency', 'value' => $currencyId]);
+        Schema::create('lucky_wheel_won_gifts', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->json('name_translations')->nullable();
+            $table->unsignedBigInteger('order_id')->nullable();
+        });
+    }
+
     private function createAdmin(): Admin
     {
         Schema::create('admins', function (Blueprint $table) {
@@ -126,27 +156,11 @@ class AdminOrderBulkInvoiceTest extends TestCase
 
     public function test_bulk_print_shows_the_selected_orders_as_the_same_receipts_printed_for_one_order(): void
     {
-        foreach (['customer_id', 'order_source', 'external_order_id', 'payment_method', 'order_note', 'shipping_address_data', 'extra_discount_type', 'tax_model'] as $column) {
-            Schema::table('orders', fn (Blueprint $table) => $table->text($column)->nullable());
-        }
-        foreach (['shipping_cost', 'extra_discount', 'discount_amount', 'refer_and_earn_discount', 'is_shipping_free', 'total_tax_amount', 'edit_due_amount', 'edit_return_amount', 'paid_amount'] as $column) {
-            Schema::table('orders', fn (Blueprint $table) => $table->decimal($column)->default(0));
-        }
-        Schema::create('delivery_men', fn (Blueprint $table) => $table->id());
-        Schema::create('currencies', function (Blueprint $table) {
-            $table->id();
-            $table->string('name');
-            $table->string('symbol');
-            $table->string('code');
-            $table->decimal('exchange_rate')->default(1);
-            $table->boolean('status')->default(1);
-            $table->timestamps();
-        });
-        $currencyId = DB::table('currencies')->insertGetId(['name' => 'Egyptian Pound', 'symbol' => 'EGP', 'code' => 'EGP']);
-        DB::table('business_settings')->insert(['type' => 'system_default_currency', 'value' => $currencyId]);
+        $this->prepareTablesForPrinting();
         $firstId = $this->createOrder();
         $secondId = $this->createOrder();
         $this->createOrder();
+        DB::table('lucky_wheel_won_gifts')->insert(['name' => '50g Smoked Salmon', 'order_id' => $firstId]);
         DB::table('orders')->where('id', $firstId)->update(['shipping_address_data' => json_encode(['contact_person_name' => 'Mona Ali', 'phone' => '01111111111'])]);
 
         $response = $this->withoutMiddleware(ActivationCheckMiddleware::class)
@@ -156,6 +170,23 @@ class AdminOrderBulkInvoiceTest extends TestCase
         $response->assertOk()->assertViewIs('admin-views.order.print-receipt')->assertSee('Mona Ali');
         $this->assertSame([$firstId, $secondId], collect($response->viewData('receipts'))->pluck('order.id')->all());
         $this->assertSame(2, substr_count($response->getContent(), 'class="receipt"'));
+        $this->assertSame(1, substr_count($response->getContent(), '50g Smoked Salmon'), 'Only the order holding the lucky wheel gift prints it.');
+    }
+
+    public function test_the_customers_invoice_lists_the_lucky_wheel_gift_of_the_order(): void
+    {
+        $this->prepareTablesForPrinting();
+        Schema::table('orders', fn (Blueprint $table) => $table->string('order_type')->default('default_type'));
+        View::addLocation(resource_path('themes/default'));
+        session(['currency_code' => 'EGP', 'currency_symbol' => 'EGP', 'currency_exchange_rate' => 1]);
+        $order = Order::findOrFail($this->createOrder());
+        $order->setRelations(['details' => $order->newCollection(), 'offlinePayments' => null, 'latestEditHistory' => null, 'customer' => null, 'seller' => null, 'shipping' => null]);
+        $renderInvoice = fn (): string => view('web-views.order.invoice', ['order' => $order->unsetRelation('luckyWheelGifts'), 'invoiceSettings' => []])->render();
+
+        $this->assertStringNotContainsString(translate('lucky_wheel_gifts'), $renderInvoice());
+
+        DB::table('lucky_wheel_won_gifts')->insert(['name' => '50g Smoked Salmon', 'order_id' => $order['id']]);
+        $this->assertStringContainsString('50g Smoked Salmon', $renderInvoice());
     }
 
     public function test_bulk_invoice_needs_at_least_one_order(): void

@@ -42,6 +42,12 @@
             <div class="row"><span>{{ $detail['qty'] }} × {{ $formatPrice($detail['price']) }}</span><span>{{ $formatPrice($detail['price'] * $detail['qty']) }}</span></div>
         </div>
     @endforeach
+    @foreach($order->luckyWheelGifts as $luckyWheelGift)
+        <div class="item">
+            <div class="item-name">{{ $luckyWheelGift->getLocalizedName() }}</div>
+            <div class="row"><span>{{ translate('lucky_wheel_gifts') }}</span><span>{{ translate('free_gift') }}</span></div>
+        </div>
+    @endforeach
     <div class="divider"></div>
 
     <div class="row"><span>{{ translate('receipt_subtotal') }}</span><span>{{ $formatPrice($priceSummary['itemPrice'] - $priceSummary['itemDiscount']) }}</span></div>
