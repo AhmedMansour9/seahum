@@ -28,6 +28,7 @@ class DeliveryAppStaffService
         private readonly DeliveryAppStaffOrderEditService $deliveryAppStaffOrderEditService,
         private readonly OrderContactService              $orderContactService,
         private readonly OrderDeliveryPeriodService       $orderDeliveryPeriodService,
+        private readonly CustomerOrderCountService        $customerOrderCountService,
     )
     {
     }
@@ -261,11 +262,13 @@ class DeliveryAppStaffService
     {
         $contactSummaries = $this->orderContactService->getSummaries(orderIds: $orders->pluck('id')->all());
         $statusChangedAt = $this->getStatusChangedAt(orderIds: $orders->pluck('id')->all());
+        $customerOrderCounts = $this->customerOrderCountService->getCounts(orders: $orders);
 
         return $orders->map(fn (Order $order): array => [
             ...$this->formatOrderListItem(order: $order),
             'contact' => $contactSummaries[$order['id']] ?? null,
             'status_changed_at' => $statusChangedAt[$order['id']] ?? null,
+            'customer_orders_count' => $customerOrderCounts[$order['id']] ?? 1,
         ])->values();
     }
 
