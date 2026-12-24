@@ -390,8 +390,8 @@ class Order extends Model
     }
 
     /**
-     * Hides open governorate orders: in the delivery app they are listed only under Governorates.
-     * Once delivered, canceled, returned or failed they show again under their status.
+     * Hides governorate orders being prepared or delivered: in the delivery app they are listed only under Governorates.
+     * Pending ones stay in the main list too, so staff confirm them with the rest. Once delivered, canceled, returned or failed they show again under their status.
      * Cairo and Giza orders always stay in the main list.
      *
      * @param Builder<Order> $query
@@ -399,7 +399,7 @@ class Order extends Model
      */
     public function scopeWithoutOpenGovernorateOrders(Builder $query): Builder
     {
-        return $query->where(fn (Builder $query) => $query->whereNotIn('order_status', self::OPEN_ORDER_STATUSES)
+        return $query->where(fn (Builder $query) => $query->whereNotIn('order_status', array_diff(self::OPEN_ORDER_STATUSES, ['pending']))
             ->orWhereNull('governorate')
             ->orWhereIn('governorate', self::getGreaterCairoGovernorates()));
     }
