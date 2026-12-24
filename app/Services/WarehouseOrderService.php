@@ -275,30 +275,43 @@ class WarehouseOrderService
     }
 
     /**
-     * The same shortages split in two that never count a product twice: confirmed governorate orders wait for staff and hold no stock,
-     * so they are compared only with what the other orders leave.
+     * The shortages with the governorate orders waiting for staff apart: they are sent by hand, so they get only what the other orders leave.
+     * Governorate orders the customer has not confirmed yet can be counted too; `unconfirmed_shortage` is the part of a shortage that is only for them.
      *
-     * @return array{greater_cairo: Collection<int, array{product: ?Product, product_id: int, needed: float, in_stock: float, shortage: float, order_ids: array<int>}>, governorates: Collection<int, array{product: ?Product, product_id: int, needed: float, in_stock: float, shortage: float, order_ids: array<int>}>}
+     * @return array{greater_cairo: Collection, governorates: Collection}
      */
-    public function getShortagesByRegion(Warehouse $warehouse): array
+    public function getShortagesByRegion(Warehouse $warehouse, bool $withUnconfirmedGovernorateOrders = false): array
     {
-        $orderedLines = $this->getWarehouseLines(orderIds: $this->getAwaitingOrderIds(warehouse: $warehouse));
+        $isGovernorateLine = fn (Collection $orderIds) => fn (array $line) => $orderIds->has($line['order_id']);
+        $confirmedGovernorateOrderIds = $this->getGovernorateOrderIds(warehouse: $warehouse, status: 'confirmed');
+        $unconfirmedOrderIds = $withUnconfirmedGovernorateOrders ? $this->getGovernorateOrderIds(warehouse: $warehouse, status: 'pending') : collect();
+
+        $orderedLines = $this->getWarehouseLines(orderIds: $this->getAwaitingOrderIds(warehouse: $warehouse)->concat($unconfirmedOrderIds->keys()));
         $stockQuantities = $this->getStockQuantities(warehouse: $warehouse, orderedLines: $orderedLines);
-        $governorateOrderIds = Order::whereIn('id', $orderedLines->pluck('order_id')->unique())
-            ->where('order_status', 'confirmed')
-            ->whereIn('governorate', config('order_regions.governorates'))
-            ->pluck('id')
-            ->flip();
-        [$governorateLines, $otherLines] = $orderedLines->partition(fn (array $line) => $governorateOrderIds->has($line['order_id']));
+        [$governorateLines, $otherLines] = $orderedLines->partition($isGovernorateLine($confirmedGovernorateOrderIds->union($unconfirmedOrderIds)));
         $otherQuantities = $otherLines->groupBy('product_id')->map(fn (Collection $lines) => (float)$lines->sum('qty'));
+        $leftQuantities = $stockQuantities->map(fn (float $quantity, int $productId) => round(max($quantity - ($otherQuantities[$productId] ?? 0), 0), 3));
+        $confirmedShortages = $this->compareWithStock(
+            orderedLines: $governorateLines->filter($isGovernorateLine($confirmedGovernorateOrderIds)),
+            stockQuantities: $leftQuantities,
+        )->pluck('shortage', 'product_id');
 
         return [
             'greater_cairo' => $this->compareWithStock(orderedLines: $otherLines, stockQuantities: $stockQuantities),
-            'governorates' => $this->compareWithStock(
-                orderedLines: $governorateLines,
-                stockQuantities: $stockQuantities->map(fn (float $quantity, int $productId) => round(max($quantity - ($otherQuantities[$productId] ?? 0), 0), 3)),
-            ),
+            'governorates' => $this->compareWithStock(orderedLines: $governorateLines, stockQuantities: $leftQuantities)
+                ->map(fn (array $item) => [...$item, 'unconfirmed_shortage' => round($item['shortage'] - ($confirmedShortages[$item['product_id']] ?? 0), 3)]),
         ];
+    }
+
+    /**
+     * @return Collection<int, int> Keyed by order id.
+     */
+    private function getGovernorateOrderIds(Warehouse $warehouse, string $status): Collection
+    {
+        return Order::whereIn('id', $this->getAwaitingOrderIds(warehouse: $warehouse, statuses: [$status]))
+            ->whereIn('governorate', config('order_regions.governorates'))
+            ->pluck('id')
+            ->flip();
     }
 
     /**
@@ -556,10 +569,10 @@ class WarehouseOrderService
      *
      * @return Collection<int, int>
      */
-    private function getAwaitingOrderIds(Warehouse $warehouse): Collection
+    private function getAwaitingOrderIds(Warehouse $warehouse, array $statuses = self::AWAITING_DISPATCH_STATUSES): Collection
     {
         $isMainWarehouse = $warehouse->id === $this->warehouseStockService->getMainWarehouse()?->id;
-        return Order::whereIn('order_status', self::AWAITING_DISPATCH_STATUSES)
+        return Order::whereIn('order_status', $statuses)
             ->whereNotIn('id', WarehouseOrderDispatch::whereIn('status', [WarehouseDispatchStatus::Dispatched, WarehouseDispatchStatus::ReturnPending])->select('order_id'))
             ->where(function ($query) use ($warehouse, $isMainWarehouse) {
                 $query->whereIn('delivery_man_id', DeliveryMan::where('warehouse_id', $warehouse->id)->select('id'));

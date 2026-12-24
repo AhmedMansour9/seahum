@@ -87,6 +87,39 @@ class StaffAppWarehouseTest extends TestCase
         $this->assertSame([$cairoOrder->id, $packedGovernorateOrder->id], array_column($response->json('shortages.0.orders'), 'id'));
     }
 
+    public function test_governorate_orders_waiting_for_confirmation_are_counted_and_told_apart_when_asked_for(): void
+    {
+        $shrimp = $this->createProduct('Shrimp');
+        $salmon = $this->createProduct('Salmon');
+        $this->setStock(productId: $shrimp, quantity: 2);
+        $confirmedOrder = $this->createOrder(lines: [[$shrimp, 3]]);
+        $unconfirmedOrder = $this->createOrder(lines: [[$shrimp, 4], [$salmon, 1]], status: 'pending');
+        foreach ([$confirmedOrder, $unconfirmedOrder] as $governorateOrder) {
+            $governorateOrder->forceFill(['governorate' => 'الإسكندرية'])->save();
+        }
+        $this->createOrder(lines: [[$salmon, 9]], status: 'pending')->forceFill(['governorate' => 'القاهرة'])->save();
+        $headers = $this->authHeader(DeliveryManAppRole::Admin);
+
+        $this->getJson(self::SHORTAGES_URL . '?by_region=1', $headers)
+            ->assertJsonCount(1, 'governorate_shortages')
+            ->assertJsonPath('governorate_shortages.0.shortage', 1)
+            ->assertJsonPath('governorate_shortages.0.unconfirmed_shortage', 0);
+        $this->getJson(self::SHORTAGES_URL . '?by_region=1&with_unconfirmed=1', $headers)
+            ->assertOk()
+            ->assertJsonCount(0, 'shortages')
+            ->assertJsonCount(2, 'governorate_shortages')
+            ->assertJsonPath('governorate_shortages.0.product_id', $shrimp)
+            ->assertJsonPath('governorate_shortages.0.needed', 7)
+            ->assertJsonPath('governorate_shortages.0.shortage', 5)
+            ->assertJsonPath('governorate_shortages.0.unconfirmed_shortage', 4)
+            ->assertJsonPath('governorate_shortages.0.orders', [
+                ['id' => $confirmedOrder->id, 'status' => 'confirmed'],
+                ['id' => $unconfirmedOrder->id, 'status' => 'pending'],
+            ])
+            ->assertJsonPath('governorate_shortages.1.product_id', $salmon)
+            ->assertJsonPath('governorate_shortages.1.unconfirmed_shortage', 1);
+    }
+
     public function test_staff_see_only_the_products_in_stock_with_their_quantity_and_unit(): void
     {
         $salmon = $this->createProduct('Salmon', arabicName: 'سلمون');
