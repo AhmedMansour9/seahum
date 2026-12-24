@@ -207,7 +207,8 @@ class ConfigController extends Controller
             'active_theme' => theme_root_path(),
             'theme_comfortable_panel_version' => $themeComfortablePanelVersion,
             'popular_tags' => $this->cacheTagTable(),
-            'guest_checkout' => (int)getWebConfig(name: 'guest_checkout'),
+            // The customer app sells to signed-in customers only; the guest_checkout setting is for the website.
+            'guest_checkout' => 0,
             'upload_picture_on_delivery' => getWebConfig(name: 'upload_picture_on_delivery'),
             'user_app_version_control' => getWebConfig(name: 'user_app_version_control'),
             'seller_app_version_control' => getWebConfig(name: 'seller_app_version_control'),
