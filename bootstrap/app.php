@@ -122,6 +122,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withSchedule(function (Schedule $schedule) {
         $schedule->command('orders:start-postponed')->dailyAt('00:00')->timezone('Africa/Cairo')->onOneServer();
         $schedule->command('orders:notify-postponed-due-today')->dailyAt('00:00')->timezone('Africa/Cairo')->onOneServer();
+        $schedule->command('orders:notify-admins-open-orders')->cron('0 0,12,18 * * *')->timezone('Africa/Cairo')->onOneServer();
         $schedule->command('delivery-man-locations:purge')->dailyAt('04:00')->timezone('Africa/Cairo')->onOneServer();
         $schedule->command('warehouse:pack-orders-in-stock')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
     })

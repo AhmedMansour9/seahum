@@ -25,7 +25,17 @@ if (!function_exists('translate')) {
             $key = str_replace(' ', '_', $key);
             $processedKey = ucfirst(str_replace('_', ' ', removeSpecialCharacters($key)));
 
-            if (!array_key_exists($key, $translatedMessagesArray) && !array_key_exists($key, $newMessagesArray)) {
+            $targetPath = base_path('resources/lang/' . $local . '/new-messages.php');
+            $isMissing = !array_key_exists($key, $translatedMessagesArray) && !array_key_exists($key, $newMessagesArray);
+            if ($isMissing && function_exists('opcache_invalidate')) {
+                // Right after a deployment PHP still holds the previous file: writing that one back would undo the new translations.
+                opcache_invalidate($targetPath, true);
+                $newMessagesArray = include($targetPath);
+            }
+
+            if ($isMissing && array_key_exists($key, $newMessagesArray)) {
+                $message = $newMessagesArray[$key];
+            } elseif ($isMissing) {
                 $newMessagesArray[$key] = $processedKey;
 
                 $languageFileContents = "<?php\n\nreturn [\n";
@@ -34,7 +44,6 @@ if (!function_exists('translate')) {
                 }
                 $languageFileContents .= "];\n";
 
-                $targetPath = base_path('resources/lang/' . $local . '/new-messages.php');
                 file_put_contents($targetPath, $languageFileContents);
                 $message = $processedKey;
             } elseif (array_key_exists($key, $translatedMessagesArray)) {
