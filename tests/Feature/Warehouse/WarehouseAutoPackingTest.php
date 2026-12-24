@@ -61,6 +61,23 @@ class WarehouseAutoPackingTest extends TestCase
         $this->assertSame([$orderDueToday->id], app(WarehouseOrderService::class)->getConfirmedOrderIdsInStock());
     }
 
+    public function test_a_governorate_order_waits_for_staff_and_holds_stock_only_once_they_pack_it(): void
+    {
+        $shrimp = $this->createProduct('Shrimp');
+        $this->setStock(productId: $shrimp, quantity: 2);
+        $governorateOrder = $this->createOrder(lines: [[$shrimp, 2]]);
+        $governorateOrder->forceFill(['governorate' => 'الإسكندرية'])->save();
+        $cairoOrder = $this->createOrder(lines: [[$shrimp, 1]]);
+        $cairoOrder->forceFill(['governorate' => 'القاهرة'])->save();
+        $orderWithoutGovernorate = $this->createOrder(lines: [[$shrimp, 1]]);
+
+        $this->assertSame([$cairoOrder->id, $orderWithoutGovernorate->id], app(WarehouseOrderService::class)->getConfirmedOrderIdsInStock());
+
+        $governorateOrder->forceFill(['order_status' => 'processing'])->save();
+
+        $this->assertSame([], app(WarehouseOrderService::class)->getConfirmedOrderIdsInStock());
+    }
+
     public function test_the_command_moves_nothing_while_automatic_packaging_is_off(): void
     {
         config(['warehouse.auto_packing' => false]);

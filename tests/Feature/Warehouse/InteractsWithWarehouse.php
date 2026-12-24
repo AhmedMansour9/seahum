@@ -52,6 +52,7 @@ trait InteractsWithWarehouse
             $table->unsignedBigInteger('delivery_man_id')->nullable();
             $table->string('delivery_type')->nullable();
             $table->date('scheduled_for')->nullable();
+            $table->string('governorate')->nullable();
             $table->decimal('discount_amount', 12, 2)->default(0);
             $table->decimal('extra_discount', 12, 2)->default(0);
             $table->timestamps();
