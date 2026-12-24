@@ -332,7 +332,8 @@ class WarehouseOrderService
     /**
      * Confirmed orders the warehouse can pack right now, oldest first: every line is a known product (EasyOrders items linked)
      * and the order's branch still has enough of each, after what the orders already being packed there hold.
-     * An order postponed to a later day waits for its day.
+     * An order postponed to a later day waits for its day; orders outside Cairo and Giza wait for staff,
+     * who gather several of them before packing.
      *
      * @return array<int, int> Order ids.
      */
@@ -342,7 +343,7 @@ class WarehouseOrderService
         $awaitingOrders = Order::whereIn('order_status', self::AWAITING_DISPATCH_STATUSES)
             ->whereNotIn('id', WarehouseOrderDispatch::whereIn('status', [WarehouseDispatchStatus::Dispatched, WarehouseDispatchStatus::ReturnPending])->select('order_id'))
             ->orderBy('id')
-            ->get(['id', 'order_status', 'delivery_man_id', 'scheduled_for']);
+            ->get(['id', 'order_status', 'delivery_man_id', 'scheduled_for', 'governorate']);
         if (!$mainWarehouseId || !$awaitingOrders->contains('order_status', 'confirmed')) {
             return [];
         }
@@ -384,7 +385,8 @@ class WarehouseOrderService
             $neededQuantities = $neededQuantitiesByOrder->get($confirmedOrder->id, []);
             $hasEveryLineKnown = $productLinesByOrder->get($confirmedOrder->id, collect())->count() === ($orderLineCounts[$confirmedOrder->id] ?? 0);
             $isPostponed = $confirmedOrder->scheduled_for?->format('Y-m-d') > $today;
-            if (empty($neededQuantities) || !$hasEveryLineKnown || $isPostponed) {
+            $isGovernorateOrder = in_array($confirmedOrder->governorate, config('order_regions.governorates'), true);
+            if (empty($neededQuantities) || !$hasEveryLineKnown || $isPostponed || $isGovernorateOrder) {
                 continue;
             }
             $warehouseId = $getOrderWarehouseId($confirmedOrder);
