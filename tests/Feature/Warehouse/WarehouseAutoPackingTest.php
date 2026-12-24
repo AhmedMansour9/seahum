@@ -48,6 +48,19 @@ class WarehouseAutoPackingTest extends TestCase
         );
     }
 
+    public function test_a_postponed_order_waits_for_its_day_and_holds_no_stock(): void
+    {
+        $today = now(config('order_regions.timezone'));
+        $shrimp = $this->createProduct('Shrimp');
+        $this->setStock(productId: $shrimp, quantity: 2);
+        $postponedOrder = $this->createOrder(lines: [[$shrimp, 2]]);
+        $postponedOrder->forceFill(['scheduled_for' => $today->copy()->addDay()->toDateString()])->save();
+        $orderDueToday = $this->createOrder(lines: [[$shrimp, 2]]);
+        $orderDueToday->forceFill(['scheduled_for' => $today->toDateString()])->save();
+
+        $this->assertSame([$orderDueToday->id], app(WarehouseOrderService::class)->getConfirmedOrderIdsInStock());
+    }
+
     public function test_the_command_moves_nothing_while_automatic_packaging_is_off(): void
     {
         config(['warehouse.auto_packing' => false]);

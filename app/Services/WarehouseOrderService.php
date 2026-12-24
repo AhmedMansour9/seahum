@@ -332,6 +332,7 @@ class WarehouseOrderService
     /**
      * Confirmed orders the warehouse can pack right now, oldest first: every line is a known product (EasyOrders items linked)
      * and the order's branch still has enough of each, after what the orders already being packed there hold.
+     * An order postponed to a later day waits for its day.
      *
      * @return array<int, int> Order ids.
      */
@@ -341,7 +342,7 @@ class WarehouseOrderService
         $awaitingOrders = Order::whereIn('order_status', self::AWAITING_DISPATCH_STATUSES)
             ->whereNotIn('id', WarehouseOrderDispatch::whereIn('status', [WarehouseDispatchStatus::Dispatched, WarehouseDispatchStatus::ReturnPending])->select('order_id'))
             ->orderBy('id')
-            ->get(['id', 'order_status', 'delivery_man_id']);
+            ->get(['id', 'order_status', 'delivery_man_id', 'scheduled_for']);
         if (!$mainWarehouseId || !$awaitingOrders->contains('order_status', 'confirmed')) {
             return [];
         }
@@ -377,11 +378,13 @@ class WarehouseOrderService
             $takeOutOfRemaining($getOrderWarehouseId($packingOrder), $neededQuantitiesByOrder->get($packingOrder->id, []));
         }
 
+        $today = now(config('order_regions.timezone'))->toDateString();
         $orderIdsInStock = [];
         foreach ($awaitingOrders->where('order_status', 'confirmed') as $confirmedOrder) {
             $neededQuantities = $neededQuantitiesByOrder->get($confirmedOrder->id, []);
             $hasEveryLineKnown = $productLinesByOrder->get($confirmedOrder->id, collect())->count() === ($orderLineCounts[$confirmedOrder->id] ?? 0);
-            if (empty($neededQuantities) || !$hasEveryLineKnown) {
+            $isPostponed = $confirmedOrder->scheduled_for?->format('Y-m-d') > $today;
+            if (empty($neededQuantities) || !$hasEveryLineKnown || $isPostponed) {
                 continue;
             }
             $warehouseId = $getOrderWarehouseId($confirmedOrder);
