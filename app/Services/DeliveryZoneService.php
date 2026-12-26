@@ -238,6 +238,11 @@ class DeliveryZoneService
             ->values();
     }
 
+    public function getGreaterCairoPrice(): float
+    {
+        return (float)$this->getZoneMethods()->firstWhere('delivery_zone', DeliveryZone::GreaterCairo)?->cost;
+    }
+
     private function getLatestCustomerAddress(): ?ShippingAddress
     {
         $customer = Helpers::getCustomerInformation(request());

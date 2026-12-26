@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Coupon;
+use Carbon\CarbonImmutable;
 
 /**
  * The welcome offer advertised next to the app download badges (home promo section and mobile bar).
@@ -16,6 +17,12 @@ class AppPromoService
     private const DEFAULT_DISCOUNT_AMOUNT = 100;
 
     private const DEFAULT_MINIMUM_PURCHASE = 1000;
+
+    public function __construct(
+        private readonly AppFreeDeliveryOfferService $appFreeDeliveryOfferService,
+        private readonly DeliveryZoneService $deliveryZoneService,
+    ) {
+    }
 
     /**
      * Amounts are whole numbers in the shop currency; the labels are short enough for the mobile bar.
@@ -38,6 +45,33 @@ class AppPromoService
                 'minimum_purchase' => $minimumPurchase,
                 'minimum_purchase_value' => $this->formatMoney(amount: $minimumPurchase),
                 'currency_symbol' => getCurrencySymbol(currencyCode: getCurrencyCode(type: 'web'), type: 'web'),
+            ];
+        });
+    }
+
+    /**
+     * The free delivery offer of the customer app, dressed for the New Year: only while it runs over a New Year's Eve.
+     * It takes the place of the welcome coupon, which comes back by itself when the offer ends.
+     *
+     * @return array{year: int, end_date: string, saved_amount: string}|null
+     */
+    public function getNewYearOffer(): ?array
+    {
+        return once(function (): ?array {
+            if (!$this->appFreeDeliveryOfferService->isRunning() || !$this->deliveryZoneService->isEnabled()) {
+                return null;
+            }
+
+            $settings = $this->appFreeDeliveryOfferService->getSettings();
+            $endDate = CarbonImmutable::parse($settings['end_date']);
+            if (CarbonImmutable::parse($settings['start_date'])->year === $endDate->year) {
+                return null;
+            }
+
+            return [
+                'year' => $endDate->year,
+                'end_date' => $endDate->locale(getDefaultLanguage() === 'en' ? 'en' : 'ar_EG')->isoFormat('D MMMM'),
+                'saved_amount' => $this->formatMoney(amount: $this->deliveryZoneService->getGreaterCairoPrice()),
             ];
         });
     }

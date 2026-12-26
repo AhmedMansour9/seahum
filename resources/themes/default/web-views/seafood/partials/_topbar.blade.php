@@ -3,7 +3,9 @@
 @php($whatsappNumber = $whatsappNumber ?? (($whatsappConfig['status'] ?? 0) ? $whatsappConfig['phone'] : null))
 @php($whatsappLink = $whatsappLink ?? ($whatsappNumber ? 'https://wa.me/' . $whatsappNumber : route('contacts')))
 
-
+@if($newYearOffer = app(\App\Services\AppPromoService::class)->getNewYearOffer())
+    @include('web-views.seafood.partials._new-year-topbar')
+@else
         <div style="background: var(--sh-abyss); color: var(--sh-sea-100); font-size: 13.5px; padding: 9px 0;">
             <div class="sf-gutter sf-topbar-inner" style="max-width: 1240px; margin: 0 auto; padding: 0 20px; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px 22px;">
                 <div style="display: flex; align-items: center; gap: 8px;">
@@ -25,3 +27,4 @@
                 </a>
             </div>
         </div>
+@endif

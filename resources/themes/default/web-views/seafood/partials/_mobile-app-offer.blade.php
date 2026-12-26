@@ -1,6 +1,7 @@
 @php($appOfferGoogleStore = getWebConfig(name: 'download_app_google_store') ?? [])
 @php($appOfferAppleStore = getWebConfig(name: 'download_app_apple_store') ?? [])
 @php($appOfferPromoOffer = $appPromoOffer ?? app(\App\Services\AppPromoService::class)->getOffer())
+@php($newYearOffer = app(\App\Services\AppPromoService::class)->getNewYearOffer())
 
 {{-- Opens the store that matches the phone (see _scripts); anywhere else it scrolls to the app section on the home page. --}}
 <a href="{{ route('home') }}#app" class="sf-mobile-app" title="{{ translate('get_the_app') }}"
@@ -15,6 +16,10 @@
         </span>
     </span>
     <span class="sf-mobile-app-text">
+        @if($newYearOffer)
+        <span class="sf-mobile-app-caption">{{ translate('cairo_and_giza_from_the_app') }}</span>
+        <strong class="sf-mobile-app-offer">{{ translate('delivery') }} <s class="sf-ny-old-price">{{ $newYearOffer['saved_amount'] }}</s> <bdi class="sf-mobile-app-code">0 {{ $appOfferPromoOffer['currency_symbol'] }}</bdi></strong>
+        @else
         {{-- The caption says the code works on app orders only, and the minimum order it needs. --}}
         <span class="sf-mobile-app-caption">
             @if($appOfferPromoOffer['minimum_purchase'] > 0)
@@ -27,6 +32,7 @@
             <bdi>{{ $appOfferPromoOffer['discount_value'] }}{{ $appOfferPromoOffer['is_percentage'] ? ' '.translate('off') : ' '.$appOfferPromoOffer['currency_symbol'] }}</bdi> ·
             <bdi dir="ltr" class="sf-mobile-app-code">{{ $appOfferPromoOffer['code'] }}</bdi>
         </strong>
+        @endif
     </span>
     <svg class="sf-mobile-app-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6 8 12l6 6"></path></svg>
 </a>
