@@ -9909,4 +9909,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"order_activity_field_delivery_period" => "ميعاد التوصيل",
 	"specific_delivery_time" => "ساعة معينة أو ميعاد تاني",
 	"confirmed_without_delivery_period" => "اتأكد من غير ميعاد",
+	"your_address_is_in_cairo_or_giza_please_choose_their_delivery_option" => "عنوانك في القاهرة أو الجيزة أو جنبهم. اختار توصيل القاهرة والجيزة واطلب تاني.",
+	"your_address_is_outside_cairo_and_giza_please_choose_the_governorates_delivery_option" => "عنوانك بره القاهرة والجيزة. اختار توصيل باقي المحافظات واطلب تاني.",
+	"delivery_price_was_updated_for_your_address_please_review_the_total" => "سعر التوصيل اتغير حسب عنوانك. راجع الإجمالي قبل ما تطلب.",
 ];

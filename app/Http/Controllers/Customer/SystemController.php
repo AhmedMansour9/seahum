@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ShippingAddress;
 use App\Models\ShippingMethod;
 use App\Models\CartShipping;
+use App\Services\DeliveryZoneService;
 use App\Traits\CommonTrait;
 use App\Utils\CartManager;
 use App\Utils\OrderManager;
@@ -52,12 +53,32 @@ class SystemController extends Controller
         $shipping['shipping_cost'] = ShippingMethod::find($request['id'])->cost;
         $shipping->save();
 
-        if (session('coupon_code') && session('coupon_discount')) {
-            $result = OrderManager::getTotalCouponAmount(request: $request, couponCode: session('coupon_code'));
-            if (!$result['status']) {
-                OrderManager::forgetSessionCoupon();
-            }
+        OrderManager::refreshSessionCoupon(request: $request);
+    }
+
+    /**
+     * Prices the delivery of the address chosen at the website checkout, so the customer sees it before ordering.
+     */
+    public function updateDeliveryPrice(Request $request): JsonResponse
+    {
+        return response()->json($this->getDeliveryPriceUpdate(request: $request, address: $request->only(['address', 'city', 'latitude', 'longitude'])));
+    }
+
+    /**
+     * @return array{is_changed: bool, message?: string, order_summary?: string}
+     */
+    private function getDeliveryPriceUpdate(Request $request, array $address): array
+    {
+        if (!app(DeliveryZoneService::class)->applyAddressToCart(address: $address)) {
+            return ['is_changed' => false];
         }
+        OrderManager::refreshSessionCoupon(request: $request);
+
+        return [
+            'is_changed' => true,
+            'message' => translate('delivery_price_was_updated_for_your_address_please_review_the_total'),
+            'order_summary' => view('web-views.seafood.partials._order-summary', ['summaryStep' => 'checkout'])->render(),
+        ];
     }
 
     /*
@@ -380,6 +401,12 @@ class SystemController extends Controller
                 return response()->json([
                     'errors' => translate('Delivery_unavailable_in_this_zip_code_area')
                 ], 403);
+            }
+
+            // Before the address is saved: the customer reviews the new total and orders again.
+            $deliveryPriceUpdate = $this->getDeliveryPriceUpdate(request: $request, address: $shipping);
+            if ($deliveryPriceUpdate['is_changed']) {
+                return response()->json(['delivery_price_update' => $deliveryPriceUpdate]);
             }
         }
 

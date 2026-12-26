@@ -3187,4 +3187,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"order_activity_field_delivery_period" => "Delivery time",
 	"specific_delivery_time" => "Specific or other time",
 	"confirmed_without_delivery_period" => "Confirmed without a time",
+	"your_address_is_in_cairo_or_giza_please_choose_their_delivery_option" => "Your address is in Cairo or Giza. Please choose their delivery option, then place the order again.",
+	"your_address_is_outside_cairo_and_giza_please_choose_the_governorates_delivery_option" => "Your address is outside Cairo and Giza. Please choose the governorates delivery option, then place the order again.",
+	"delivery_price_was_updated_for_your_address_please_review_the_total" => "The delivery price was updated for your address. Please review the total.",
 ];

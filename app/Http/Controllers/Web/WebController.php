@@ -27,6 +27,7 @@ use App\Models\Shop;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Wishlist;
+use App\Services\DeliveryZoneService;
 use App\Services\LuckyWheelService;
 use App\Services\OrderPaymentProofService;
 use App\Services\ProductService;
@@ -547,6 +548,10 @@ class WebController extends Controller
             return $couponConflictResponse;
         }
 
+        if ($deliveryPriceChangeResponse = $this->getDeliveryPriceChangeResponse(request: $request)) {
+            return $deliveryPriceChangeResponse;
+        }
+
         $cartListQuery = CartManager::getCartListQuery(type: 'checked');
         $productStockCheck = CartManager::product_stock_check($cartListQuery);
         $physicalProductExist = (bool) $cartListQuery->where('product_type', 'physical')->first();
@@ -695,6 +700,26 @@ class WebController extends Controller
         return redirect()->route('checkout-payment');
     }
 
+    /**
+     * Gives the cart the delivery price of its address. When that changes the total the order is not placed, and the
+     * customer is sent back to review it.
+     */
+    private function getDeliveryPriceChangeResponse(Request $request): JsonResponse|RedirectResponse|null
+    {
+        if (! app(DeliveryZoneService::class)->applyAddressToCart(address: ShippingAddress::find(session('address_id')))) {
+            return null;
+        }
+        OrderManager::refreshSessionCoupon(request: $request);
+
+        $message = translate('delivery_price_was_updated_for_your_address_please_review_the_total');
+        if ($request->ajax()) {
+            return response()->json(['status' => 0, 'message' => $message, 'redirect' => route('checkout-payment')]);
+        }
+        Toastr::warning($message);
+
+        return redirect()->route('checkout-payment');
+    }
+
     public function getOrderPlaceView(Request $request): View
     {
         $isNewCustomerInSession = session('newCustomerRegister');
@@ -732,6 +757,10 @@ class WebController extends Controller
 
         if ($couponConflictResponse = $this->getLuckyWheelGiftCouponConflictResponse(request: $request)) {
             return $couponConflictResponse;
+        }
+
+        if ($deliveryPriceChangeResponse = $this->getDeliveryPriceChangeResponse(request: $request)) {
+            return $deliveryPriceChangeResponse;
         }
 
         $cartGroupIds = CartManager::get_cart_group_ids(request: $request, type: 'checked');
@@ -867,6 +896,10 @@ class WebController extends Controller
 
         if ($couponConflictResponse = $this->getLuckyWheelGiftCouponConflictResponse(request: $request)) {
             return $couponConflictResponse;
+        }
+
+        if ($deliveryPriceChangeResponse = $this->getDeliveryPriceChangeResponse(request: $request)) {
+            return $deliveryPriceChangeResponse;
         }
 
         $vendorWiseCartList = OrderManager::processOrderGenerateData(data: [

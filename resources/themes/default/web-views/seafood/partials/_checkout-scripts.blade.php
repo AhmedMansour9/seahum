@@ -5,6 +5,7 @@
       data-set-shipping-url="{{ route('customer.set-shipping-method') }}"
       data-coupon-apply-url="{{ route('coupon.apply') }}"
       data-order-note-url="{{ route('order_note') }}"
+      data-delivery-price-url="{{ app(\App\Services\DeliveryZoneService::class)->isEnabled() ? route('customer.delivery-price') : '' }}"
       data-choose-address-url="{{ route('customer.choose-shipping-address-other') }}"
       data-checkout-details-url="{{ route('checkout-details') }}"
       data-message-minimum-quantity="{{ translate('minimum_order_quantity_cannot_be_less_than_') }}"
@@ -218,6 +219,59 @@
         }
     }
 
+    /* ---- Delivery price: Cairo and Giza have their own, so it follows the chosen address ---- */
+    let seafoodDeliveryPriceRequest = null;
+
+    function renderSeafoodDeliveryPrice(update) {
+        const hasAcceptedTerms = $('.sf-payment-terms').first().prop('checked');
+        $('.sf-summary').replaceWith(update.order_summary);
+        $('.sf-payment-terms').prop('checked', hasAcceptedTerms);
+        updateSeafoodPaymentState();
+        refreshSeafoodWalletChoice();
+        toastr.info(update.message);
+    }
+
+    /* Whether the wallet covers the order depends on the total, which has just changed. */
+    function refreshSeafoodWalletChoice() {
+        const walletSelector = 'input[name="sf_payment_method"][value="wallet"]';
+        if (!$(walletSelector).length) {
+            return;
+        }
+        $.get(seafoodCheckoutUrl('checkout-details-url'), function (page) {
+            const isWalletSelected = $(walletSelector).prop('checked');
+            const walletChoice = $('<div>').html(page).find(walletSelector);
+            const isWalletEnough = !walletChoice.prop('disabled');
+            walletChoice.prop('checked', isWalletSelected && isWalletEnough);
+            $(walletSelector).closest('.sf-choice').replaceWith(walletChoice.closest('.sf-choice'));
+            updateSeafoodPaymentState();
+        });
+    }
+
+    function updateSeafoodDeliveryPrice() {
+        const form = $('#address-form');
+        const url = seafoodCheckoutUrl('delivery-price-url');
+        seafoodDeliveryPriceRequest?.abort();
+        if (!url || !form.find('[name="address"]').val()) {
+            return;
+        }
+        const currentRequest = $.post({
+            url: url,
+            data: form.find('[name="address"], [name="city"], [name="latitude"], [name="longitude"]').serialize(),
+            beforeSend: function () { setSeafoodCheckoutBusy(true); },
+            success: function (response) {
+                if (response.is_changed) {
+                    renderSeafoodDeliveryPrice(response);
+                }
+            },
+            complete: function () {
+                if (seafoodDeliveryPriceRequest === currentRequest) {
+                    setSeafoodCheckoutBusy(false);
+                }
+            },
+        });
+        seafoodDeliveryPriceRequest = currentRequest;
+    }
+
     /* Saves the delivery address to the session; resolves only when the server accepted it. */
     function saveSeafoodCheckoutAddress() {
         const hasPhysicalProduct = $('#physical_product').val() === 'yes';
@@ -255,6 +309,13 @@
             success: function (response) {
                 if (response.errors) {
                     showSeafoodCheckoutErrors(response);
+                    setSeafoodCheckoutBusy(false);
+                    request.reject();
+                    return;
+                }
+                // The total changed with this address: the customer reviews it and orders again.
+                if (response.delivery_price_update) {
+                    renderSeafoodDeliveryPrice(response.delivery_price_update);
                     setSeafoodCheckoutBusy(false);
                     request.reject();
                     return;
