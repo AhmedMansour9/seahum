@@ -124,7 +124,9 @@ class SeafoodOnePageCheckoutTest extends TestCase
         $this->assertStringContainsString('locateSeafoodCustomer(false);', $checkoutPage);
         $this->assertStringContainsString("\$(document).on('click', '.sf-use-my-location', () => locateSeafoodCustomer(true));", $checkoutPage, 'The button works before the map loads.');
         $this->assertStringContainsString('new google.maps.Marker({position: seafoodDefaultLocation, map: map, draggable: true});', $checkoutPage, 'The pin must be visible without a Map ID.');
-        $this->assertStringContainsString("\$('.sf-location-blocked').prop('hidden', !isBlocked);", $checkoutPage, 'A blocked location explains how to allow it.');
+        $this->assertStringContainsString("showSeafoodLocationHint(isBlocked ? seafoodLocationMessages.blocked : '');", $checkoutPage, 'A blocked location explains how to allow it.');
+        $this->assertStringNotContainsString("\$('.sf-use-my-location').prop('disabled', true)", $checkoutPage, 'An unanswered permission question must not leave the button dead.');
+        $this->assertStringContainsString('showSeafoodLocationHint(seafoodLocationMessages.waiting)', $checkoutPage, 'An unanswered permission question tells the customer to allow it.');
         $this->assertStringNotContainsString('v=3.56', $checkoutPage, 'Pinned Maps versions are retired.');
     }
 
