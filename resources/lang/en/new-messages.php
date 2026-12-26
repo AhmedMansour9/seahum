@@ -3190,4 +3190,8 @@ ____________________________________________________on_search_engines_and_see_th
 	"your_address_is_in_cairo_or_giza_please_choose_their_delivery_option" => "Your address is in Cairo or Giza. Please choose their delivery option, then place the order again.",
 	"your_address_is_outside_cairo_and_giza_please_choose_the_governorates_delivery_option" => "Your address is outside Cairo and Giza. Please choose the governorates delivery option, then place the order again.",
 	"delivery_price_was_updated_for_your_address_please_review_the_total" => "The delivery price was updated for your address. Please review the total.",
+	"app_free_delivery_offer" => "Free delivery in the app only",
+	"delivery_is_free_for_app_orders_in_cairo_and_giza_whatever_their_amount_the_website_is_not_affected" => "App orders in Cairo and Giza get free delivery from the start date to the end of the end date, whatever their amount. The website is not affected.",
+	"choose_the_start_and_end_dates_of_the_app_free_delivery" => "Choose the start and end dates of the app free delivery.",
+	"the_app_free_delivery_must_end_on_or_after_its_start_date" => "The app free delivery must end on or after its start date.",
 ];

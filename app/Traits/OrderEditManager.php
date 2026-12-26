@@ -23,6 +23,7 @@ use App\Models\Seller;
 use App\Models\ShippingMethod;
 use App\Models\ShippingType;
 use App\Models\User;
+use App\Services\AppFreeDeliveryOfferService;
 use App\Services\DeliveryZoneService;
 use App\Services\OrderActivityLogService;
 use App\Services\WarehouseOrderService;
@@ -149,6 +150,12 @@ trait OrderEditManager
             if ($freeDeliveryData['status'] == 1 && $freeDeliveryData['percentage'] == 100) {
                 $freeDeliveryData['shipping_cost_saved'] = self::getEditOrderTotalShippingCost(order: $order, editedOrder: $editedOrder);
             }
+        }
+
+        if ($freeDeliveryData['shipping_cost_saved'] <= 0 && !empty($editedOrder) && app(AppFreeDeliveryOfferService::class)->coversPlacedOrder(order: $order)) {
+            $freeDeliveryData['status'] = 1;
+            $freeDeliveryData['responsibility'] = 'admin';
+            $freeDeliveryData['shipping_cost_saved'] = self::getEditOrderTotalShippingCost(order: $order, editedOrder: $editedOrder);
         }
 
         return $freeDeliveryData;

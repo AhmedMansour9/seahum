@@ -6,14 +6,19 @@ use App\Enums\DeliveryZone;
 use App\Http\Controllers\RestAPI\v1\CartController;
 use App\Http\Controllers\RestAPI\v1\OrderController;
 use App\Http\Controllers\RestAPI\v1\ShippingMethodController;
+use App\Http\Requests\Admin\InHouseShopSetupRequest;
 use App\Models\BusinessSetting;
 use App\Models\Cart;
 use App\Models\CartShipping;
+use App\Models\Order;
+use App\Models\OrderDetail;
 use App\Models\Product;
 use App\Models\ShippingAddress;
 use App\Models\ShippingMethod;
 use App\Models\User;
+use App\Services\AppFreeDeliveryOfferService;
 use App\Services\DeliveryZoneService;
+use App\Traits\OrderEditManager;
 use App\Utils\CartManager;
 use App\Utils\Helpers;
 use App\Utils\OrderManager;
@@ -22,6 +27,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use Tests\TestCase;
@@ -206,6 +212,119 @@ class DeliveryZoneShippingTest extends TestCase
         $this->assertEquals(0, $withDeliveryCost(['buy_now' => 0])['cart']['shipping_cost']);
     }
 
+    #[DataProvider('appOfferCases')]
+    public function test_the_app_offer_frees_cairo_deliveries_of_app_orders_during_its_dates(DeliveryZone $zone, bool $isAppOrder, string $startDate, string $endDate, int $status, bool $isFree): void
+    {
+        $this->travelTo('2026-12-31 22:00:00');
+        $this->enableZones();
+        $this->putAppOffer(status: $status, startDate: $startDate, endDate: $endDate);
+        $this->fillCart(amount: 500);
+        $this->chooseMethod(zone: $zone);
+        $isAppOrder && $this->requestFromApp();
+
+        $cost = $zone === DeliveryZone::GreaterCairo ? self::CAIRO_PRICE : self::GOVERNORATES_PRICE;
+        $this->assertSavedDelivery(cost: $cost, discount: $isFree ? $cost : 0);
+        if ($isAppOrder) {
+            $chosen = app(ShippingMethodController::class)->chosen_shipping_methods(request())->getData(true)[0];
+            $this->assertEquals($isFree ? 0 : $cost, $chosen['shipping_cost'], 'The app shows what the order saves.');
+            $this->assertEquals($isFree ? 0 : $cost, $this->getAppMethods()->firstWhere('delivery_zone', $zone)->cost);
+        }
+    }
+
+    public static function appOfferCases(): array
+    {
+        $cairo = DeliveryZone::GreaterCairo;
+
+        return [
+            'app order in Cairo' => [$cairo, true, '2026-12-20', '2027-01-05', 1, true],
+            'first day' => [$cairo, true, '2026-12-31', '2027-01-05', 1, true],
+            'last day is included' => [$cairo, true, '2026-12-20', '2026-12-31', 1, true],
+            'app order in a governorate' => [DeliveryZone::Governorates, true, '2026-12-20', '2027-01-05', 1, false],
+            'website order' => [$cairo, false, '2026-12-20', '2027-01-05', 1, false],
+            'not started' => [$cairo, true, '2027-01-01', '2027-01-05', 1, false],
+            'ended' => [$cairo, true, '2026-12-20', '2026-12-30', 1, false],
+            'switched off' => [$cairo, true, '2026-12-20', '2027-01-05', 0, false],
+        ];
+    }
+
+    public function test_the_app_shows_cairo_free_while_the_governorates_delivery_is_chosen(): void
+    {
+        $this->enableZones();
+        $this->putAppOffer(status: 1, startDate: now()->toDateString(), endDate: now()->toDateString());
+        $this->fillCart(amount: 500);
+        $this->chooseMethod(zone: DeliveryZone::Governorates);
+        $this->requestFromApp();
+
+        $costs = $this->getAppMethods()->mapWithKeys(fn (ShippingMethod $method) => [$method->delivery_zone->value => (int)$method->cost])->all();
+        $this->assertEquals(['greater_cairo' => 0, 'governorates' => self::GOVERNORATES_PRICE], $costs);
+    }
+
+    public function test_the_website_offer_over_an_amount_still_works_next_to_the_app_offer(): void
+    {
+        $this->enableZones();
+        $this->putAppOffer(status: 1, startDate: now()->toDateString(), endDate: now()->toDateString());
+        $this->fillCart(amount: self::FREE_DELIVERY_OVER);
+        $this->chooseMethod(zone: DeliveryZone::GreaterCairo);
+
+        $this->assertSavedDelivery(cost: self::CAIRO_PRICE, discount: self::CAIRO_PRICE);
+    }
+
+    #[DataProvider('placedOrders')]
+    public function test_an_edited_order_keeps_only_the_free_delivery_it_got_from_the_app_offer(string $source, int $isShippingFree, int $amount, DeliveryZone $zone, int $savedCost): void
+    {
+        $this->enableZones();
+        $this->assertFalse(app(AppFreeDeliveryOfferService::class)->isRunning(), 'The offer has ended');
+        $order = Order::forceCreate(['order_source' => $source, 'is_shipping_free' => $isShippingFree, 'seller_is' => 'admin', 'shipping_cost' => self::CAIRO_PRICE,
+            'shipping_method_id' => ShippingMethod::where('delivery_zone', $zone)->value('id')]);
+        OrderDetail::forceCreate(['order_id' => $order->id, 'price' => $amount, 'qty' => 1, 'discount' => 0]);
+
+        $freeDelivery = OrderEditManager::checkFreeDeliveryOrderAmountArray(order: $order, editedOrder: [['price' => 400, 'discount' => 0, 'qty' => 1]]);
+
+        $this->assertEquals($savedCost, $freeDelivery['shipping_cost_saved']);
+    }
+
+    public static function placedOrders(): array
+    {
+        $cairo = DeliveryZone::GreaterCairo;
+
+        return [
+            'app offer' => ['app', 1, 500, $cairo, self::CAIRO_PRICE],
+            'app order that paid delivery' => ['app', 0, 500, $cairo, 0],
+            'free by the offer over an amount' => ['app', 1, self::FREE_DELIVERY_OVER, $cairo, 0],
+            'website order' => ['website', 1, 500, $cairo, 0],
+            'governorates' => ['app', 1, 500, DeliveryZone::Governorates, 0],
+        ];
+    }
+
+    #[DataProvider('offerSettings')]
+    public function test_the_app_offer_settings_need_valid_dates(array $input, bool $isValid): void
+    {
+        $this->assertSame($isValid, Validator::make($input, (new InHouseShopSetupRequest())->rules())->passes());
+    }
+
+    public static function offerSettings(): array
+    {
+        return [
+            'on with dates' => [['app_free_delivery_status' => '1', 'app_free_delivery_start_date' => '2026-12-27', 'app_free_delivery_end_date' => '2026-12-27'], true],
+            'on without dates' => [['app_free_delivery_status' => '1', 'app_free_delivery_start_date' => null, 'app_free_delivery_end_date' => null], false],
+            'ends before it starts' => [['app_free_delivery_status' => '1', 'app_free_delivery_start_date' => '2026-12-27', 'app_free_delivery_end_date' => '2026-12-26'], false],
+            'off without dates' => [['app_free_delivery_status' => '0', 'app_free_delivery_start_date' => null, 'app_free_delivery_end_date' => null], true],
+        ];
+    }
+
+    private function putAppOffer(int $status, string $startDate, string $endDate): void
+    {
+        $settings = Cache::get(CACHE_BUSINESS_SETTINGS_TABLE);
+        $value = json_encode(['status' => $status, 'start_date' => $startDate, 'end_date' => $endDate]);
+        Cache::put(CACHE_BUSINESS_SETTINGS_TABLE, $settings->push((new BusinessSetting())->forceFill(['type' => AppFreeDeliveryOfferService::SETTING, 'value' => $value])));
+    }
+
+    private function requestFromApp(): void
+    {
+        $this->app->instance('request', Request::create('/api/v1/cart'));
+        request()->setUserResolver(fn () => $this->customer);
+    }
+
     private function enableZones(): void
     {
         ShippingMethod::where('delivery_zone', DeliveryZone::Governorates)->update(['status' => 1]);
@@ -270,7 +389,8 @@ class DeliveryZoneShippingTest extends TestCase
             'taxes' => ['is_active'],
             'taxables' => ['taxable_type', 'taxable_id', 'system_tax_setup_id', 'tax_id'],
             'coupons' => ['code'],
-            'orders' => ['customer_id', 'is_guest', 'order_status', 'payment_status', 'order_group_id'],
+            'orders' => ['customer_id', 'is_guest', 'order_status', 'payment_status', 'order_group_id', 'order_source', 'is_shipping_free', 'seller_is', 'shipping_method_id', 'shipping_cost'],
+            'order_details' => ['order_id', 'price', 'qty', 'discount'],
             'referral_customers' => ['user_id', 'is_used'],
             'lucky_wheel_won_gifts' => ['customer_id', 'order_id'],
         ];

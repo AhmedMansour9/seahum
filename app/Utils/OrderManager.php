@@ -2,6 +2,7 @@
 
 namespace App\Utils;
 
+use App\Services\AppFreeDeliveryOfferService;
 use App\Services\DeliveryZoneService;
 use App\Services\OrderGovernorateDetector;
 use App\Services\StaffNotificationService;
@@ -643,7 +644,10 @@ class OrderManager
                 $cartItem = $cartGroupItem->first();
                 if ($cartItem) {
                     if (($coupon->seller_id == '0') || (is_null($coupon->seller_id) && $cartItem['seller_is'] == 'admin') || ($coupon->seller_id == $cartItem['seller_id'] && $cartItem['seller_is'] == 'seller')) {
-                        $discount += CartManager::get_shipping_cost(groupId: $cartItem['cart_group_id'], type: 'checked');
+                        // The app shows a delivery that is already free as costing 0, so a coupon must not take it off again.
+                        $isAlreadyFreeInApp = self::getCustomerOrderSource() === OrderSource::App
+                            && self::getFreeDeliveryOrderAmountArray($cartItem['cart_group_id'])['shipping_cost_saved'] > 0;
+                        $discount += $isAlreadyFreeInApp ? 0 : CartManager::get_shipping_cost(groupId: $cartItem['cart_group_id'], type: 'checked');
                     }
                 }
             }
@@ -2162,6 +2166,13 @@ class OrderManager
                 }
             } else {
                 $freeDeliveryData['status'] = 0;
+            }
+        }
+
+        if ($cart_group_id && $freeDeliveryData['shipping_cost_saved'] <= 0 && app(AppFreeDeliveryOfferService::class)->coversCart(cartGroupId: $cart_group_id, isForGreaterCairo: $isForGreaterCairo)) {
+            $shippingCost = CartManager::get_shipping_cost(groupId: $cart_group_id, type: 'checked');
+            if ($shippingCost > 0) {
+                return [...$freeDeliveryData, 'status' => 1, 'responsibility' => 'admin', 'amount' => 0, 'percentage' => 100, 'amount_need' => 0, 'shipping_cost_saved' => $shippingCost];
             }
         }
 
