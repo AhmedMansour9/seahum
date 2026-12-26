@@ -8,9 +8,11 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    private const GOVERNORATES_COST = 120;
+
     /**
      * The shipping method in use becomes the Cairo and Giza one, and a method for the other governorates is
-     * added switched off with the same price: nothing changes for customers until it is switched on.
+     * added switched off: nothing changes for customers until it is switched on.
      */
     public function up(): void
     {
@@ -28,7 +30,7 @@ return new class extends Migration
             'creator_id' => $currentMethod->creator_id,
             'creator_type' => 'admin',
             'title' => 'توصيل باقي المحافظات',
-            'cost' => $currentMethod->cost,
+            'cost' => self::GOVERNORATES_COST,
             'duration' => $currentMethod->duration,
             'delivery_zone' => DeliveryZone::Governorates->value,
             'status' => 0,

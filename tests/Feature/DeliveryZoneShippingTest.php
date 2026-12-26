@@ -208,7 +208,7 @@ class DeliveryZoneShippingTest extends TestCase
 
     private function enableZones(): void
     {
-        ShippingMethod::where('delivery_zone', DeliveryZone::Governorates)->update(['status' => 1, 'cost' => self::GOVERNORATES_PRICE]);
+        ShippingMethod::where('delivery_zone', DeliveryZone::Governorates)->update(['status' => 1]);
     }
 
     private function getAppMethods(): Collection
