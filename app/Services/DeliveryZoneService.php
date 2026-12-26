@@ -138,6 +138,13 @@ class DeliveryZoneService
         return $this->getZoneOfMethod(shippingMethodId: $shippingMethodId) === DeliveryZone::Governorates && $this->isEnabled();
     }
 
+    public function isGreaterCairoCart(string $cartGroupId): bool
+    {
+        $shippingMethodId = CartShipping::where('cart_group_id', $cartGroupId)->value('shipping_method_id');
+
+        return $this->getZoneOfMethod(shippingMethodId: $shippingMethodId) === DeliveryZone::GreaterCairo && $this->isEnabled();
+    }
+
     public function isFreeDeliveryExcludedForCart(string $cartGroupId): bool
     {
         return $this->isFreeDeliveryExcluded(shippingMethodId: CartShipping::where('cart_group_id', $cartGroupId)->value('shipping_method_id'));

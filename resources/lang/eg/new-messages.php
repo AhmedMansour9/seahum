@@ -9912,4 +9912,8 @@ ____________________________________________________on_search_engines_and_see_th
 	"your_address_is_in_cairo_or_giza_please_choose_their_delivery_option" => "عنوانك في القاهرة أو الجيزة أو جنبهم. اختار توصيل القاهرة والجيزة واطلب تاني.",
 	"your_address_is_outside_cairo_and_giza_please_choose_the_governorates_delivery_option" => "عنوانك بره القاهرة والجيزة. اختار توصيل باقي المحافظات واطلب تاني.",
 	"delivery_price_was_updated_for_your_address_please_review_the_total" => "سعر التوصيل اتغير حسب عنوانك. راجع الإجمالي قبل ما تطلب.",
+	"app_free_delivery_offer" => "توصيل مجاني للتطبيق فقط",
+	"delivery_is_free_for_app_orders_in_cairo_and_giza_whatever_their_amount_the_website_is_not_affected" => "طلبات التطبيق في القاهرة والجيزة توصيلها مجاني من تاريخ البدء لحد آخر يوم الانتهاء، مهما كان مبلغ الطلب. الموقع مش بيتأثر.",
+	"choose_the_start_and_end_dates_of_the_app_free_delivery" => "اختار تاريخ بداية ونهاية التوصيل المجاني للتطبيق.",
+	"the_app_free_delivery_must_end_on_or_after_its_start_date" => "تاريخ نهاية التوصيل المجاني للتطبيق لازم يكون بعد تاريخ البداية أو نفس اليوم.",
 ];

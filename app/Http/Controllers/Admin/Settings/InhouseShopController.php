@@ -10,6 +10,8 @@ use App\Contracts\Repositories\ReviewRepositoryInterface;
 use App\Contracts\Repositories\ShopRepositoryInterface;
 use App\Http\Controllers\BaseController;
 use App\Http\Requests\Admin\InHouseShopRequest;
+use App\Http\Requests\Admin\InHouseShopSetupRequest;
+use App\Services\AppFreeDeliveryOfferService;
 use App\Services\ShopService;
 use App\Traits\FileManagerTrait;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
@@ -161,16 +163,17 @@ class InhouseShopController extends BaseController
         return redirect()->back();
     }
 
-    public function getSetupView(Request $request): View
+    public function getSetupView(AppFreeDeliveryOfferService $appFreeDeliveryOfferService): View
     {
         $minimumOrderAmountStatus = $this->businessSettingRepo->getFirstWhere(params: ['type' => 'minimum_order_amount_status']);
         $minimumOrderAmount = $this->businessSettingRepo->getFirstWhere(params: ['type' => 'minimum_order_amount']);
         $freeDeliveryStatus = $this->businessSettingRepo->getFirstWhere(params: ['type' => 'free_delivery_status']);
         $freeDeliveryOverAmount = $this->businessSettingRepo->getFirstWhere(params: ['type' => 'free_delivery_over_amount']);
-        return view('admin-views.inhouse-shop.setup', compact('minimumOrderAmountStatus', 'minimumOrderAmount', 'freeDeliveryStatus', 'freeDeliveryOverAmount'));
+        $appFreeDeliveryOffer = $appFreeDeliveryOfferService->getSettings();
+        return view('admin-views.inhouse-shop.setup', compact('minimumOrderAmountStatus', 'minimumOrderAmount', 'freeDeliveryStatus', 'freeDeliveryOverAmount', 'appFreeDeliveryOffer'));
     }
 
-    public function updateSetup(Request $request): RedirectResponse
+    public function updateSetup(InHouseShopSetupRequest $request): RedirectResponse
     {
         if ($request->has('minimum_order_amount')) {
             $this->businessSettingRepo->updateOrInsert(
@@ -184,6 +187,14 @@ class InhouseShopController extends BaseController
                 type: 'free_delivery_over_amount',
                 value: currencyConverter(amount: $request->get('free_delivery_over_amount', 0))
             );
+        }
+
+        if ($request->has('app_free_delivery_status')) {
+            $this->businessSettingRepo->updateOrInsert(type: AppFreeDeliveryOfferService::SETTING, value: json_encode([
+                'status' => $request->integer('app_free_delivery_status'),
+                'start_date' => $request['app_free_delivery_start_date'],
+                'end_date' => $request['app_free_delivery_end_date'],
+            ]));
         }
         ToastMagic::success(translate('order_setup_updated_successfully'));
         return redirect()->back();

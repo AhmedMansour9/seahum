@@ -74,6 +74,40 @@
                                 </div>
                             </div>
 
+                            <div class="mt-4 mb-3">
+                                <h3>{{ translate('app_free_delivery_offer') }}</h3>
+                                <p class="fs-12 mb-0">
+                                    {{ translate('delivery_is_free_for_app_orders_in_cairo_and_giza_whatever_their_amount_the_website_is_not_affected') }}
+                                </p>
+                            </div>
+                            <div class="bg-section rounded-8 p-12 p-sm-20">
+                                <div class="row g-3 align-items-end">
+                                    <div class="col-lg-4 col-md-12">
+                                        <label class="d-flex justify-content-between align-items-center gap-3 border rounded px-3 py-2 user-select-none bg-white"
+                                               for="app_free_delivery_status">
+                                            <span class="fw-medium text-dark">{{ translate('Status') }}</span>
+                                            <span class="switcher">
+                                                <input type="hidden" name="app_free_delivery_status" value="0">
+                                                <input type="checkbox" class="switcher_input" name="app_free_delivery_status"
+                                                       id="app_free_delivery_status" value="1"
+                                                    @checked(old('app_free_delivery_status', $appFreeDeliveryOffer['status']) == 1)>
+                                                <span class="switcher_control"></span>
+                                            </span>
+                                        </label>
+                                    </div>
+                                    <div class="col-lg-4 col-md-6">
+                                        <label class="form-label" for="app_free_delivery_start_date">{{ translate('Start_Date') }}</label>
+                                        <input type="date" class="form-control" name="app_free_delivery_start_date" id="app_free_delivery_start_date"
+                                               value="{{ old('app_free_delivery_start_date', $appFreeDeliveryOffer['start_date']) }}">
+                                    </div>
+                                    <div class="col-lg-4 col-md-6">
+                                        <label class="form-label" for="app_free_delivery_end_date">{{ translate('End_Date') }}</label>
+                                        <input type="date" class="form-control" name="app_free_delivery_end_date" id="app_free_delivery_end_date"
+                                               value="{{ old('app_free_delivery_end_date', $appFreeDeliveryOffer['end_date']) }}">
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="d-flex justify-content-end trans3 mt-4 action-btn-wrapper-container">
                                 <div
                                     class="d-flex justify-content-sm-end justify-content-center gap-3 flex-grow-1 flex-grow-sm-0 bg-white action-btn-wrapper trans3">
