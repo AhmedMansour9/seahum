@@ -134,6 +134,21 @@ else
     echo "WARNING: crontab not available; add this cron entry by hand: * * * * * cd $APP_ROOT && php artisan schedule:run" >&2
 fi
 
+# PHP-FPM checks files for changes only once in a while (opcache.revalidate_freq), so
+# right after a deployment it can run old compiled views with new classes and answer
+# with errors. It must forget the old code before visitors are let in again. A failure
+# only leaves a warning: the old code expires by itself.
+log "Clearing the compiled code of PHP-FPM"
+FPM_SOCKET="${FPM_SOCKET:-/run/php/php$("$PHP_BIN" -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')-fpm.sock}"
+OPCACHE_RESULT="$(env -i PATH="$PATH" REQUEST_METHOD=GET SCRIPT_NAME=/reset-opcache.php \
+    SCRIPT_FILENAME="$APP_ROOT/deploy/reset-opcache.php" \
+    timeout 15 cgi-fcgi -bind -connect "$FPM_SOCKET" 2>&1 || true)"
+if [[ "$OPCACHE_RESULT" == *opcache-reset* ]]; then
+    echo "PHP-FPM starts from the deployed code."
+else
+    echo "WARNING: PHP-FPM may run old code for about a minute: ${OPCACHE_RESULT:-no answer from $FPM_SOCKET}" >&2
+fi
+
 log "Disabling maintenance mode"
 bring_application_up
 
