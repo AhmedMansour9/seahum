@@ -77,6 +77,11 @@ class ShippingMethodController extends Controller
 
     public function chosen_shipping_methods(Request $request): JsonResponse
     {
+        // The app picks the first method of the list when none is chosen, so the one of the customer's address is chosen before.
+        if (app(DeliveryZoneService::class)->isEnabled()) {
+            CartManager::assignFirstShippingMethodWhereMissing();
+        }
+
         $groupIds = CartManager::get_cart_group_ids(request: $request);
         $cartShipping = CartShipping::whereIn('cart_group_id', $groupIds)->get();
 
