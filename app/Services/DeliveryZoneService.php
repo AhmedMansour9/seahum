@@ -75,11 +75,11 @@ class DeliveryZoneService
 
         $customerZone = $this->detect(address: $this->getLatestCustomerAddress()) ?? DeliveryZone::GreaterCairo;
 
-        return $shippingMethods->sortBy(fn (ShippingMethod $method) => $method->delivery_zone === $customerZone ? 0 : 1)->values();
+        return $this->sortByZone(shippingMethods: $shippingMethods, firstZone: $customerZone);
     }
 
     /**
-     * Shipping methods as the customer app must see them. It adds up the total from these costs by itself and
+     * Shipping methods as the customer app must see them, Cairo and Giza always first. It adds up the total from these costs by itself and
      * ignores a method change while the free delivery offer is on, so a delivery the offer covers is sent as costing 0.
      *
      * @param Collection<int, ShippingMethod> $shippingMethods
@@ -94,7 +94,7 @@ class DeliveryZoneService
         $checkedGroupIds = collect(CartManager::get_cart_group_ids(type: 'checked'));
         $isGreaterCairoFree = $checkedGroupIds->isNotEmpty() && $checkedGroupIds->every($this->isGreaterCairoDeliveryFree(...));
 
-        return $this->sortForCustomer(shippingMethods: $shippingMethods)->each(function (ShippingMethod $method) use ($isGreaterCairoFree) {
+        return $this->sortByZone(shippingMethods: $shippingMethods, firstZone: DeliveryZone::GreaterCairo)->each(function (ShippingMethod $method) use ($isGreaterCairoFree) {
             if ($isGreaterCairoFree && $method->delivery_zone === DeliveryZone::GreaterCairo) {
                 $method->cost = 0;
             }
@@ -186,6 +186,15 @@ class DeliveryZoneService
         return translate($zone === DeliveryZone::GreaterCairo
             ? 'your_address_is_in_cairo_or_giza_please_choose_their_delivery_option'
             : 'your_address_is_outside_cairo_and_giza_please_choose_the_governorates_delivery_option');
+    }
+
+    /**
+     * @param Collection<int, ShippingMethod> $shippingMethods
+     * @return Collection<int, ShippingMethod>
+     */
+    private function sortByZone(Collection $shippingMethods, DeliveryZone $firstZone): Collection
+    {
+        return $shippingMethods->sortBy(fn (ShippingMethod $method) => $method->delivery_zone === $firstZone ? 0 : 1)->values();
     }
 
     private function isGreaterCairoDeliveryFree(string $cartGroupId): bool

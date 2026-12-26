@@ -115,16 +115,43 @@ class DeliveryZoneShippingTest extends TestCase
         $this->assertSavedDelivery(cost: self::CAIRO_PRICE, discount: self::CAIRO_PRICE);
     }
 
-    public function test_the_method_of_the_latest_address_is_offered_first(): void
+    #[DataProvider('latestAddresses')]
+    public function test_the_app_lists_cairo_first_and_selects_the_method_of_the_latest_address(array $addresses, DeliveryZone $selectedZone): void
     {
         $this->enableZones();
-        $this->assertSame(DeliveryZone::GreaterCairo, $this->getAppMethods()->first()->delivery_zone, 'Without an address');
+        array_map($this->addAddress(...), $addresses);
+        $this->fillCart(amount: 500);
+        $this->requestFromApp();
 
+        $chosen = app(ShippingMethodController::class)->chosen_shipping_methods(request())->getData(true);
+
+        $this->assertCount(1, $chosen);
+        $this->assertSame($selectedZone, ShippingMethod::find($chosen[0]['shipping_method_id'])->delivery_zone);
+        $this->assertSame(DeliveryZone::cases(), $this->getAppMethods()->pluck('delivery_zone')->all());
+    }
+
+    public static function latestAddresses(): array
+    {
+        return [
+            'no address' => [[], DeliveryZone::GreaterCairo],
+            'Alexandria' => [[self::ALEXANDRIA], DeliveryZone::Governorates],
+            'Cairo after Alexandria' => [[self::ALEXANDRIA, self::CAIRO], DeliveryZone::GreaterCairo],
+            'Alexandria after Cairo' => [[self::CAIRO, self::ALEXANDRIA], DeliveryZone::Governorates],
+            'unknown' => [[self::UNKNOWN], DeliveryZone::GreaterCairo],
+        ];
+    }
+
+    public function test_the_app_keeps_the_method_the_customer_chose(): void
+    {
+        $this->enableZones();
         $this->addAddress(self::ALEXANDRIA);
-        $this->assertSame(DeliveryZone::Governorates, $this->getAppMethods()->first()->delivery_zone);
+        $this->fillCart(amount: 500);
+        $this->chooseMethod(zone: DeliveryZone::GreaterCairo);
+        $this->requestFromApp();
 
-        $this->addAddress(self::CAIRO);
-        $this->assertSame(DeliveryZone::GreaterCairo, $this->getAppMethods()->first()->delivery_zone);
+        $chosen = app(ShippingMethodController::class)->chosen_shipping_methods(request())->getData(true)[0];
+
+        $this->assertSame(DeliveryZone::GreaterCairo, ShippingMethod::find($chosen['shipping_method_id'])->delivery_zone);
     }
 
     #[DataProvider('deliveries')]
