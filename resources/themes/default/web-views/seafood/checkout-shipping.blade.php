@@ -116,6 +116,8 @@
         const seafoodLocationMessages = {
             unavailable: @json(translate('we_could_not_get_your_location_tap_the_map_instead')),
             blocked: @json(translate('location_access_is_blocked_allow_it_from_your_browser_settings_or_tap_your_place_on_the_map')),
+            waiting: @json(translate('allow_location_access_in_the_message_shown_by_your_browser_or_tap_your_place_on_the_map')),
+            saved: @json(translate('your_location_was_added_to_the_order')),
             outsideEgypt: @json(translate('your_current_location_is_outside_egypt_pick_the_delivery_place_on_the_map')),
         };
 
@@ -306,11 +308,15 @@
         let seafoodPendingDeviceLocation = null;
 
         function applySeafoodDeviceLocation(coordinates) {
-            $('.sf-location-blocked').prop('hidden', true);
+            showSeafoodLocationHint('');
             // Desktop browsers guess the place from the internet connection, which can land in another country.
             if (!isSeafoodLocationInEgypt(coordinates.lat, coordinates.lng)) {
                 toastr.warning(seafoodLocationMessages.outsideEgypt);
                 return;
+            }
+            if ($('#sf-location-picker').hasClass('is-typing')) {
+                // The map is hidden while typing, so nothing else shows that the location was saved.
+                toastr.success(seafoodLocationMessages.saved);
             }
             if (seafoodShippingLocationSetter) {
                 seafoodShippingLocationSetter(coordinates, {zoom: 17});
@@ -328,6 +334,21 @@
             updateSeafoodDeliveryPrice();
         }
 
+        function showSeafoodLocationHint(message) {
+            $('.sf-location-blocked').text(message || '').prop('hidden', !message);
+        }
+
+        /* An exact fix can fail indoors or on a computer without GPS, where an approximate one still works. */
+        function requestSeafoodDevicePosition(onSuccess, onError) {
+            navigator.geolocation.getCurrentPosition(onSuccess, function (error) {
+                if (error.code === error.PERMISSION_DENIED) {
+                    onError(error);
+                    return;
+                }
+                navigator.geolocation.getCurrentPosition(onSuccess, onError, {enableHighAccuracy: false, timeout: 10000, maximumAge: 300000});
+            }, {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000});
+        }
+
         function locateSeafoodCustomer(isUserRequest) {
             if (!navigator.geolocation || !$('#sf-location-picker').length) {
                 if (isUserRequest) {
@@ -335,18 +356,40 @@
                 }
                 return;
             }
-            const button = $('.sf-use-my-location').prop('disabled', true).addClass('is-loading');
-            navigator.geolocation.getCurrentPosition(function (position) {
-                button.prop('disabled', false).removeClass('is-loading');
-                applySeafoodDeviceLocation({lat: position.coords.latitude, lng: position.coords.longitude});
+
+            // The browser stays silent until its permission question is answered, so the button must never wait disabled for it.
+            const button = $('.sf-use-my-location');
+            let permissionHintTimer = null;
+            if (isUserRequest) {
+                button.addClass('is-loading');
+                permissionHintTimer = setTimeout(async function () {
+                    const permission = await navigator.permissions?.query({name: 'geolocation'}).catch(() => null);
+                    if (button.hasClass('is-loading') && permission?.state !== 'granted') {
+                        showSeafoodLocationHint(seafoodLocationMessages.waiting);
+                    }
+                }, 3000);
+            }
+            const finishRequest = function () {
+                clearTimeout(permissionHintTimer);
+                if (isUserRequest) {
+                    button.removeClass('is-loading');
+                }
+            };
+
+            requestSeafoodDevicePosition(function (position) {
+                finishRequest();
+                // A late automatic answer must not move a place the customer already picked.
+                if (isUserRequest || !hasSeafoodDeliveryLocation()) {
+                    applySeafoodDeviceLocation({lat: position.coords.latitude, lng: position.coords.longitude});
+                }
             }, function (error) {
-                button.prop('disabled', false).removeClass('is-loading');
+                finishRequest();
                 const isBlocked = error.code === error.PERMISSION_DENIED;
-                $('.sf-location-blocked').prop('hidden', !isBlocked);
+                showSeafoodLocationHint(isBlocked ? seafoodLocationMessages.blocked : '');
                 if (isUserRequest) {
                     toastr.warning(isBlocked ? seafoodLocationMessages.blocked : seafoodLocationMessages.unavailable);
                 }
-            }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
+            });
         }
 
         $(document).on('click', '.sf-use-my-location', () => locateSeafoodCustomer(true));
