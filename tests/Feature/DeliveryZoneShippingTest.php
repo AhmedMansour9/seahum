@@ -17,6 +17,7 @@ use App\Models\ShippingAddress;
 use App\Models\ShippingMethod;
 use App\Models\User;
 use App\Services\AppFreeDeliveryOfferService;
+use App\Services\AppPromoService;
 use App\Services\DeliveryZoneService;
 use App\Traits\OrderEditManager;
 use App\Utils\CartManager;
@@ -271,6 +272,37 @@ class DeliveryZoneShippingTest extends TestCase
             'not started' => [$cairo, true, '2027-01-01', '2027-01-05', 1, false],
             'ended' => [$cairo, true, '2026-12-20', '2026-12-30', 1, false],
             'switched off' => [$cairo, true, '2026-12-20', '2027-01-05', 0, false],
+        ];
+    }
+
+    #[DataProvider('newYearOfferCases')]
+    public function test_the_website_advertises_the_app_offer_only_while_it_runs_over_the_new_year(int $status, string $startDate, string $endDate, bool $hasZones, bool $isShown): void
+    {
+        $this->travelTo('2026-12-31 22:00:00');
+        $hasZones && $this->enableZones();
+        $this->putAppOffer(status: $status, startDate: $startDate, endDate: $endDate);
+
+        session()->put('system_default_currency_info', ['id' => null]);
+
+        $newYearOffer = app(AppPromoService::class)->getNewYearOffer();
+
+        $this->assertSame($isShown, $newYearOffer !== null);
+        if ($isShown) {
+            $this->assertSame(2027, $newYearOffer['year']);
+            $this->assertStringStartsWith('25 ', $newYearOffer['end_date']);
+            $this->assertSame((string)self::CAIRO_PRICE, $newYearOffer['saved_amount'], 'The saving is the price the customer would pay.');
+        }
+    }
+
+    public static function newYearOfferCases(): array
+    {
+        return [
+            'running over the new year' => [1, '2026-12-26', '2027-01-25', true, true],
+            'switched off' => [0, '2026-12-26', '2027-01-25', true, false],
+            'not started' => [1, '2027-01-01', '2027-01-25', true, false],
+            'ended' => [1, '2026-12-20', '2026-12-30', true, false],
+            'ends before the new year' => [1, '2026-12-26', '2026-12-31', true, false],
+            'one price for all governorates' => [1, '2026-12-26', '2027-01-25', false, false],
         ];
     }
 

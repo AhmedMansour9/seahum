@@ -640,6 +640,7 @@
             .sf-app-promo-copy .sf-store-badge { flex: 1 1 150px; justify-content: center; }
         }
         @media (prefers-reduced-motion: reduce) { .sf-app-phone { animation: none; } }
+        @includeWhen(app(\App\Services\AppPromoService::class)->getNewYearOffer(), 'web-views.seafood.partials._new-year-styles')
         .seafood-cart-toggle { flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 16px; border: none; border-radius: 13px; background: var(--sh-salmon-50); color: var(--sh-salmon-800); font-family: var(--sh-font-display); font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background .22s, color .22s, transform .22s; }
         .seafood-cart-toggle:hover { background: var(--sh-action); color: #FFFFFF; transform: translateY(-2px); }
         .seafood-cart-toggle.in-cart { background: var(--sh-navy); color: #FFFFFF; }

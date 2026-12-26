@@ -1,3 +1,6 @@
+@if($newYearOffer = app(\App\Services\AppPromoService::class)->getNewYearOffer())
+    @include('web-views.seafood.partials._new-year-promo')
+@else
 @php($appPromoCoupon = $appPromoOffer['coupon'])
 @php($appPromoCode = $appPromoOffer['code'])
 @php($phonePreviewProducts = $phonePreviewProducts->take(2))
@@ -95,3 +98,4 @@
         </div>
     </div>
 </section>
+@endif
