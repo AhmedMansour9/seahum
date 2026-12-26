@@ -351,9 +351,9 @@ class ScheduledOrdersTest extends TestCase
         $this->createOrder(status: 'pending', scheduledFor: null);
 
         $this->mock(OrderStatusUpdateService::class, function (MockInterface $mock) use ($failing, $pending, $processing) {
-            $mock->shouldReceive('updateStatus')->once()->with($failing, 'confirmed')->andThrow(new RuntimeException('stock error'));
+            $mock->shouldReceive('updateStatus')->once()->with($failing, 'confirmed', 0, 'admin', true)->andThrow(new RuntimeException('stock error'));
             foreach ([$pending, $processing] as $orderId) {
-                $mock->shouldReceive('updateStatus')->once()->with($orderId, 'confirmed')->andReturnUsing(fn () => ['status' => DB::table('orders')->where('id', $orderId)->update(['order_status' => 'confirmed'])]);
+                $mock->shouldReceive('updateStatus')->once()->with($orderId, 'confirmed', 0, 'admin', true)->andReturnUsing(fn () => ['status' => DB::table('orders')->where('id', $orderId)->update(['order_status' => 'confirmed'])]);
             }
         });
 
