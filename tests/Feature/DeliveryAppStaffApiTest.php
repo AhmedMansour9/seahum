@@ -615,7 +615,7 @@ class DeliveryAppStaffApiTest extends TestCase
     {
         $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
         $deliveryManId = $this->createDeliveryMan(phone: '500000009');
-        $orderId = $this->createOrder();
+        $orderId = $this->createOrder(source: OrderSource::EasyOrders, externalOrderId: 'eo-1');
 
         $this->getJson(self::STAFF_ENDPOINT . 'delivery-men', $this->authHeader($token))->assertOk();
         $this->putJson(self::STAFF_ENDPOINT . 'assign-delivery-man', ['order_id' => $orderId, 'delivery_man_id' => $deliveryManId], $this->authHeader($token))
@@ -628,7 +628,7 @@ class DeliveryAppStaffApiTest extends TestCase
         $token = $this->createAccount(role: DeliveryManAppRole::Admin);
         $deliveryManId = $this->createDeliveryMan(phone: '500000002');
         $customerServiceId = $this->createDeliveryMan(phone: '500000003', role: DeliveryManAppRole::CustomerService);
-        $orderId = $this->createOrder();
+        $orderId = $this->createOrder(source: OrderSource::EasyOrders, externalOrderId: 'eo-1');
 
         $this->putJson(self::STAFF_ENDPOINT . 'assign-delivery-man', ['order_id' => $orderId, 'delivery_man_id' => $customerServiceId], $this->authHeader($token))
             ->assertNotFound();

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\DeliveryManAppRole;
 use App\Enums\OrderSource;
 use App\Models\DeliveryMan;
+use App\Models\LateDeliveryAlert;
 use App\Models\Order;
 use App\Traits\PushNotificationTrait;
 use App\Utils\OrderManager;
@@ -23,6 +24,8 @@ class StaffNotificationService
     public const POSTPONED_TODAY_TYPE = 'staff_postponed_today';
     public const GOVERNORATE_BATCHES_TYPE = 'admin_governorate_batches';
     public const HIGH_VALUE_ORDERS_TYPE = 'admin_high_value_orders';
+    public const LATE_ORDERS_TYPE = 'admin_late_orders';
+    public const LATE_ORDERS_SUMMARY_TYPE = 'admin_late_orders_summary';
 
     private const MIN_GOVERNORATE_BATCH_ORDERS = 2;
     private const HIGH_VALUE_ABOVE = 5000;
@@ -124,24 +127,63 @@ class StaffNotificationService
             return 0;
         }
 
-        $lines = $orders->take(self::MAX_LISTED_ORDERS)->map(fn (Order $order) => implode(' • ', array_filter([
+        $lines = $orders->map(fn (Order $order) => implode(' • ', array_filter([
             '#' . $order->id,
             $this->formatMoney(amount: $this->getTotalWithShipping(order: $order)),
             $order->governorate,
             self::STATUS_LABELS[$order->order_status] ?? null,
         ])));
-        if ($orders->count() > self::MAX_LISTED_ORDERS) {
-            $lines->push('+' . ($orders->count() - self::MAX_LISTED_ORDERS) . ' كمان');
-        }
         $this->sendToAccounts(accounts: $this->getStaffAccounts(roles: [DeliveryManAppRole::Admin]), data: [
             'title' => '💰 أوردرات فوق ' . number_format(self::HIGH_VALUE_ABOVE) . ' لسه متوصلتش: ' . $orders->count(),
-            'description' => $lines->implode("\n"),
+            'description' => $this->listFirst(lines: $lines),
             'image' => '',
             'order_id' => $orders->count() === 1 ? $orders->first()->id : 0,
             'type' => self::HIGH_VALUE_ORDERS_TYPE,
         ]);
 
         return $orders->count();
+    }
+
+    /**
+     * Tells the admins, in one push, which orders just became too late, with whom and by how long.
+     *
+     * @param Collection<int, LateDeliveryAlert> $lateOrders
+     */
+    public function notifyLateOrders(Collection $lateOrders): void
+    {
+        $this->sendToAccounts(accounts: $this->getStaffAccounts(roles: [DeliveryManAppRole::Admin]), data: [
+            'title' => '⏰ أوردرات متأخرة: ' . $lateOrders->count(),
+            'description' => $this->listFirst(lines: $lateOrders->map(fn (LateDeliveryAlert $lateOrder) => implode(' • ', [
+                '#' . $lateOrder->order_id,
+                $lateOrder->getDeliveryManName(),
+                'متأخر ' . $this->formatDuration(minutes: (int)$lateOrder->due_at->diffInMinutes(now())),
+            ]))),
+            'image' => '',
+            'order_id' => $lateOrders->count() === 1 ? $lateOrders->first()->order_id : 0,
+            'type' => self::LATE_ORDERS_TYPE,
+        ]);
+    }
+
+    /**
+     * Tells the admins how many orders were late during the day and with whom.
+     *
+     * @param Collection<int, LateDeliveryAlert> $lateOrders
+     */
+    public function notifyLateOrdersSummary(Collection $lateOrders): void
+    {
+        $notDeliveredCount = $lateOrders->filter(fn (LateDeliveryAlert $lateOrder) => $lateOrder->order?->order_status === 'out_for_delivery')->count();
+        $lines = $lateOrders->groupBy('delivery_man_id')
+            ->sortByDesc(fn (Collection $courierOrders) => $courierOrders->count())
+            ->map(fn (Collection $courierOrders) => $courierOrders->first()->getDeliveryManName() . ': ' . $courierOrders->count()
+                . ' (' . $courierOrders->map(fn (LateDeliveryAlert $lateOrder) => '#' . $lateOrder->order_id)->implode('، ') . ')');
+
+        $this->sendToAccounts(accounts: $this->getStaffAccounts(roles: [DeliveryManAppRole::Admin]), data: [
+            'title' => '📋 ملخص التأخير النهارده: ' . $lateOrders->count() . ' أوردر' . ($notDeliveredCount > 0 ? ' (' . $notDeliveredCount . ' لسه متسلمش)' : ''),
+            'description' => $this->listFirst(lines: $lines),
+            'image' => '',
+            'order_id' => 0,
+            'type' => self::LATE_ORDERS_SUMMARY_TYPE,
+        ]);
     }
 
     /**
@@ -190,6 +232,26 @@ class StaffNotificationService
     private function getTotalWithShipping(Order $order): float
     {
         return usdToDefaultCurrency(amount: (float)$order->order_amount + ($order->order_source === OrderSource::EasyOrders ? (float)$order->shipping_cost : 0));
+    }
+
+    /**
+     * @param Collection<int, string> $lines
+     */
+    private function listFirst(Collection $lines): string
+    {
+        $hiddenCount = $lines->count() - self::MAX_LISTED_ORDERS;
+
+        return $lines->take(self::MAX_LISTED_ORDERS)
+            ->when($hiddenCount > 0, fn (Collection $listed) => $listed->push('+' . $hiddenCount . ' كمان'))
+            ->implode("\n");
+    }
+
+    private function formatDuration(int $minutes): string
+    {
+        return implode(' و', array_filter([
+            $minutes >= 60 ? intdiv($minutes, 60) . ' س' : null,
+            $minutes % 60 > 0 ? $minutes % 60 . ' د' : null,
+        ]));
     }
 
     private function formatMoney(float $amount): string

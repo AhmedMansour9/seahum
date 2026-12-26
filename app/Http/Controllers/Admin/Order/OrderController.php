@@ -856,7 +856,7 @@ class OrderController extends BaseController
             return response()->json([], 401);
         }
 
-        $deliveryManAssignmentService->assignDeliveryMan(orderId: $order_id, deliveryManId: $delivery_man_id);
+        $deliveryManAssignmentService->assignDeliveryMan(orderId: $order_id, deliveryManId: $delivery_man_id, assignedById: auth('admin')->id() ?? 0);
 
         return response()->json(['status' => true], 200);
     }
