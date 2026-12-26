@@ -458,9 +458,16 @@ class StaffOrderController extends Controller
             ], 404);
         }
 
-        $this->deliveryManAssignmentService->assignDeliveryMan(orderId: $request['order_id'], deliveryManId: $request['delivery_man_id']);
+        // Read first: changing the status leaves the app in another language.
+        $message = translate('Delivery_man_assigned_successfully');
+        $this->deliveryManAssignmentService->assignDeliveryMan(
+            orderId: $request['order_id'],
+            deliveryManId: $request['delivery_man_id'],
+            assignedById: $request['delivery_man']['id'],
+            assignedByType: 'delivery_man',
+        );
 
-        return response()->json(['status' => 1, 'message' => translate('Delivery_man_assigned_successfully')]);
+        return response()->json(['status' => 1, 'message' => $message]);
     }
 
     public function getDeliveryMen(): JsonResponse

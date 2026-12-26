@@ -124,6 +124,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('orders:notify-postponed-due-today')->dailyAt('00:00')->timezone('Africa/Cairo')->onOneServer();
         $schedule->command('orders:notify-admins-open-orders')->cron('0 0,12,18 * * *')->timezone('Africa/Cairo')->onOneServer();
         $schedule->command('delivery-man-locations:purge')->dailyAt('04:00')->timezone('Africa/Cairo')->onOneServer();
+        $schedule->command('orders:return-without-delivery-man-to-packing')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+        $schedule->command('orders:notify-admins-late-orders')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+        $schedule->command('orders:notify-admins-late-orders --summary')->dailyAt('23:30')->timezone('Africa/Cairo')->onOneServer();
         $schedule->command('warehouse:pack-orders-in-stock')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
     })
     ->withExceptions(function (Exceptions $exceptions) {

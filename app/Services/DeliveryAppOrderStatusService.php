@@ -23,7 +23,7 @@ class DeliveryAppOrderStatusService
     /**
      * @return array{status: int, message: string}
      */
-    public function changeStatus(Order $order, string $status, int $deliveryManId, ?string $cancelReason = null, bool $notifyCustomer = true): array
+    public function changeStatus(Order $order, string $status, int $deliveryManId, ?string $cancelReason = null, bool $notifyCustomer = true, string $userType = 'delivery_man'): array
     {
         if ($order['order_source'] === OrderSource::EasyOrders) {
             $dispatchBlockingMessage = $this->warehouseOrderService->getDispatchBlockingMessage(order: $order, newStatus: $status);
@@ -35,7 +35,7 @@ class DeliveryAppOrderStatusService
                 orderId: $order['id'],
                 status: $status,
                 adminId: $deliveryManId,
-                userType: 'delivery_man',
+                userType: $userType,
                 notifyCustomer: $notifyCustomer,
             );
             $result = ['status' => 1, 'message' => translate('status_change_successfully')];
@@ -46,7 +46,7 @@ class DeliveryAppOrderStatusService
                 orderId: $order['id'],
                 status: $status,
                 userId: $deliveryManId,
-                userType: 'delivery_man',
+                userType: $userType,
                 notifyCustomer: $notifyCustomer,
             );
         }
