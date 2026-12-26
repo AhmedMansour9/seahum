@@ -45,7 +45,7 @@
         }
         @media (max-width: 759px) {
             .sf-ny-topbar-inner { gap: 10px; }
-            .sf-ny-topbar .sf-ny-number > span, .sf-ny-topbar-wish, .sf-ny-topbar-date { display: none; }
+            .sf-ny-topbar .sf-ny-number > span, .sf-ny-topbar-wish { display: none; }
             .sf-ny-topbar .sf-ny-number { font-size: 44px; }
             .sf-ny-topbar-text { flex-direction: column; flex-wrap: nowrap; font-size: 12.5px; line-height: 1.5; }
             .sf-ny-topbar-text strong { font-size: 14px; }

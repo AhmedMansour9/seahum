@@ -53,7 +53,7 @@ class AppPromoService
      * The free delivery offer of the customer app, dressed for the New Year: only while it runs over a New Year's Eve.
      * It takes the place of the welcome coupon, which comes back by itself when the offer ends.
      *
-     * @return array{year: int, end_date: string, saved_amount: string}|null
+     * @return array{year: int, saved_amount: string}|null
      */
     public function getNewYearOffer(): ?array
     {
@@ -63,14 +63,13 @@ class AppPromoService
             }
 
             $settings = $this->appFreeDeliveryOfferService->getSettings();
-            $endDate = CarbonImmutable::parse($settings['end_date']);
-            if (CarbonImmutable::parse($settings['start_date'])->year === $endDate->year) {
+            $newYear = CarbonImmutable::parse($settings['end_date'])->year;
+            if (CarbonImmutable::parse($settings['start_date'])->year === $newYear) {
                 return null;
             }
 
             return [
-                'year' => $endDate->year,
-                'end_date' => $endDate->locale(getDefaultLanguage() === 'en' ? 'en' : 'ar_EG')->isoFormat('D MMMM'),
+                'year' => $newYear,
                 'saved_amount' => $this->formatMoney(amount: $this->deliveryZoneService->getGreaterCairoPrice()),
             ];
         });

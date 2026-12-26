@@ -9921,7 +9921,6 @@ ____________________________________________________on_search_engines_and_see_th
 	"new_year_offer_from_the_app_only" => "عرض راس السنة من التطبيق بس",
 	"for_cairo_and_giza" => "للقاهرة والجيزة",
 	"without_a_code" => "من غير كود",
-	"until" => "لحد",
 	"free_delivery_from_the_app" => "توصيل مجاني من التطبيق",
 	"download_the_app" => "حمّل التطبيق",
 	"the_zero_in_this_year_is_your_delivery_price" => "الصفر اللي في {year} هو سعر توصيلك",

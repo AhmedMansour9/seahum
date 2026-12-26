@@ -23,7 +23,6 @@
                     {{ translate('for_cairo_and_giza') }}
                 </li>
                 <li>{{ translate('without_a_code') }}</li>
-                <li>{{ translate('until') }} <bdi>{{ $newYearOffer['end_date'] }}</bdi></li>
             </ul>
 
             @include('web-views.seafood.partials._store-badges', ['googlePlayUrl' => $googlePlayUrl, 'appStoreUrl' => $appStoreUrl, 'showComingSoon' => true])
