@@ -17,6 +17,7 @@ use App\Models\OrderDetailsRewards;
 use App\Models\RefundRequest;
 use App\Models\Setting;
 use App\Models\ShippingAddress;
+use App\Services\DeliveryZoneService;
 use App\Services\OrderService;
 use App\Traits\CommonTrait;
 use App\Traits\FileManagerTrait;
@@ -127,6 +128,10 @@ class OrderController extends Controller
             return $couponConflictResponse;
         }
 
+        if ($deliveryPriceMismatchResponse = $this->getDeliveryPriceMismatchResponse(request: $request)) {
+            return $deliveryPriceMismatchResponse;
+        }
+
         $user = Helpers::getCustomerInformation($request);
         $newCustomerRegister = null;
         $cartGroupIds = CartManager::get_cart_group_ids(request: $request, type: 'checked');
@@ -230,6 +235,16 @@ class OrderController extends Controller
         return $couponConflict ? response()->json(['errors' => [$couponConflict]], 403) : null;
     }
 
+    /**
+     * Refuses an order whose chosen delivery price is not the one of its address. The app shows the message at checkout,
+     * where the customer picks the other delivery option and sees the new total before ordering again.
+     */
+    private function getDeliveryPriceMismatchResponse(Request $request): ?JsonResponse
+    {
+        $message = app(DeliveryZoneService::class)->getMismatchMessage(address: ShippingAddress::find($request['address_id']));
+        return $message ? response()->json(['message' => $message], 403) : null;
+    }
+
     function addNewCustomer($request, $address): User
     {
         return User::create([
@@ -248,6 +263,10 @@ class OrderController extends Controller
     {
         if ($couponConflictResponse = $this->getLuckyWheelGiftCouponConflictResponse(request: $request)) {
             return $couponConflictResponse;
+        }
+
+        if ($deliveryPriceMismatchResponse = $this->getDeliveryPriceMismatchResponse(request: $request)) {
+            return $deliveryPriceMismatchResponse;
         }
 
         $user = Helpers::getCustomerInformation($request);
@@ -358,6 +377,10 @@ class OrderController extends Controller
     {
         if ($couponConflictResponse = $this->getLuckyWheelGiftCouponConflictResponse(request: $request)) {
             return $couponConflictResponse;
+        }
+
+        if ($deliveryPriceMismatchResponse = $this->getDeliveryPriceMismatchResponse(request: $request)) {
+            return $deliveryPriceMismatchResponse;
         }
 
         $cartGroupIds = CartManager::get_cart_group_ids(request: $request, type: 'checked');

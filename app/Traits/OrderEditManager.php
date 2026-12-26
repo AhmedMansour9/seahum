@@ -23,6 +23,7 @@ use App\Models\Seller;
 use App\Models\ShippingMethod;
 use App\Models\ShippingType;
 use App\Models\User;
+use App\Services\DeliveryZoneService;
 use App\Services\OrderActivityLogService;
 use App\Services\WarehouseOrderService;
 use App\Utils\CartManager;
@@ -118,6 +119,10 @@ trait OrderEditManager
         $freeDeliveryData['responsibility'] = (string)getWebConfig(name: 'free_delivery_responsibility');
         $freeDeliveryOverAmount = (float)getWebConfig(name: 'free_delivery_over_amount');
         $freeDeliveryOverAmountSeller = (float)getWebConfig(name: 'free_delivery_over_amount_seller');
+
+        if ($freeDeliveryData['status'] && !empty($editedOrder) && app(DeliveryZoneService::class)->isFreeDeliveryExcluded(shippingMethodId: $order['shipping_method_id'])) {
+            $freeDeliveryData['status'] = 0;
+        }
 
         if ($freeDeliveryData['status'] && !empty($editedOrder)) {
             if ($order['seller_is'] == 'admin') {

@@ -27,6 +27,7 @@ use FontLib\Table\Type\name;
 use Illuminate\Http\Request;
 use App\Models\BusinessSetting;
 use App\Models\ShippingAddress;
+use App\Services\DeliveryZoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Redirector;
 use App\Traits\PaymentGatewayTrait;
@@ -89,8 +90,17 @@ class PaymentController extends Controller
             if ($couponConflict) {
                 return response()->json(['errors' => [$couponConflict]], 403);
             }
+
+            $deliveryPriceMismatch = app(DeliveryZoneService::class)->getMismatchMessage(address: ShippingAddress::find($request['address_id']));
+            if ($deliveryPriceMismatch) {
+                return response()->json(['errors' => [['code' => 'delivery_price', 'message' => $deliveryPriceMismatch]]], 403);
+            }
         } elseif (OrderManager::forgetSessionCouponConflictingWithLuckyWheelGift(request: $request)) {
             Toastr::warning(translate('your_discount_coupon_was_removed_because_this_order_gets_your_lucky_wheel_gift'));
+            return redirect()->route('checkout-payment');
+        } elseif (app(DeliveryZoneService::class)->applyAddressToCart(address: ShippingAddress::find(session('address_id')))) {
+            OrderManager::refreshSessionCoupon(request: $request);
+            Toastr::warning(translate('delivery_price_was_updated_for_your_address_please_review_the_total'));
             return redirect()->route('checkout-payment');
         }
 

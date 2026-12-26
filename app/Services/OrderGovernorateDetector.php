@@ -97,10 +97,27 @@ class OrderGovernorateDetector
         return array_values(array_unique($mentions));
     }
 
-    private function isGreaterCairoCity(string $city): bool
+    public function isGreaterCairoCity(?string $city): bool
     {
+        $city = $this->normalize(text: (string)$city);
+
         return $this->containsAny(text: $city, names: config('order_regions.greater_cairo_names'))
             || in_array($city, array_map($this->normalize(...), array_merge(...array_values(config('order_regions.greater_cairo')))), true);
+    }
+
+    public function namesGreaterCairo(?string $text): bool
+    {
+        return $this->containsAny(text: $this->normalize(text: (string)$text), names: config('order_regions.greater_cairo_names'));
+    }
+
+    /**
+     * Towns of another governorate that pay the Cairo delivery price; their orders still keep their governorate.
+     */
+    public function isNextToCairo(object|array $shippingAddress): bool
+    {
+        $text = $this->normalize(text: data_get($shippingAddress, 'city') . ' ' . data_get($shippingAddress, 'address'));
+
+        return $this->containsAny(text: $text, names: config('order_regions.towns_with_cairo_delivery_price'));
     }
 
     /**

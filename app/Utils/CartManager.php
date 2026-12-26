@@ -4,6 +4,7 @@ namespace App\Utils;
 
 use App\Models\DigitalProductVariation;
 use App\Models\ShippingMethod;
+use App\Services\DeliveryZoneService;
 use App\Models\Cart;
 use App\Models\CartShipping;
 use App\Models\CategoryShippingCost;
@@ -205,7 +206,7 @@ class CartManager
             }
 
             $firstShippingMethod = $isInHouseShipping
-                ? Helpers::getShippingMethods(seller_id: 1, type: 'admin')->first()
+                ? app(DeliveryZoneService::class)->sortForCustomer(shippingMethods: Helpers::getShippingMethods(seller_id: 1, type: 'admin'))->first()
                 : Helpers::getShippingMethods(seller_id: $firstItem['seller_id'], type: $firstItem['seller_is'])->first();
 
             if ($firstShippingMethod) {
@@ -741,11 +742,11 @@ class CartManager
         $sellerShippingList = null;
         if ($shippingMethod == 'inhouse_shipping') {
             $shippingType = isset($adminShipping) ? $adminShipping->shipping_type : 'order_wise';
-            $sellerShippingList = $shippingType == 'order_wise' ? ShippingMethod::where(['status' => 1])->where(['creator_type' => 'admin'])->get() : null;
+            $sellerShippingList = $shippingType == 'order_wise' ? app(DeliveryZoneService::class)->sortForCustomer(shippingMethods: Helpers::getShippingMethods(seller_id: 1, type: 'admin')) : null;
         } else {
             if ($product['added_by'] == 'admin') {
                 $shippingType = isset($adminShipping) ? $adminShipping->shipping_type : 'order_wise';
-                $sellerShippingList = $shippingType == 'order_wise' ? ShippingMethod::where(['status' => 1])->where(['creator_type' => 'admin'])->get() : null;
+                $sellerShippingList = $shippingType == 'order_wise' ? app(DeliveryZoneService::class)->sortForCustomer(shippingMethods: Helpers::getShippingMethods(seller_id: 1, type: 'admin')) : null;
             } else {
                 $sellerShipping = ShippingType::where('seller_id', $product['user_id'])->first();
                 $shippingType = isset($sellerShipping) ? $sellerShipping->shipping_type : 'order_wise';

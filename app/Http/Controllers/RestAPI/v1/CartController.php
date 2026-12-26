@@ -13,6 +13,7 @@ use App\Models\Color;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingType;
+use App\Services\DeliveryZoneService;
 use App\Services\RestockProductService;
 use App\Utils\CartManager;
 use App\Utils\CustomerManager;
@@ -111,7 +112,9 @@ class CartController extends Controller
 
                 $cart_group = Cart::where(['product_type' => 'physical'])->where('cart_group_id', $data['cart_group_id'])->get()->groupBy('cart_group_id');
                 if (isset($cart_group[$data['cart_group_id']])) {
-                    $data['free_delivery_order_amount'] = OrderManager::getFreeDeliveryOrderAmountArray($data['cart_group_id']);
+                    $data['free_delivery_order_amount'] = app(DeliveryZoneService::class)->getFreeDeliveryForApp(
+                        freeDelivery: OrderManager::getFreeDeliveryOrderAmountArray($data['cart_group_id'])
+                    );
                 } else {
                     $data['free_delivery_order_amount'] = [
                         'status' => 0,
@@ -153,8 +156,35 @@ class CartController extends Controller
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)]);
         }
 
-        $cart = CartManager::add_to_cart($request);
+        $cart = $this->withDeliveryCostForApp(response: CartManager::add_to_cart($request), request: $request);
         return response()->json($cart, 200);
+    }
+
+    /**
+     * Buy now opens checkout with the costs of this response. When the app sent no shipping method it reads only the
+     * shipping cost of the cart item, so the cost of the method picked for it goes there or checkout shows delivery as free.
+     *
+     * @param array<string, mixed> $response
+     * @return array<string, mixed>
+     */
+    private function withDeliveryCostForApp(array $response, Request $request): array
+    {
+        if (empty($response['cart']['free_delivery_order_amount'])) {
+            return $response;
+        }
+
+        $deliveryZoneService = app(DeliveryZoneService::class);
+        $response['cart']['free_delivery_order_amount'] = $deliveryZoneService->getFreeDeliveryForApp(freeDelivery: $response['cart']['free_delivery_order_amount']);
+
+        $cartShipping = $request['buy_now'] == 1 ? CartShipping::where('cart_group_id', $response['cart']['cart_group_id'])->first() : null;
+        if ($cartShipping) {
+            $response['cart_shipping_cost'] = $deliveryZoneService->getChosenCostForApp(cartShipping: $cartShipping);
+            if (!$request['shipping_method_id']) {
+                $response['cart']['shipping_cost'] = $response['cart_shipping_cost'];
+            }
+        }
+
+        return $response;
     }
 
     public function update_cart(Request $request):JsonResponse

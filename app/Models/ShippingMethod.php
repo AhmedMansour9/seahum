@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DeliveryZone;
 use App\Models\Seller;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $title
  * @property float $cost
  * @property string|null $duration
+ * @property DeliveryZone|null $delivery_zone
  * @property bool $status
  * @property Carbon $created_at
  * @property Carbon $updated_at
@@ -35,6 +37,7 @@ class ShippingMethod extends Model
         'title',
         'cost',
         'duration',
+        'delivery_zone',
         'status',
     ];
 
@@ -46,6 +49,7 @@ class ShippingMethod extends Model
     protected $casts = [
         'status' => 'boolean',
         'cost' => 'float',
+        'delivery_zone' => DeliveryZone::class,
     ];
 
     public function seller():BelongsTo

@@ -122,6 +122,26 @@ return [
         'القليوبية' => ['العبور', 'شبرا الخيمة', 'El Obour', 'Obour', 'Shubra El Kheima', 'Shubra Al Khaymah'],
     ],
 
+    /*
+    | Delivery price zones (DeliveryZoneService): whatever is next to Cairo and Giza pays their price.
+    | These towns belong to another governorate, and their orders stay listed under it.
+    */
+    'towns_with_cairo_delivery_price' => ['الخصوص', 'El Khosous', 'Al Khusus', 'El Khusus', 'باسوس', 'بهتيم', 'مسطرد', 'Mostorod', 'Musturad'],
+
+    // An address in these governorates still pays the Cairo price when its map location is inside the outline below.
+    'governorates_reaching_greater_cairo' => ['القليوبية'],
+
+    /*
+    | Outline of Cairo, Giza and the towns next to them, as [latitude, longitude] points. It leaves out
+    | Qalyub, El Qanater, El Khanka, 10th of Ramadan, Sadat City, Fayoum and El Wasta.
+    */
+    'greater_cairo_outline' => [
+        [30.200, 30.980], [30.145, 31.140], [30.150, 31.230], [30.190, 31.300], [30.195, 31.390], [30.280, 31.440],
+        [30.280, 31.530], [30.200, 31.700], [30.190, 31.820], [29.900, 31.950], [29.750, 31.600], [29.390, 31.350],
+        [29.390, 31.220], [29.470, 31.160], [29.600, 31.050], [29.650, 30.900], [29.800, 30.700], [30.100, 30.700],
+        [30.200, 30.850],
+    ],
+
     // Right before a governorate name they make it the name of a street or place: "شارع بورسعيد" is in Cairo.
     'place_words_before_governorate_names' => [
         'شارع', 'ش', 'طريق', 'محور', 'ميدان', 'كوبري', 'نفق', 'محطة', 'موقف', 'مساكن', 'عمارة', 'عمارات', 'برج',

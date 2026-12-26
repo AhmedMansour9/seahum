@@ -188,6 +188,9 @@
             saveToggle.prop('checked', !address)
                 .attr('name', address ? saveToggle.data('update-name') : saveToggle.data('save-name'));
             form.find('.sf-address-save-label').text(address ? saveToggle.data('update-label') : saveToggle.data('save-label'));
+            if (choice.data('address-kind') === 'shipping') {
+                updateSeafoodDeliveryPrice();
+            }
         }
 
         $(document).on('change', '.sf-address-choice', function () {
@@ -261,6 +264,7 @@
                 const coordinatesText = coordinates.lat.toFixed(6) + ', ' + coordinates.lng.toFixed(6);
                 $(fields.address).val(coordinatesText);
                 showSeafoodPickedLocation(coordinatesText);
+                updateSeafoodDeliveryPrice();
 
                 geocoder.geocode({location: coordinates}, function (results, status) {
                     if (status !== google.maps.GeocoderStatus.OK || !results[0]) {
@@ -270,6 +274,7 @@
                     $(fields.address).val(results[0].formatted_address);
                     $(fields.city).val(findAddressComponent(components, 'locality').long_name || findAddressComponent(components, 'administrative_area_level_1').long_name);
                     showSeafoodPickedLocation(results[0].formatted_address);
+                    updateSeafoodDeliveryPrice();
                     if ($('#system-country-restrict-status').data('value')) {
                         deliveryRestrictedCountriesCheck(findAddressComponent(components, 'country').long_name, '.location-map-canvas-area', fields.address);
                     }
@@ -320,6 +325,7 @@
                 $(fields.address).val(coordinatesText);
                 showSeafoodPickedLocation(coordinatesText);
             }
+            updateSeafoodDeliveryPrice();
         }
 
         function locateSeafoodCustomer(isUserRequest) {
@@ -367,6 +373,8 @@
             switchSeafoodToTypedAddress();
             $('.sf-typed-address').trigger('focus');
         });
+
+        $(document).on('change', '.sf-typed-address', updateSeafoodDeliveryPrice);
 
         $(document).on('input', '.sf-typed-address', function () {
             $(seafoodAddressFields.shipping.address).val(this.value.trim());

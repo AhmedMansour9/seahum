@@ -7,6 +7,7 @@ use App\Models\Cart;
 use App\Models\CartShipping;
 use App\Models\ShippingMethod;
 use App\Models\ShippingType;
+use App\Services\DeliveryZoneService;
 use App\Utils\CartManager;
 use App\Utils\Helpers;
 use App\Utils\OrderManager;
@@ -29,7 +30,12 @@ class ShippingMethodController extends Controller
     public function shipping_methods_by_seller(Request $request, $id, $seller_is)
     {
         $seller_is = $seller_is == 'admin' ? 'admin' : 'seller';
-        return response()->json(Helpers::getShippingMethods($id, $seller_is), 200);
+        $shippingMethods = Helpers::getShippingMethods($id, $seller_is);
+        if ($seller_is == 'admin') {
+            $shippingMethods = app(DeliveryZoneService::class)->getMethodsForApp(shippingMethods: $shippingMethods);
+        }
+
+        return response()->json($shippingMethods, 200);
     }
 
     public function choose_for_order(Request $request)
@@ -76,8 +82,10 @@ class ShippingMethodController extends Controller
 
         $cartShipping->map(function ($data) {
             $isCheckedItemExist = Cart::where(['cart_group_id' => $data['cart_group_id'], 'is_checked' => 1])->exists();
-            $freeDeliveryStatus = OrderManager::getFreeDeliveryOrderAmountArray($data['cart_group_id'])['status'];
-            $data['free_delivery_status'] = $freeDeliveryStatus;
+            $deliveryZoneService = app(DeliveryZoneService::class);
+            $freeDelivery = OrderManager::getFreeDeliveryOrderAmountArray($data['cart_group_id']);
+            $data['free_delivery_status'] = $deliveryZoneService->getFreeDeliveryForApp(freeDelivery: $freeDelivery)['status'];
+            $data['shipping_cost'] = $deliveryZoneService->getChosenCostForApp(cartShipping: $data);
             $data['is_check_item_exist'] = $isCheckedItemExist ? 1 : 0;
             return $data;
         });

@@ -2,6 +2,7 @@
 
 namespace App\Utils;
 
+use App\Services\DeliveryZoneService;
 use App\Services\OrderGovernorateDetector;
 use App\Services\StaffNotificationService;
 use App\Enums\OrderSource;
@@ -397,6 +398,19 @@ class OrderManager
             }
             $wallet->total_tax_collected += $order_summary['total_tax'];
             $wallet->save();
+        }
+    }
+
+    /**
+     * Recounts the coupon kept in the session after the delivery price changed, since a free delivery coupon equals it.
+     */
+    public static function refreshSessionCoupon($request): void
+    {
+        if (session('coupon_code') && session('coupon_discount')) {
+            $result = self::getTotalCouponAmount(request: $request, couponCode: session('coupon_code'));
+            if (!$result['status']) {
+                self::forgetSessionCoupon();
+            }
         }
     }
 
@@ -2094,7 +2108,10 @@ class OrderManager
         ];
     }
 
-    public static function getFreeDeliveryOrderAmountArray($cart_group_id = null): array
+    /**
+     * @param bool $isForGreaterCairo the offer as it is for a delivery in Cairo or Giza, whatever shipping method is chosen
+     */
+    public static function getFreeDeliveryOrderAmountArray($cart_group_id = null, bool $isForGreaterCairo = false): array
     {
         $freeDeliveryData = [
             'amount' => 0, // free delivery amount
@@ -2108,6 +2125,10 @@ class OrderManager
         $freeDeliveryData['responsibility'] = (string)getWebConfig(name: 'free_delivery_responsibility');
         $freeDeliveryOverAmount = (float)getWebConfig(name: 'free_delivery_over_amount');
         $freeDeliveryOverAmountSeller = (float)getWebConfig(name: 'free_delivery_over_amount_seller');
+
+        if ($freeDeliveryData['status'] && $cart_group_id && !$isForGreaterCairo && app(DeliveryZoneService::class)->isFreeDeliveryExcludedForCart(cartGroupId: $cart_group_id)) {
+            $freeDeliveryData['status'] = 0;
+        }
 
         if ($freeDeliveryData['status'] && $cart_group_id) {
             $getCartList = Cart::whereHas('product', function ($query) {
