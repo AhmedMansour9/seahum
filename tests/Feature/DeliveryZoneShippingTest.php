@@ -289,7 +289,6 @@ class DeliveryZoneShippingTest extends TestCase
         $this->assertSame($isShown, $newYearOffer !== null);
         if ($isShown) {
             $this->assertSame(2027, $newYearOffer['year']);
-            $this->assertStringStartsWith('25 ', $newYearOffer['end_date']);
             $this->assertSame((string)self::CAIRO_PRICE, $newYearOffer['saved_amount'], 'The saving is the price the customer would pay.');
         }
     }

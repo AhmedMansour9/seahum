@@ -3199,7 +3199,6 @@ ____________________________________________________on_search_engines_and_see_th
 	"new_year_offer_from_the_app_only" => "New Year offer, app only",
 	"for_cairo_and_giza" => "For Cairo and Giza",
 	"without_a_code" => "No code needed",
-	"until" => "Until",
 	"free_delivery_from_the_app" => "free delivery from the app",
 	"download_the_app" => "Get the app",
 	"the_zero_in_this_year_is_your_delivery_price" => "The zero in {year} is your delivery price",

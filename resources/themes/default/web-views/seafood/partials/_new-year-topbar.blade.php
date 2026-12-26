@@ -6,7 +6,7 @@
         @include('web-views.seafood.partials._new-year-number')
         <span class="sf-ny-topbar-text">
             <strong><span class="sf-ny-topbar-wish">{{ translate('happy_new_year') }}</span> {{ translate('free_delivery_from_the_app') }}</strong>
-            <span><b>{{ translate('you_save_this_much') }} <bdi>{{ $newYearOffer['saved_amount'] }} {{ getCurrencySymbol(currencyCode: getCurrencyCode(type: 'web'), type: 'web') }}</bdi></b> {{ translate('for_cairo_and_giza') }}<span class="sf-ny-topbar-date"> · {{ translate('until') }} <bdi>{{ $newYearOffer['end_date'] }}</bdi></span></span>
+            <span><b>{{ translate('you_save_this_much') }} <bdi>{{ $newYearOffer['saved_amount'] }} {{ getCurrencySymbol(currencyCode: getCurrencyCode(type: 'web'), type: 'web') }}</bdi></b> {{ translate('for_cairo_and_giza') }}</span>
         </span>
         <a href="{{ $whatsappLink }}" target="_blank" rel="noopener" class="sf-topbar-info sf-ny-topbar-whatsapp">{{ translate('order_via_whatsapp') }}</a>
         <a href="{{ route('home') }}#app" class="sf-ny-topbar-cta"
