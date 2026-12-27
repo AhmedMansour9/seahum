@@ -292,6 +292,19 @@ class Order extends Model
      * @param Builder<Order> $query
      * @return Builder<Order>
      */
+    public function getFreeDeliveryDiscount(): float
+    {
+        return $this['extra_discount_type'] === 'free_shipping_over_order_amount' ? (float)$this['extra_discount'] : 0;
+    }
+
+    /**
+     * What the customer pays for delivery: free delivery keeps the full shipping cost on the order and takes it off as a discount.
+     */
+    public function getChargedShippingCost(): float
+    {
+        return max(0, (float)$this['shipping_cost'] - $this->getFreeDeliveryDiscount());
+    }
+
     public function scopePostponed(Builder $query): Builder
     {
         return $query->whereDate('scheduled_for', '>', now(config('order_regions.timezone'))->toDateString())
