@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DeliveryZone;
 use App\Models\BusinessSetting;
 use App\Models\Order;
+use App\Services\AppFreeDeliveryOfferService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class OrderWhatsAppMessageTest extends TestCase
@@ -24,6 +27,7 @@ class OrderWhatsAppMessageTest extends TestCase
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
             $table->boolean('is_guest')->default(1);
+            $table->string('order_source')->nullable();
             $table->decimal('shipping_cost', 40, 20)->default(0);
             $table->decimal('discount_amount', 40, 20)->default(0);
             $table->text('shipping_address_data')->nullable();
@@ -74,6 +78,59 @@ class OrderWhatsAppMessageTest extends TestCase
         $this->assertStringNotContainsString('WELCOME100', $message);
         $this->assertStringNotContainsString('caviar', $message);
         $this->assertStringNotContainsString('{', $message);
+    }
+
+    #[DataProvider('customersAndTheAppOffer')]
+    public function test_the_app_offer_is_promoted_to_cairo_and_giza_customers_who_did_not_use_the_app(string $orderSource, string $city, string $offerEnd, bool $isPromoted): void
+    {
+        $this->travelTo('2026-12-28 13:00');
+        $this->createDeliveryPrices();
+        BusinessSetting::insert(['type' => AppFreeDeliveryOfferService::SETTING, 'value' => json_encode(['status' => 1, 'start_date' => '2026-12-26', 'end_date' => $offerEnd])]);
+        $orderId = DB::table('orders')->insertGetId([
+            'order_source' => $orderSource,
+            'shipping_address_data' => json_encode(['contact_person_name' => 'Mona', 'address' => 'شارع 9', 'city' => $city]),
+        ]);
+
+        $message = getOrderWhatsAppMessage(order: Order::with('details')->findOrFail($orderId));
+
+        $offer = "https://app.sea-hum.store\n\n🎁 *المرة الجاية وفّر 75 جنيه!*\nبعد الأوردر ده، أي أوردر جديد تطلبه من تطبيق SEA HUM توصيله مجاني لحد باب البيت 🚚\n(للقاهرة والجيزة)\n\n✅";
+        $this->assertStringContainsString($isPromoted ? $offer : "https://app.sea-hum.store\n\n✅", $message);
+        $this->assertStringNotContainsString('{', $message);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2: string, 3: bool}>
+     */
+    public static function customersAndTheAppOffer(): array
+    {
+        return [
+            'easy orders in cairo' => ['easy_orders', 'القاهرة', '2027-01-25', true],
+            'website in giza' => ['website', 'الجيزة', '2027-01-25', true],
+            'app in cairo' => ['app', 'القاهرة', '2027-01-25', false],
+            'another governorate' => ['easy_orders', 'الإسكندرية', '2027-01-25', false],
+            'unknown place' => ['easy_orders', '', '2027-01-25', false],
+            'offer ended' => ['easy_orders', 'القاهرة', '2026-12-27', false],
+        ];
+    }
+
+    private function createDeliveryPrices(): void
+    {
+        Schema::create('shipping_types', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('seller_id');
+            $table->string('shipping_type');
+        });
+        Schema::create('shipping_methods', function (Blueprint $table) {
+            $table->id();
+            $table->string('creator_type');
+            $table->boolean('status');
+            $table->decimal('cost');
+            $table->string('delivery_zone')->nullable();
+        });
+        DB::table('shipping_methods')->insert([
+            ['creator_type' => 'admin', 'status' => 1, 'cost' => 75, 'delivery_zone' => DeliveryZone::GreaterCairo->value],
+            ['creator_type' => 'admin', 'status' => 1, 'cost' => 120, 'delivery_zone' => DeliveryZone::Governorates->value],
+        ]);
     }
 
     public function test_chat_url_carries_the_encoded_message(): void

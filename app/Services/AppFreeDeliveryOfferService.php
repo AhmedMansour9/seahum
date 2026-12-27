@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\DeliveryZone;
 use App\Enums\OrderSource;
 use App\Models\Order;
 use App\Models\OrderDetail;
@@ -58,6 +59,20 @@ class AppFreeDeliveryOfferService
         return OrderManager::getCustomerOrderSource() === OrderSource::App
             && $this->isRunning()
             && ($isForGreaterCairo ? $this->deliveryZoneService->isEnabled() : $this->deliveryZoneService->isGreaterCairoCart(cartGroupId: $cartGroupId));
+    }
+
+    /**
+     * What a customer who did not order from the app would save on the delivery of their next order by using it; 0 when the offer is not for them.
+     */
+    public function getSavingToPromote(Order $order): float
+    {
+        if ($order['order_source'] === OrderSource::App || !$this->isRunning() || !$this->deliveryZoneService->isEnabled()) {
+            return 0;
+        }
+        $shippingAddress = $order['shipping_address_data'];
+        $zone = $this->deliveryZoneService->detect(address: is_string($shippingAddress) ? json_decode($shippingAddress) : $shippingAddress);
+
+        return $zone === DeliveryZone::GreaterCairo ? $this->deliveryZoneService->getGreaterCairoPrice() : 0;
     }
 
     /**

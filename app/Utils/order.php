@@ -172,12 +172,14 @@ if (!function_exists('getOrderWhatsAppMessage')) {
 
         $totalAmount = \App\Utils\OrderManager::getOrderTotalPriceSummary(order: $order)['totalAmount'];
         $deliveryTo = $shippingAddress->address ?? $shippingAddress->city ?? '';
+        $appOfferSaving = app(\App\Services\AppFreeDeliveryOfferService::class)->getSavingToPromote(order: $order);
 
         return strtr(config('order_whatsapp.confirmation_message'), [
             '{customer_name}' => $customerName,
             '{items}' => rtrim($items),
             '{total}' => number_format(usdToDefaultCurrency(amount: $totalAmount), 2) . ' ' . config('order_whatsapp.currency_label'),
             '{delivery_to}' => $deliveryTo,
+            '{app_offer}' => $appOfferSaving > 0 ? strtr(config('order_whatsapp.app_offer'), ['{saving}' => number_format($appOfferSaving)]) : '',
         ]);
     }
 }
