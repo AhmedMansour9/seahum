@@ -2810,6 +2810,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"app_role_admin" => "Admin",
 	"app_role_warehouse_supervisor" => "Warehouse supervisor",
 	"your_role_cannot_set_this_order_status" => "Your role can only set the order to packaging or out for delivery",
+	"this_customer_can_not_be_messaged_now" => "This customer was already messaged, or the messages of today are finished",
 	"You_are_not_allowed_to_access_this_section" => "You are not allowed to access this section",
 	"Delivery_man_not_found" => "Delivery man not found",
 	"Delivery_man_assigned_successfully" => "Delivery man assigned successfully",

@@ -9539,6 +9539,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"app_role_admin" => "أدمن",
 	"app_role_warehouse_supervisor" => "مشرف مخزن",
 	"your_role_cannot_set_this_order_status" => "مشرف المخزن يقدر يغيّر الحالة لـ التعبئة والتغليف أو خارج للتسليم بس",
+	"this_customer_can_not_be_messaged_now" => "العميل ده اتبعتله قبل كده، أو رسايل النهارده خلصت",
 	"You_are_not_allowed_to_access_this_section" => "مش مسموحلك تدخل على الجزء ده",
 	"Delivery_man_not_found" => "المندوب مش موجود",
 	"Delivery_man_assigned_successfully" => "تم تعيين المندوب بنجاح",

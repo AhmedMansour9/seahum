@@ -130,6 +130,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('orders:notify-admins-late-orders --summary')->dailyAt('23:30')->timezone('Africa/Cairo')->onOneServer();
         $schedule->command('orders:send-follow-up-reminders')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
         $schedule->command('orders:send-follow-up-reminders --summary')->dailyAt('22:00')->timezone('Africa/Cairo')->onOneServer();
+        $schedule->command('app-promotion:refresh-customers')->hourly()->withoutOverlapping()->onOneServer();
         $schedule->command('warehouse:pack-orders-in-stock')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
     })
     ->withExceptions(function (Exceptions $exceptions) {

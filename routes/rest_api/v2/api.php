@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\RestAPI\v2\delivery_man\AppPromotionController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\auth\LoginController as DeliveryManLoginController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\ChatController as DeliveryChatController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManController;
@@ -194,6 +195,12 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
             Route::get('weekly-bonus', [WeeklyBonusController::class, 'getLeaderboard'])->middleware('delivery_man_role:delivery_man,admin');
 
             Route::group(['prefix' => 'staff'], function () {
+                Route::controller(AppPromotionController::class)->prefix('app-promotion')->middleware('delivery_man_role:admin')->group(function () {
+                    Route::get('/', 'getCustomers');
+                    Route::put('mark-sent', 'markSent');
+                    Route::put('result', 'updateResult');
+                });
+
                 Route::controller(StaffWarehouseController::class)->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {
                     Route::get('shortages', 'getShortages');
                     Route::get('available-stock', 'getAvailableStock');
