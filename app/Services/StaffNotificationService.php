@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Enums\DeliveryManAppRole;
+use App\Enums\OrderFollowUpReason;
 use App\Enums\OrderSource;
 use App\Models\DeliveryMan;
 use App\Models\LateDeliveryAlert;
 use App\Models\Order;
 use App\Traits\PushNotificationTrait;
 use App\Utils\OrderManager;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -26,6 +28,8 @@ class StaffNotificationService
     public const HIGH_VALUE_ORDERS_TYPE = 'admin_high_value_orders';
     public const LATE_ORDERS_TYPE = 'admin_late_orders';
     public const LATE_ORDERS_SUMMARY_TYPE = 'admin_late_orders_summary';
+    public const FOLLOW_UP_TYPE = 'staff_order_follow_up';
+    public const FOLLOW_UP_SUMMARY_TYPE = 'admin_follow_up_summary';
 
     private const MIN_GOVERNORATE_BATCH_ORDERS = 2;
     private const HIGH_VALUE_ABOVE = 5000;
@@ -187,20 +191,47 @@ class StaffNotificationService
     }
 
     /**
+     * Reminds customer service of one order whose customer should be reached out to; a wrong number is for the admins to decide on.
+     */
+    public function notifyFollowUp(Order $order, OrderFollowUpReason $reason, Carbon $waitingSince): void
+    {
+        $role = $reason === OrderFollowUpReason::WrongNumber ? DeliveryManAppRole::Admin : DeliveryManAppRole::CustomerService;
+        $this->sendToAccounts(accounts: $this->getStaffAccounts(roles: [$role]), data: [
+            'title' => $reason->getTitle(customerName: $this->getCustomerName(order: $order) ?: 'العميل', orderId: $order['id']),
+            'description' => $reason->getDescription(waitingTime: $this->formatDuration(minutes: (int)$waitingSince->diffInMinutes(now()))),
+            'image' => '',
+            'order_id' => $order['id'],
+            'type' => self::FOLLOW_UP_TYPE,
+        ]);
+    }
+
+    /**
+     * @param Collection<int, int> $forgottenOrderIds
+     */
+    public function notifyFollowUpSummary(int $followedCount, Collection $forgottenOrderIds): void
+    {
+        $this->sendToAccounts(accounts: $this->getStaffAccounts(roles: [DeliveryManAppRole::Admin]), data: [
+            'title' => '📋 متابعة العملاء النهارده: اتابع ' . $followedCount . '، واتنسى ' . $forgottenOrderIds->count(),
+            'description' => $forgottenOrderIds->isEmpty()
+                ? 'كل الأوردرات اللي ميعادها جه اتابعت 👏'
+                : 'محدش تابع: ' . $forgottenOrderIds->take(self::MAX_LISTED_ORDERS)->map(fn (int $orderId) => '#' . $orderId)->implode('، ')
+                    . ($forgottenOrderIds->count() > self::MAX_LISTED_ORDERS ? ' +' . ($forgottenOrderIds->count() - self::MAX_LISTED_ORDERS) . ' كمان' : ''),
+            'image' => '',
+            'order_id' => 0,
+            'type' => self::FOLLOW_UP_SUMMARY_TYPE,
+        ]);
+    }
+
+    /**
      * @return array{title: string, description: string, image: string, order_id: int, type: string}
      */
     public function getNewOrderNotificationData(Order $order): array
     {
         $order->loadMissing('details');
-        $shippingAddress = $order['shipping_address_data'];
-        if (is_string($shippingAddress)) {
-            $shippingAddress = json_decode($shippingAddress);
-        }
-
         $sourceLabel = ($order['order_source'] ?? OrderSource::App)->arabicLabel();
         $totalAmount = OrderManager::getOrderTotalPriceSummary(order: $order)['totalAmount'];
         $total = number_format(usdToDefaultCurrency(amount: $totalAmount), 2) . ' ' . config('order_whatsapp.currency_label');
-        $customerName = $shippingAddress->contact_person_name ?? null;
+        $customerName = $this->getCustomerName(order: $order);
         $isOutsideGreaterCairo = in_array($order['governorate'], config('order_regions.governorates'), true);
 
         return [
@@ -224,6 +255,16 @@ class StaffNotificationService
                 Log::warning('Staff notification failed', ['type' => $data['type'], 'delivery_man_id' => $account['id'], 'error' => $exception->getMessage()]);
             }
         }
+    }
+
+    private function getCustomerName(Order $order): ?string
+    {
+        $shippingAddress = $order['shipping_address_data'];
+        if (is_string($shippingAddress)) {
+            $shippingAddress = json_decode($shippingAddress);
+        }
+
+        return $shippingAddress->contact_person_name ?? null;
     }
 
     /**

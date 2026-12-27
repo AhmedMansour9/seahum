@@ -17,6 +17,7 @@ class ScheduledOrderStatusService
     public function __construct(
         private readonly OrderStatusUpdateService $orderStatusUpdateService,
         private readonly EasyOrdersWebhookService $easyOrdersWebhookService,
+        private readonly OrderFollowUpService $orderFollowUpService,
     ) {
     }
 
@@ -57,7 +58,8 @@ class ScheduledOrderStatusService
     }
 
     /**
-     * Open orders nobody did anything with for two weeks: no change, no call or message logged, and no delivery day since.
+     * Open orders nobody did anything with for two weeks: no change, no call or message logged, and no delivery day since;
+     * and orders whose customer never answered the calls and the last message.
      * Paid orders are left for staff, because the customer's money is with us.
      *
      * @return Collection<int, Order>
@@ -73,7 +75,8 @@ class ScheduledOrderStatusService
             ->where(fn (Builder $query) => $query->whereNull('updated_at')->orWhere('updated_at', '<', $abandonedSince))
             ->where(fn (Builder $query) => $query->whereNull('scheduled_for')->orWhereDate('scheduled_for', '<', $abandonedSince->toDateString()))
             ->whereNotIn('id', OrderActivityLog::where('created_at', '>=', $abandonedSince)->select('order_id'))
-            ->get();
+            ->get()
+            ->merge($this->orderFollowUpService->getUnreachableOrders());
     }
 
     /**
