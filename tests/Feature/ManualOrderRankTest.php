@@ -71,4 +71,17 @@ class ManualOrderRankTest extends TestCase
         $this->assertNull(Order::find($third)->manual_rank);
         $this->assertSame([$second, $first, $third], $this->rankedIds());
     }
+
+    public function test_ranking_keeps_the_day_of_orders_delivered_before(): void
+    {
+        [$delivered, $removed, $open] = $this->createOrders(count: 3);
+        DB::table('orders')->update(['updated_at' => '2026-12-24 18:00:00']);
+        $service = app(DeliveryAppStaffService::class);
+        $service->updateManualRanks(orderedIds: [$delivered, $removed]);
+
+        $service->updateManualRanks(orderedIds: [$open], removedIds: [$removed]);
+
+        $this->assertSame([$open, $delivered, $removed], $this->rankedIds());
+        $this->assertSame(['2026-12-24 18:00:00'], DB::table('orders')->distinct()->pluck('updated_at')->all());
+    }
 }

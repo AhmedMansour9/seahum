@@ -165,7 +165,8 @@ class DeliveryAppStaffService
 
     /**
      * Puts [$orderedIds] first in the given order, keeps the orders already ranked elsewhere after them
-     * and clears the rank of [$removedIds]. Ranks are renumbered 1..n.
+     * and clears the rank of [$removedIds]. Ranks are renumbered 1..n, without touching updated_at: the day lists
+     * and totals of delivered orders go by it.
      *
      * @param array<int, int> $orderedIds
      * @param array<int, int> $removedIds
@@ -180,10 +181,10 @@ class DeliveryAppStaffService
                 ->pluck('id')
                 ->all();
 
-            Order::query()->whereNotNull('manual_rank')->update(['manual_rank' => null]);
+            Order::query()->whereNotNull('manual_rank')->toBase()->update(['manual_rank' => null]);
 
             foreach ([...$orderedIds, ...$keptIds] as $index => $orderId) {
-                Order::where(['id' => $orderId, 'order_type' => 'default_type'])->update(['manual_rank' => $index + 1]);
+                Order::where(['id' => $orderId, 'order_type' => 'default_type'])->toBase()->update(['manual_rank' => $index + 1]);
             }
         });
     }
