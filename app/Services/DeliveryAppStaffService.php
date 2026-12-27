@@ -303,7 +303,7 @@ class DeliveryAppStaffService
             'payment_status' => $order['payment_status'],
             'payment_method' => $order['payment_method'],
             'order_amount' => (float)$order['order_amount'],
-            'shipping_cost' => (float)$order['shipping_cost'],
+            'shipping_cost' => $order->getChargedShippingCost(),
             'total_amount' => (float)OrderManager::getOrderTotalPriceSummary(order: $order)['totalAmount'],
             'customer' => $this->getCustomerData(order: $order),
             'delivery_man' => $order->deliveryMan ? [

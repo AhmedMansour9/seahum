@@ -141,8 +141,9 @@ class DeliveryAppStaffOrderEditService
         if (!$order['status']) {
             return $order;
         }
+        $shippingCost = $this->getChangedShippingCost(order: $order['order'], shippingCost: $shippingCost);
         if ($shippingCost !== null) {
-            $order['order']['shipping_cost'] = (float)$shippingCost;
+            $order['order']['shipping_cost'] = $shippingCost;
         }
 
         $editedOrder = $this->getEditedOrderProducts(order: $order['order'], products: $products);
@@ -179,7 +180,7 @@ class DeliveryAppStaffOrderEditService
                 return $order;
             }
 
-            $shippingCost = isset($data['shipping_cost']) ? (float)$data['shipping_cost'] : null;
+            $shippingCost = $this->getChangedShippingCost(order: $order['order'], shippingCost: $data['shipping_cost'] ?? null);
             if ($shippingCost !== null) {
                 $order['order']['shipping_cost'] = $shippingCost;
             }
@@ -212,16 +213,24 @@ class DeliveryAppStaffOrderEditService
     }
 
     /**
+     * The app always sends back the delivery cost it shows, which is what the customer is charged; null when staff left it as it was.
+     */
+    private function getChangedShippingCost(Order $order, float|string|null $shippingCost): ?float
+    {
+        return $shippingCost === null || (float)$shippingCost === $order->getChargedShippingCost() ? null : (float)$shippingCost;
+    }
+
+    /**
      * Shipping only edit: the amount the customer pays moves by the same difference.
      */
     private function updateShippingCost(Order $order, float $shippingCost): void
     {
-        $difference = $shippingCost - (float)$order['shipping_cost'];
+        $difference = $shippingCost - $order->getChargedShippingCost();
         $order->update([
-            'shipping_cost' => $shippingCost,
+            'shipping_cost' => $shippingCost + $order->getFreeDeliveryDiscount(),
             'order_amount' => (float)$order['order_amount'] + $difference,
         ]);
-        OrderTransaction::where('order_id', $order['id'])->update(['delivery_charge' => $shippingCost - ($order['extra_discount_type'] === 'free_shipping_over_order_amount' ? (float)$order['extra_discount'] : 0)]);
+        OrderTransaction::where('order_id', $order['id'])->update(['delivery_charge' => $shippingCost]);
     }
 
     /**

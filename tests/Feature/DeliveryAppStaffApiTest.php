@@ -319,6 +319,38 @@ class DeliveryAppStaffApiTest extends TestCase
         $this->assertEquals(80, Order::findOrFail($appOrderId)->shipping_cost);
     }
 
+    public function test_free_delivery_shows_as_free_and_stays_free_when_the_order_is_edited(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $orderId = $this->createOrder(status: 'confirmed');
+        DB::table('orders')->where('id', $orderId)->update([
+            'order_amount' => 400,
+            'is_shipping_free' => 1,
+            'extra_discount' => 50,
+            'extra_discount_type' => 'free_shipping_over_order_amount',
+        ]);
+        $assertOrder = function (float $shownShippingCost, float $total) use ($orderId, $token): void {
+            $order = $this->getJson(self::STAFF_ENDPOINT . 'order-details?order_id=' . $orderId, $this->authHeader($token))->assertOk()->json();
+            $this->assertEquals([$shownShippingCost, $total, $total], [$order['shipping_cost'], $order['total_amount'], $order['order_amount']]);
+        };
+        $saveOrder = fn (float $shippingCost) => $this->putJson(self::STAFF_ENDPOINT . 'update-order', [
+            'order_id' => $orderId,
+            'contact_person_name' => 'Mona Ali',
+            'phone' => '01111111111',
+            'shipping_cost' => $shippingCost,
+        ], $this->authHeader($token))->assertOk();
+
+        $assertOrder(0, 400);
+        $saveOrder(0);
+        $assertOrder(0, 400);
+        $this->assertEquals(50, Order::findOrFail($orderId)->shipping_cost);
+
+        $saveOrder(30);
+        $assertOrder(30, 430);
+        $saveOrder(0);
+        $assertOrder(0, 400);
+    }
+
     public function test_create_order_is_limited_to_staff_and_needs_customer_and_products(): void
     {
         $deliveryManToken = $this->createAccount(role: DeliveryManAppRole::DeliveryMan);
@@ -918,6 +950,9 @@ class DeliveryAppStaffApiTest extends TestCase
             $table->string('payment_method')->nullable();
             $table->decimal('order_amount', 40, 20)->default(0);
             $table->decimal('shipping_cost', 40, 20)->default(0);
+            $table->boolean('is_shipping_free')->default(false);
+            $table->decimal('extra_discount', 40, 20)->default(0);
+            $table->string('extra_discount_type')->nullable();
             $table->decimal('discount_amount', 40, 20)->default(0);
             $table->unsignedBigInteger('delivery_man_id')->nullable();
             $table->string('governorate', 100)->nullable();
