@@ -53,6 +53,14 @@ trait OrderEditManager
     }
 
     /**
+     * The friend invitation discount the order was placed with, up to what the new products still cost.
+     */
+    public static function getKeptReferralDiscount(object|array $order, float $productsAmount): float
+    {
+        return max(0, min((float)($order['refer_and_earn_discount'] ?? 0), $productsAmount));
+    }
+
+    /**
      * The coupon the order was placed with. The customer keeps it on product edits, so it does not matter that it
      * expired or was turned off since.
      */
@@ -369,7 +377,8 @@ trait OrderEditManager
         $couponSummary = self::calculateTotalCouponAmount(order: $order, editedOrder: $editedOrder, coupon: $coupon);
         $freeDeliveryOverAmount = self::checkFreeDeliveryOrderAmountArray(request: $request, order: $order, editedOrder: $editedOrder);
         $keptDiscount = self::getKeptExtraDiscount(order: $order, productsAmount: $couponSummary['total_cart_amount'] - $couponSummary['discount']);
-        $orderAmount = $couponSummary['total_cart_amount'] - $couponSummary['discount'] - $keptDiscount + $shippingCost;
+        $referralDiscount = self::getKeptReferralDiscount(order: $order, productsAmount: $couponSummary['total_cart_amount'] - $couponSummary['discount'] - $keptDiscount);
+        $orderAmount = $couponSummary['total_cart_amount'] - $couponSummary['discount'] - $keptDiscount - $referralDiscount + $shippingCost;
 
         $isShippingFree = 0;
         if ($freeDeliveryOverAmount['status'] && $freeDeliveryOverAmount['shipping_cost_saved'] > 0 && $couponSummary['coupon_type'] != 'free_delivery') {
@@ -382,7 +391,7 @@ trait OrderEditManager
             'order_amount' => $orderAmount,
             'is_shipping_free' => $isShippingFree || ($couponSummary['coupon_type'] == 'free_delivery' ?? false),
             'coupon_discount' => $couponSummary['discount'] ?? 0,
-            'refer_and_earn_discount' => $order['refer_and_earn_discount'] ?? 0,
+            'refer_and_earn_discount' => $referralDiscount,
             'free_delivery_discount' => $isShippingFree || ($couponSummary['coupon_type'] == 'free_delivery') ? $shippingCost : 0,
         ];
 
@@ -411,6 +420,7 @@ trait OrderEditManager
             'discount_type' => ($couponSummary['discount'] ?? 0) <= 0 ? null : 'coupon_discount',
             'coupon_code' => $couponSummary['coupon_code'],
             'coupon_discount_bearer' => $couponSummary['coupon_bearer'],
+            'refer_and_earn_discount' => $referralDiscount,
             'tax_type' => $taxConfig['SystemTaxVatType'],
             'tax_model' => $taxConfig['is_included'] ? 'include' : 'exclude',
             'admin_commission' => $adminCommission,
