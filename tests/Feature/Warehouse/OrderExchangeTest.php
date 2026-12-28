@@ -191,7 +191,8 @@ class OrderExchangeTest extends TestCase
         $this->assertSame([], $newOrderData['exchangeable_items'], 'An order still on its way is edited, not exchanged.');
         $this->assertSame($oldOrderData['exchanges'], $newOrderData['exchanges']);
         $this->assertSame(['order_id' => $order->id, 'exchange_order_id' => $exchangeOrder->id, 'exchange_order_status' => 'confirmed', 'refund_amount' => 200, 'return_status' => 'return_pending', 'items' => [['name' => 'Product', 'variant' => null, 'quantity' => 1]]], $newOrderData['exchanges'][0]);
-        $this->assertStringContainsString('1 × Product', $exchangeOrder->order_note, 'The delivery man reads what to take in the order note.');
+        $this->assertStringContainsString('استلم من العميل: 1 × Product', $exchangeOrder->order_note, 'The delivery man reads what to take in Arabic, whatever language staff use.');
+        $this->assertStringContainsString('رجّع للعميل: 200', $exchangeOrder->order_note);
     }
 
     public function test_items_that_did_not_come_back_stay_out(): void

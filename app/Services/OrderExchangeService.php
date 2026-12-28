@@ -100,7 +100,9 @@ class OrderExchangeService
      */
     public function createExchange(int $orderId, array $data, DeliveryMan $staff): array
     {
-        return DB::transaction(function () use ($orderId, $data, $staff): array {
+        $staffLocale = getDefaultLanguage();
+
+        return DB::transaction(function () use ($orderId, $data, $staff, $staffLocale): array {
             $order = Order::lockForUpdate()->find($orderId);
             if (!$order || !$this->isExchangeable(order: $order)) {
                 return ['status' => false, 'message' => translate('only_delivered_orders_can_be_exchanged')];
@@ -168,7 +170,7 @@ class OrderExchangeService
                 'quantity' => $item['quantity'],
             ])->values()->all());
 
-            return ['status' => true, 'message' => translate('exchange_order_created'), 'order_id' => $result['order_id']];
+            return ['status' => true, 'message' => __(key: 'new-messages.exchange_order_created', locale: $staffLocale), 'order_id' => $result['order_id']];
         });
     }
 
@@ -281,16 +283,20 @@ class OrderExchangeService
     }
 
     /**
+     * What the delivery man reads on the new order, always in the language of the invoices whatever the staff member's app uses.
+     *
      * @param Collection<int, array{name: string, variant: string|null, quantity: int}> $returnedItems
      */
     private function getOrderNote(Order $order, Collection $returnedItems, float $refundAmount, ?string $note): string
     {
+        $noteLocale = config('app.invoice_product_name_locale');
+        $translateNote = fn (string $key): string => __(key: 'new-messages.' . $key, locale: $noteLocale);
         $items = $returnedItems->map(fn (array $item) => $item['quantity'] . ' × ' . $item['name'] . ($item['variant'] ? ' (' . $item['variant'] . ')' : ''))->implode('، ');
 
         return collect([
-            translate('exchange_of_order') . ' #' . $order['id'],
-            translate('take_from_the_customer') . ': ' . $items,
-            $refundAmount > 0 ? translate('give_back_to_the_customer') . ': ' . $refundAmount : null,
+            $translateNote('exchange_of_order') . ' #' . $order['id'],
+            $translateNote('take_from_the_customer') . ': ' . $items,
+            $refundAmount > 0 ? $translateNote('give_back_to_the_customer') . ': ' . $refundAmount : null,
             $note,
         ])->filter()->implode("\n");
     }
