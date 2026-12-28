@@ -3253,4 +3253,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"alert_me_when_the_balance_reaches" => "Alert me when the balance reaches",
 	"read_the_balance_from_meta_when_available" => "Read the balance from Meta when available",
 	"send_test_notification" => "Send test notification",
+	"saved_successfully" => "Saved",
 ];

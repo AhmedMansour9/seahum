@@ -448,21 +448,11 @@ class DeliveryAppStaffService
     }
 
     /**
-     * Orders delivered inside the period: by the day they were marked delivered, or their last update when that was never recorded.
-     *
      * @return Builder<Order>
      */
     private function getDeliveredOrdersQuery(Carbon $dateFrom, Carbon $dateTo): Builder
     {
-        return Order::where('order_type', 'default_type')
-            ->where('order_status', 'delivered')
-            ->where(function ($query) use ($dateFrom, $dateTo) {
-                $query->whereIn('id', OrderStatusHistory::where('status', 'delivered')->whereDate('created_at', '>=', $dateFrom)->whereDate('created_at', '<=', $dateTo)->select('order_id'))
-                    ->orWhere(fn ($query) => $query
-                        ->whereNotIn('id', OrderStatusHistory::where('status', 'delivered')->select('order_id'))
-                        ->whereDate('updated_at', '>=', $dateFrom)
-                        ->whereDate('updated_at', '<=', $dateTo));
-            });
+        return Order::where('order_type', 'default_type')->deliveredBetween(dateFrom: $dateFrom, dateTo: $dateTo);
     }
 
     /**

@@ -53,6 +53,22 @@ class AdsStatisticsService
     }
 
     /**
+     * @throws MetaAdsException
+     */
+    public function getSpend(Carbon $dateFrom, Carbon $dateTo): float
+    {
+        return Cache::remember(
+            'ads_spend_' . $dateFrom->toDateString() . '_' . $dateTo->toDateString(),
+            self::CACHE_SECONDS,
+            function () use ($dateFrom, $dateTo): float {
+                $totals = $this->metaAdsApiClient->getInsights(fields: 'spend', dateFrom: $dateFrom->toDateString(), dateTo: $dateTo->toDateString());
+
+                return (float)($totals[0]['spend'] ?? 0);
+            },
+        );
+    }
+
+    /**
      * @return array{ads: array<string, int|float|null>, daily: array<int, array<string, mixed>>, campaigns: array<int, array<string, mixed>>}
      *
      * @throws MetaAdsException

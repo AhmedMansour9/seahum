@@ -11,6 +11,7 @@ use App\Models\WarehouseOrderDispatch;
 use App\Models\WarehouseProductCost;
 use App\Models\WarehouseStockMovement;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -25,8 +26,11 @@ class WarehouseProfitReportService
      */
     public function getReport(Carbon $fromDate, Carbon $toDate, int $page = 1, int $perPage = 15): array
     {
-        $unitCosts = WarehouseProductCost::pluck('unit_cost', 'product_id')->map(fn ($unitCost) => (float)$unitCost);
-        $orders = $this->getDeliveredOrders(fromDate: $fromDate, toDate: $toDate, unitCosts: $unitCosts);
+        $unitCosts = $this->getUnitCosts();
+        $orders = $this->getOrderProfits(
+            orders: Order::where('order_status', 'delivered')->whereBetween('created_at', [$fromDate->copy()->startOfDay(), $toDate->copy()->endOfDay()]),
+            unitCosts: $unitCosts,
+        );
         $sales = round($orders->sum('sales'), 2);
         $cost = round($orders->sum('cost'), 2);
 
@@ -38,9 +42,7 @@ class WarehouseProfitReportService
                 'profit' => round($sales - $cost, 2),
                 'margin' => $sales > 0 ? round(($sales - $cost) / $sales * 100, 1) : null,
                 'orders_missing_cost' => $orders->where('is_missing_cost', true)->count(),
-                'waste' => $this->getMovementsValue(type: WarehouseMovementType::Waste, fromDate: $fromDate, toDate: $toDate, unitCosts: $unitCosts),
-                'lost_returns' => $this->getLostReturnsValue(fromDate: $fromDate, toDate: $toDate, unitCosts: $unitCosts),
-                'count_shortage' => $this->getMovementsValue(type: WarehouseMovementType::StockCount, fromDate: $fromDate, toDate: $toDate, unitCosts: $unitCosts),
+                ...$this->getLosses(fromDate: $fromDate, toDate: $toDate, unitCosts: $unitCosts),
             ],
             'orders' => new LengthAwarePaginator(
                 items: $orders->forPage($page, $perPage)->values(),
@@ -53,15 +55,56 @@ class WarehouseProfitReportService
     }
 
     /**
-     * @param Collection<int, float> $unitCosts
-     * @return Collection<int, array{id: int, created_at: Carbon, sales: float, cost: float, profit: float, is_missing_cost: bool}>
+     * Totals of the orders delivered in the period, whenever they were placed, with the delivery fees customers paid.
+     *
+     * @return array{orders: int, sales: float, shipping: float, cost: float, orders_missing_cost: int, sales_missing_cost: float, waste: float, lost_returns: float, count_shortage: float}
      */
-    private function getDeliveredOrders(Carbon $fromDate, Carbon $toDate, Collection $unitCosts): Collection
+    public function getDeliveredTotals(Carbon $fromDate, Carbon $toDate): array
     {
-        $orders = Order::where('order_status', 'delivered')
-            ->whereBetween('created_at', [$fromDate->copy()->startOfDay(), $toDate->copy()->endOfDay()])
-            ->orderByDesc('id')
-            ->get(['id', 'created_at', 'discount_amount', 'extra_discount']);
+        $unitCosts = $this->getUnitCosts();
+        $orders = $this->getOrderProfits(orders: Order::deliveredBetween(dateFrom: $fromDate, dateTo: $toDate), unitCosts: $unitCosts);
+        $ordersMissingCost = $orders->where('is_missing_cost', true);
+
+        return [
+            'orders' => $orders->count(),
+            'sales' => round($orders->sum('sales'), 2),
+            'shipping' => round($orders->sum('shipping'), 2),
+            'cost' => round($orders->sum('cost'), 2),
+            'orders_missing_cost' => $ordersMissingCost->count(),
+            'sales_missing_cost' => round($ordersMissingCost->sum('sales'), 2),
+            ...$this->getLosses(fromDate: $fromDate, toDate: $toDate, unitCosts: $unitCosts),
+        ];
+    }
+
+    /**
+     * @return Collection<int, float>
+     */
+    private function getUnitCosts(): Collection
+    {
+        return WarehouseProductCost::pluck('unit_cost', 'product_id')->map(fn ($unitCost) => (float)$unitCost);
+    }
+
+    /**
+     * @param Collection<int, float> $unitCosts
+     * @return array{waste: float, lost_returns: float, count_shortage: float}
+     */
+    private function getLosses(Carbon $fromDate, Carbon $toDate, Collection $unitCosts): array
+    {
+        return [
+            'waste' => $this->getMovementsValue(type: WarehouseMovementType::Waste, fromDate: $fromDate, toDate: $toDate, unitCosts: $unitCosts),
+            'lost_returns' => $this->getLostReturnsValue(fromDate: $fromDate, toDate: $toDate, unitCosts: $unitCosts),
+            'count_shortage' => $this->getMovementsValue(type: WarehouseMovementType::StockCount, fromDate: $fromDate, toDate: $toDate, unitCosts: $unitCosts),
+        ];
+    }
+
+    /**
+     * @param Builder<Order> $orders
+     * @param Collection<int, float> $unitCosts
+     * @return Collection<int, array{id: int, created_at: Carbon, sales: float, shipping: float, cost: float, profit: float, is_missing_cost: bool}>
+     */
+    private function getOrderProfits(Builder $orders, Collection $unitCosts): Collection
+    {
+        $orders = $orders->orderByDesc('id')->get(['id', 'created_at', 'discount_amount', 'extra_discount', 'shipping_cost']);
         $orderIds = $orders->pluck('id');
         $lineTotals = OrderDetail::without('storage')
             ->whereIn('order_id', $orderIds)
@@ -98,6 +141,7 @@ class WarehouseProfitReportService
                 'id' => $order->id,
                 'created_at' => $order->created_at,
                 'sales' => $sales,
+                'shipping' => (float)$order->shipping_cost,
                 'cost' => $cost,
                 'profit' => round($sales - $cost, 2),
                 'is_missing_cost' => $isMissingCost || !$netQuantitiesOut->has($order->id),

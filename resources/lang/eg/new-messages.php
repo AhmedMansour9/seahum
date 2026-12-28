@@ -9973,4 +9973,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"alert_me_when_the_balance_reaches" => "نبّهني لما الرصيد يوصل",
 	"read_the_balance_from_meta_when_available" => "اقرا الرصيد من Meta لو متاح",
 	"send_test_notification" => "ابعت إشعار تجربة",
+	"saved_successfully" => "اتحفظ",
 ];

@@ -6,6 +6,7 @@ use App\Http\Controllers\RestAPI\v2\delivery_man\auth\LoginController as Deliver
 use App\Http\Controllers\RestAPI\v2\delivery_man\ChatController as DeliveryChatController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManOrderActionController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\FinanceController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\OrderNotesFeedController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffOrderController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffWarehouseController;
@@ -208,6 +209,18 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::post('check', 'check');
                     Route::post('record', 'record');
                     Route::post('test', 'sendTestNotification');
+                });
+
+                Route::controller(FinanceController::class)->prefix('finance')->middleware('delivery_man_role:admin')->group(function () {
+                    Route::get('profit', 'getProfit');
+                    Route::get('expenses', 'getExpenses');
+                    Route::post('expenses', 'addExpense');
+                    Route::put('expenses/{id}', 'updateExpense')->whereNumber('id');
+                    Route::delete('expenses/{id}', 'deleteExpense')->whereNumber('id');
+                    Route::delete('recurring-expenses/{id}', 'stopRecurringExpense')->whereNumber('id');
+                    Route::get('product-costs', 'getProductCosts');
+                    Route::post('product-costs/estimate-missing', 'estimateMissingCosts');
+                    Route::put('product-costs/{productId}', 'setProductCost')->whereNumber('productId');
                 });
 
                 Route::controller(StaffWarehouseController::class)->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {
