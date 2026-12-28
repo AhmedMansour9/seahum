@@ -60,6 +60,7 @@ Repository → Settings → Secrets and variables → Actions → *New repositor
 | `DEPLOY_PATH` | yes | `/var/www/delta2` | Absolute path of the existing checkout on the server |
 | `DEPLOY_SSH_PORT` | no | `22` | Defaults to `22` when unset |
 | `DEPLOY_SSH_KNOWN_HOSTS` | no | output of `ssh-keyscan -H dev.example.com` | Pins the host key. Without it the workflow keyscans at run time |
+| `META_ADS_ACCESS_TOKEN` | no | — | `ads_read` token for the ads balance alert; written to the server `.env` before each deploy |
 
 Generate a dedicated key pair (never reuse a personal one):
 

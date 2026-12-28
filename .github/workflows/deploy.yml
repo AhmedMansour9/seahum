@@ -49,6 +49,42 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
           test -s ~/.ssh/known_hosts || { echo "::error::Could not resolve host key for $SSH_HOST"; exit 1; }
 
+      # Settings the ads balance alert reads. The token goes over stdin, never on
+      # a command line, and only these two lines of the server's .env change. Runs
+      # before the deploy so its config:cache picks the values up.
+      - name: Sync Meta ads settings
+        env:
+          SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+          SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          META_ADS_ACCESS_TOKEN: ${{ secrets.META_ADS_ACCESS_TOKEN }}
+          META_ADS_ACCOUNT_ID: '1702664634043205'
+        run: |
+          set -euo pipefail
+          token="$(printf '%s' "$META_ADS_ACCESS_TOKEN" | tr -d '[:space:]')"
+          if ! [[ "$token" =~ ^[A-Za-z0-9_-]{20,}$ ]]; then
+            echo "::warning::META_ADS_ACCESS_TOKEN is missing or is not a token; server settings left as they are"
+            exit 0
+          fi
+          {
+            printf 'token=%q\naccount=%q\ncd %q\n' "$token" "$META_ADS_ACCOUNT_ID" "$DEPLOY_PATH"
+            cat <<'REMOTE'
+          set -euo pipefail
+          test -s .env || { echo ".env not found"; exit 1; }
+          updated="$(mktemp)"
+          trap 'rm -f "$updated"' EXIT
+          sed -e '/^META_ADS_ACCESS_TOKEN=/d' -e '/^META_ADS_ACCOUNT_ID=/d' -e '$a\' .env > "$updated"
+          printf 'META_ADS_ACCESS_TOKEN=%s\nMETA_ADS_ACCOUNT_ID=%s\n' "$token" "$account" >> "$updated"
+          if cmp -s "$updated" .env; then
+            echo "Meta ads settings already up to date"
+          else
+            cat "$updated" > .env
+            echo "Meta ads settings updated"
+          fi
+          REMOTE
+          } | ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-22}" -o BatchMode=yes "$SSH_USER@$SSH_HOST" "bash -s"
+
       - name: Deploy
         env:
           SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
