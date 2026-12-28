@@ -231,6 +231,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                         Route::post('edit-order-preview', 'previewOrderEdit');
                         Route::put('update-order', 'updateOrder');
                         Route::post('create-order', 'createOrder');
+                        Route::post('exchange-order', 'exchangeOrder');
                         Route::put('update-payment-status', 'updatePaymentStatus');
 
                         Route::get('dashboard-stats', 'getDashboardStats')->middleware('delivery_man_role:admin');

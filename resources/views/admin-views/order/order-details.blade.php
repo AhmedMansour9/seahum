@@ -69,7 +69,6 @@
                                             @endforeach
                                         @endif
                                     </div>
-                                    @include('admin-views.order.partials._exchanges', ['order' => $order, 'orderExchanges' => $orderExchanges])
                                     <div class="bg-warning bg-opacity-10 px-12 py-10 rounded">
                                         <label class="form-label fw-semibold fs-12 mb-2" for="scheduled_for">{{ translate('postponed_to') }}</label>
                                         <div class="d-flex gap-2 align-items-center">
@@ -186,13 +185,6 @@
                                                 <i class="fi fi-sr-pencil"></i> {{ translate('Edit_order') }}
                                             </button>
                                         @endif
-                                    @endif
-
-                                    @if($exchangeableLines->isNotEmpty())
-                                        <button type="button" class="btn btn-outline-primary btn-sm"
-                                                data-bs-toggle="modal" data-bs-target="#order-exchange-modal">
-                                            <i class="fi fi-rr-refresh"></i> {{ translate('exchange') }}
-                                        </button>
                                     @endif
 
                                     <a class="btn btn-primary btn-sm" target="_blank"
@@ -2237,9 +2229,6 @@
     @include('admin-views.order.partials.modal.order-edit-due-amount-switch-to-cod', ['order' => $order])
     @include('admin-views.order.partials.modal.order-edit-return-amount-modal', ['order' => $order])
     @include('admin-views.order.partials.modal._confirm-edit-order')
-    @if($exchangeableLines->isNotEmpty())
-        @include('admin-views.order.partials.modal._exchange-modal', ['order' => $order, 'exchangeableLines' => $exchangeableLines, 'exchangeProductOptions' => $exchangeProductOptions])
-    @endif
     @if($order->order_source !== \App\Enums\OrderSource::EasyOrders)
         @include('admin-views.order.partials.offcanvas._edit-products-offcanvas', ['order' => $order])
     @elseif(!in_array($order['order_status'], \App\Services\EasyOrdersOrderEditService::LOCKED_STATUSES, true))

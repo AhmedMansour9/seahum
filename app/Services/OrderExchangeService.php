@@ -4,12 +4,14 @@ namespace App\Services;
 
 use App\Enums\Warehouse\WarehouseDispatchStatus;
 use App\Enums\Warehouse\WarehouseMovementType;
+use App\Models\DeliveryMan;
 use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\OrderExchange;
 use App\Models\OrderExchangeItem;
 use App\Models\Product;
 use App\Models\WarehouseOrderDispatch;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -57,32 +59,6 @@ class OrderExchangeService
     }
 
     /**
-     * Store products that can go out in an exchange, one option per variant.
-     *
-     * @return Collection<int, array{id: int, name: string, variant: string|null, price: float}>
-     */
-    public function getProductOptions(): Collection
-    {
-        return Product::withoutGlobalScope('translate')
-            ->where(['added_by' => 'admin', 'product_type' => 'physical', 'status' => 1])
-            ->with(['clearanceSale' => fn ($query) => $query->active()])
-            ->select('products.*')
-            ->withLocalizedName()
-            ->get()
-            ->flatMap(function (Product $product) {
-                $variations = json_decode($product->getRawOriginal('variation') ?? '[]', true) ?: [['type' => null, 'price' => $product['unit_price']]];
-                return collect($variations)->map(fn (array $variation) => [
-                    'id' => (int)$product['id'],
-                    'name' => $product['localized_name'] ?: $product->getRawOriginal('name'),
-                    'variant' => $variation['type'],
-                    'price' => round(max($variation['price'] - (float)getProductPriceByType(product: $product, type: 'discounted_amount', result: 'value', price: $variation['price']), 0), 2),
-                ]);
-            })
-            ->sortBy('name')
-            ->values();
-    }
-
-    /**
      * Exchanges this order started or came from.
      *
      * @return Collection<int, OrderExchange>
@@ -97,12 +73,34 @@ class OrderExchangeService
     }
 
     /**
+     * What the delivery app needs to exchange an order's items and to show the exchanges it is part of.
+     *
+     * @return array{exchangeable_items: Collection<int, array{id: int, quantity: int, unit_price: float}>, exchanges: Collection<int, array<string, mixed>>}
+     */
+    public function getAppOrderExchangeData(Order $order): array
+    {
+        return [
+            'exchangeable_items' => $this->isExchangeable(order: $order)
+                ? $this->getExchangeableLines(order: $order)->map(fn (array $line) => Arr::only($line, ['id', 'quantity', 'unit_price']))
+                : collect(),
+            'exchanges' => $this->getOrderExchanges(orderId: (int)$order['id'])->map(fn (OrderExchange $exchange) => [
+                'order_id' => $exchange->order_id,
+                'exchange_order_id' => $exchange->exchange_order_id,
+                'exchange_order_status' => $exchange->exchangeOrder?->order_status,
+                'refund_amount' => $exchange->refund_amount,
+                'return_status' => $exchange->return_status->value,
+                'items' => $exchange->items->map(fn (OrderExchangeItem $item) => $item->only(['name', 'variant', 'quantity'])),
+            ]),
+        ];
+    }
+
+    /**
      * @param array{returned: array<int, int>, products: array<int, array{id: int, variant: string|null, quantity: int, price: float}>, credit: float, shipping_cost: float, note: string|null} $data Returned: order detail id => quantity.
      * @return array{status: bool, message: string, order_id?: int}
      */
-    public function createExchange(int $orderId, array $data, ?int $adminId): array
+    public function createExchange(int $orderId, array $data, DeliveryMan $staff): array
     {
-        return DB::transaction(function () use ($orderId, $data, $adminId): array {
+        return DB::transaction(function () use ($orderId, $data, $staff): array {
             $order = Order::lockForUpdate()->find($orderId);
             if (!$order || !$this->isExchangeable(order: $order)) {
                 return ['status' => false, 'message' => translate('only_delivered_orders_can_be_exchanged')];
@@ -138,8 +136,8 @@ class OrderExchangeService
                     'discount' => $amounts['discount'],
                     'products' => $data['products'],
                 ],
-                actorId: (int)$adminId,
-                actorType: 'admin',
+                actorId: $staff['id'],
+                actorType: 'delivery_man',
                 orderAttributes: [
                     'order_status' => 'confirmed',
                     'customer_id' => $order['customer_id'],
@@ -161,7 +159,7 @@ class OrderExchangeService
                 'refund_amount' => $amounts['refund'],
                 'return_status' => WarehouseDispatchStatus::ReturnPending,
                 'warehouse_quantities' => $this->getWarehouseQuantities(returnedQuantities: $returnedQuantities),
-                'created_by' => $adminId,
+                'created_by' => $staff['id'],
             ]);
             $exchange->items()->createMany($returnedItems->map(fn (array $item) => [
                 'order_detail_id' => $item['id'],

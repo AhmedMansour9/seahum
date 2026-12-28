@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property WarehouseDispatchStatus $return_status
  * @property array<int, float> $warehouse_quantities Product id => quantity the items given back put into the warehouse.
  * @property array<int, float>|null $returned_quantities Product id => quantity staff confirmed.
- * @property int|null $created_by
+ * @property int|null $created_by The staff account of the delivery app that made the exchange.
  * @property int|null $resolved_by
  * @property Carbon|null $resolved_at
  * @property Carbon|null $created_at

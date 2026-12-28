@@ -29,6 +29,7 @@ class DeliveryAppStaffService
         private readonly OrderContactService              $orderContactService,
         private readonly OrderDeliveryPeriodService       $orderDeliveryPeriodService,
         private readonly CustomerOrderCountService        $customerOrderCountService,
+        private readonly OrderExchangeService             $orderExchangeService,
     )
     {
     }
@@ -370,6 +371,7 @@ class DeliveryAppStaffService
             'greater_cairo_areas' => config('order_regions.greater_cairo'),
             'discount_amount' => (float)$order['discount_amount'] + ($order['extra_discount_type'] === 'amount' ? (float)$order['extra_discount'] : 0),
             ...$this->getEditState(order: $order),
+            ...$this->orderExchangeService->getAppOrderExchangeData(order: $order),
             'whatsapp_message' => getOrderWhatsAppMessage(order: $order),
             'items' => $order->details->map(fn (OrderDetail $detail) => $this->formatOrderItem(detail: $detail))->values(),
             'lucky_wheel_gifts' => LuckyWheelWonGiftResource::collection($order->luckyWheelGifts)->resolve(),

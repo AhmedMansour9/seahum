@@ -1038,6 +1038,7 @@ class DeliveryAppStaffApiTest extends TestCase
             '2026_11_07_180000_add_order_source_to_orders_table.php',
             '2026_11_08_100000_add_app_role_to_delivery_men_table.php',
             '2026_11_28_065306_create_order_activity_logs_table.php',
+            '2026_12_24_100000_create_order_exchanges_tables.php',
         ] as $migration) {
             (require base_path('database/migrations/' . $migration))->up();
         }

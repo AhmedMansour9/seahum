@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Warehouse;
 
+use App\Enums\DeliveryManAppRole;
 use App\Enums\Warehouse\WarehouseDispatchStatus;
 use App\Http\Middleware\ActivationCheckMiddleware;
 use App\Models\Admin;
@@ -17,6 +18,7 @@ use App\Services\WarehouseProfitReportService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -28,6 +30,8 @@ class OrderExchangeTest extends TestCase
 {
     use InteractsWithWarehouse;
 
+    private const EXCHANGE_URL = '/api/v2/delivery-man/staff/exchange-order';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -35,6 +39,10 @@ class OrderExchangeTest extends TestCase
         $this->withoutMiddleware(ActivationCheckMiddleware::class);
         $this->createWarehouseTables();
         $this->addOrderCreationColumns();
+        if (!Schema::hasColumn('delivery_men', 'app_role')) {
+            Schema::table('delivery_men', fn (Blueprint $table) => $table->string('app_role')->default('delivery_man'));
+        }
+        (require base_path('database/migrations/2026_10_29_002728_create_delivery_man_devices_table.php'))->up();
         DB::table('business_settings')->insert(['type' => 'currency_model', 'value' => 'single_currency']);
     }
 
@@ -49,7 +57,7 @@ class OrderExchangeTest extends TestCase
 
         $exchange = OrderExchange::sole();
         $exchangeOrder = Order::findOrFail($exchange->exchange_order_id);
-        $response->assertRedirect(route('admin.orders.details', ['id' => $exchangeOrder->id]));
+        $response->assertOk()->assertJsonPath('order_id', $exchangeOrder->id);
         $this->assertSame('confirmed', $exchangeOrder->order_status);
         $this->assertSame(450.0, $exchangeOrder->order_amount);
         $this->assertSame('01000000000', $exchangeOrder->shipping_address_data->phone);
@@ -154,6 +162,38 @@ class OrderExchangeTest extends TestCase
         $this->assertSame(0, app(WarehouseOrderService::class)->countPendingReturns());
     }
 
+    public function test_only_admins_and_customer_service_exchange_orders(): void
+    {
+        $salmon = $this->createStoreProduct('Salmon', 300);
+        $order = $this->createDeliveredOrder(lines: [[$salmon, 1, 300]]);
+        $exchange = [$order, [$this->lineOf($order) => 1], [['id' => $salmon, 'quantity' => 1, 'price' => 300]], 300, 0];
+
+        $this->exchange(...[...$exchange, DeliveryManAppRole::DeliveryMan])->assertForbidden();
+        $this->exchange(...[...$exchange, DeliveryManAppRole::WarehouseSupervisor])->assertForbidden();
+        $this->assertSame(0, OrderExchange::count());
+
+        $this->exchange(...[...$exchange, DeliveryManAppRole::Admin])->assertOk();
+        $this->assertSame(1, OrderExchange::count());
+    }
+
+    public function test_the_app_gets_what_can_be_exchanged_and_the_exchanges_of_both_orders(): void
+    {
+        $salmon = $this->createStoreProduct('Salmon', 300);
+        $order = $this->createDeliveredOrder(lines: [[$salmon, 3, 300]]);
+        $service = app(OrderExchangeService::class);
+        $this->exchange(order: $order, returned: [$this->lineOf($order) => 1], products: [['id' => $salmon, 'quantity' => 1, 'price' => 100]], credit: 300);
+        $exchangeOrder = Order::findOrFail(OrderExchange::sole()->exchange_order_id);
+
+        $oldOrderData = json_decode(json_encode($service->getAppOrderExchangeData(order: $order->fresh())), true);
+        $newOrderData = json_decode(json_encode($service->getAppOrderExchangeData(order: $exchangeOrder)), true);
+
+        $this->assertSame([['id' => $this->lineOf($order), 'quantity' => 2, 'unit_price' => 300]], $oldOrderData['exchangeable_items']);
+        $this->assertSame([], $newOrderData['exchangeable_items'], 'An order still on its way is edited, not exchanged.');
+        $this->assertSame($oldOrderData['exchanges'], $newOrderData['exchanges']);
+        $this->assertSame(['order_id' => $order->id, 'exchange_order_id' => $exchangeOrder->id, 'exchange_order_status' => 'confirmed', 'refund_amount' => 200, 'return_status' => 'return_pending', 'items' => [['name' => 'Product', 'variant' => null, 'quantity' => 1]]], $newOrderData['exchanges'][0]);
+        $this->assertStringContainsString('1 × Product', $exchangeOrder->order_note, 'The delivery man reads what to take in the order note.');
+    }
+
     public function test_items_that_did_not_come_back_stay_out(): void
     {
         $salmon = $this->createStoreProduct('Salmon', 300);
@@ -174,14 +214,24 @@ class OrderExchangeTest extends TestCase
         return $this->actingAs($this->admin ??= $this->createAdmin(), 'admin');
     }
 
-    private function exchange(Order $order, array $returned, array $products, float $credit, float $shippingCost = 0): TestResponse
+    private function exchange(Order $order, array $returned, array $products, float $credit, float $shippingCost = 0, DeliveryManAppRole $role = DeliveryManAppRole::CustomerService): TestResponse
     {
-        return $this->actingAsAdmin()->post(route('admin.orders.exchange', ['id' => $order->id]), [
-            'returned' => $returned,
+        return $this->postJson(self::EXCHANGE_URL, [
+            'order_id' => $order->id,
+            'returned' => array_map(fn (int $lineId, int $quantity) => ['id' => $lineId, 'quantity' => $quantity], array_keys($returned), $returned),
             'products' => $products,
             'credit' => $credit,
             'shipping_cost' => $shippingCost,
-        ]);
+        ], $this->authHeader($role));
+    }
+
+    private function authHeader(DeliveryManAppRole $role): array
+    {
+        $accountId = DB::table('delivery_men')->insertGetId(['f_name' => 'Staff', 'app_role' => $role->value]);
+        $token = Str::random(50);
+        DB::table('delivery_man_devices')->insert(['delivery_man_id' => $accountId, 'auth_token' => $token]);
+
+        return ['Authorization' => 'Bearer ' . $token];
     }
 
     private function lineOf(Order $order): int
@@ -232,16 +282,15 @@ class OrderExchangeTest extends TestCase
             $table->unsignedBigInteger('seller_id')->default(1);
             $table->string('seller_is')->default('admin');
             $table->string('order_type')->default('default_type');
-            foreach (['order_source', 'customer_type', 'payment_method', 'coupon_code', 'shipping_responsibility', 'extra_discount_type', 'verification_code', 'shipping_address', 'governorate', 'area'] as $column) {
+            foreach (['customer_type', 'payment_method', 'coupon_code', 'shipping_responsibility', 'extra_discount_type', 'verification_code', 'shipping_address', 'area'] as $column) {
                 $table->string($column)->nullable();
             }
-            foreach (['refer_and_earn_discount', 'admin_commission', 'total_tax_amount', 'order_amount', 'init_order_amount', 'shipping_cost'] as $column) {
+            foreach (['refer_and_earn_discount', 'admin_commission', 'total_tax_amount', 'init_order_amount'] as $column) {
                 $table->decimal($column, 12, 2)->default(0);
             }
             $table->boolean('is_guest')->default(0);
             $table->boolean('is_shipping_free')->default(0);
             $table->text('order_note')->nullable();
-            $table->date('scheduled_for')->nullable();
             $table->text('shipping_address_data')->nullable();
         });
         Schema::table('order_details', function (Blueprint $table) {

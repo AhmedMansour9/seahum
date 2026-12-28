@@ -25,7 +25,6 @@ use App\Http\Controllers\Admin\Notification\NotificationController;
 use App\Http\Controllers\Admin\Notification\PushNotificationSettingsController;
 use App\Http\Controllers\Admin\Order\OrderController;
 use App\Http\Controllers\Admin\Order\OrderEditController;
-use App\Http\Controllers\Admin\Order\OrderExchangeController;
 use App\Http\Controllers\Admin\Order\EasyOrdersOrderController;
 use App\Http\Controllers\Admin\Order\RefundController;
 use App\Http\Controllers\Admin\OrderReportController;
@@ -297,8 +296,6 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::post('edit-order-product-remove', 'removeEditOrderProduct')->name('edit-order-product-remove');
             Route::post('edit-order-generate', 'generateEditOrderByProductList')->name('edit-order-generate');
         });
-
-        Route::post('exchange/{id}', [OrderExchangeController::class, 'add'])->name('exchange');
     });
 
     // Attribute

@@ -88,6 +88,7 @@ class DeliveryAppStaffOrderEditService
     public function searchProducts(?string $search): Collection
     {
         $products = $this->getInHouseProductsQuery()
+            ->with(['clearanceSale' => fn ($query) => $query->active()])
             ->when(!empty($search), function ($query) use ($search) {
                 $query->where(function ($query) use ($search) {
                     $query->where('name', 'like', "%{$search}%")
@@ -112,16 +113,26 @@ class DeliveryAppStaffOrderEditService
                 'name' => $localizedNames[$product['id']] ?? $product->getRawOriginal('name'),
                 'thumbnail_full_url' => $product['thumbnail_full_url'],
                 'unit_price' => (float)$product['unit_price'],
+                'sale_price' => $this->getSalePrice(product: $product, price: (float)$product['unit_price']),
                 'current_stock' => (int)$product['current_stock'],
                 'minimum_order_qty' => (int)($product['minimum_order_qty'] ?? 1),
                 'variations' => $variations->map(fn (array $variation) => [
                     'type' => $variation['type'],
                     'price' => (float)($variation['price'] ?? 0),
+                    'sale_price' => $this->getSalePrice(product: $product, price: (float)($variation['price'] ?? 0)),
                     'qty' => (int)($variation['qty'] ?? 0),
                 ])->values(),
             ];
         });
 }
+
+    /**
+     * The price after the product's own offer, as customers see it.
+     */
+    private function getSalePrice(Product $product, float $price): float
+    {
+        return round(max($price - (float)getProductPriceByType(product: $product, type: 'discounted_amount', result: 'value', price: $price), 0), 2);
+    }
 
     /**
      * @return Builder<Product>

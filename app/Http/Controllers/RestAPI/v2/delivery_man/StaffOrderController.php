@@ -5,6 +5,7 @@ namespace App\Http\Controllers\RestAPI\v2\delivery_man;
 use App\Enums\DeliveryManAppRole;
 use App\Enums\OrderSource;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StaffOrderExchangeRequest;
 use App\Models\DeliveryMan;
 use App\Models\Order;
 use App\Services\DeliveryAppOrderStatusService;
@@ -17,6 +18,7 @@ use App\Services\EasyOrdersOrderEditService;
 use App\Services\EasyOrdersWebhookService;
 use App\Services\OrderContactService;
 use App\Services\OrderDeliveryPeriodService;
+use App\Services\OrderExchangeService;
 use App\Services\OrderInvoicePdfService;
 use App\Services\OrderPaymentProofService;
 use App\Services\OrderStatusUpdateService;
@@ -496,6 +498,20 @@ class StaffOrderController extends Controller
     /**
      * @param  array{status: bool, message: string}  $result
      */
+    /**
+     * Items of a delivered order for other products: a new order asks the customer for the difference only.
+     */
+    public function exchangeOrder(StaffOrderExchangeRequest $request, OrderExchangeService $orderExchangeService): JsonResponse
+    {
+        $result = $orderExchangeService->createExchange(
+            orderId: (int) $request['order_id'],
+            data: $request->getExchangeData(),
+            staff: $request['delivery_man'],
+        );
+
+        return $this->orderEditResponse(result: $result);
+    }
+
     private function orderEditResponse(array $result): JsonResponse
     {
         if (! $result['status']) {
