@@ -52,6 +52,23 @@ trait OrderEditManager
         return max(0, min((float)$order['extra_discount'], $productsAmount));
     }
 
+    /**
+     * The coupon the order was placed with. The customer keeps it on product edits, so it does not matter that it
+     * expired or was turned off since.
+     */
+    public static function getOrderCoupon(object|array $order): ?Coupon
+    {
+        if (empty($order['coupon_code'])) {
+            return null;
+        }
+
+        return Coupon::with('seller')
+            ->when($order['seller_is'] == 'admin', fn ($query) => $query->whereNull('seller_id'))
+            ->when($order['seller_is'] == 'seller', fn ($query) => $query->where('seller_id', $order['seller_id']))
+            ->where('code', $order['coupon_code'])
+            ->first();
+    }
+
     public static function calculateTotalCouponAmount(object|array $order = [], object|array $editedOrder = [], object|array|null $coupon = null): array
     {
         $onlyProductTotalAmount = 0;
@@ -59,13 +76,15 @@ trait OrderEditManager
             $onlyProductTotalAmount += ($editedItem['price'] - $editedItem['discount']) * $editedItem['qty'];
         }
 
-        if (!$coupon || $order['is_guest']) {
+        if (!$coupon) {
+            $isCouponDeleted = !empty($order['coupon_code']) && $order['discount_amount'] > 0;
+
             return [
-                'status' => false,
-                'discount' => 0,
+                'status' => $isCouponDeleted,
+                'discount' => $isCouponDeleted ? min((float)$order['discount_amount'], $onlyProductTotalAmount) : 0,
                 'coupon_type' => null,
-                'coupon_code' => null,
-                'coupon_bearer' => null,
+                'coupon_code' => $isCouponDeleted ? $order['coupon_code'] : null,
+                'coupon_bearer' => $isCouponDeleted ? $order['coupon_discount_bearer'] : null,
                 'total_cart_amount' => $onlyProductTotalAmount,
             ];
         }
@@ -344,17 +363,7 @@ trait OrderEditManager
             }
         }
 
-        $coupon = Coupon::active()->with('seller')
-            ->whereIn('customer_id', [$order?->customer_id, '0'])
-            ->whereDate('start_date', '<=', date('Y-m-d'))
-            ->whereDate('expire_date', '>=', date('Y-m-d'))
-            ->when($order?->seller_is == 'admin', function ($query) use ($order) {
-                return $query->whereNull('seller_id');
-            })
-            ->when($order?->seller_is == 'seller', function ($query) use ($order) {
-                return $query->where('seller_id', $order?->seller_id);
-            })
-            ->where('code', $order?->coupon_code)->first();
+        $coupon = self::getOrderCoupon(order: $order);
 
         $shippingCost = self::getEditOrderTotalShippingCost(order: $order, editedOrder: $editedOrder);
         $couponSummary = self::calculateTotalCouponAmount(order: $order, editedOrder: $editedOrder, coupon: $coupon);
