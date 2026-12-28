@@ -222,6 +222,29 @@ class ScheduledOrdersTest extends TestCase
         $this->assertSame([], $service->getStatusCounts(filters: ['search' => ''])->all());
     }
 
+    public function test_packing_list_is_split_between_the_cairo_and_alexandria_warehouses(): void
+    {
+        Schema::create('order_details', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('order_id');
+            $table->unsignedBigInteger('seller_id')->nullable();
+        });
+        $cairo = DB::table('orders')->insertGetId(['governorate' => 'القاهرة', 'order_status' => 'processing']);
+        $withoutGovernorate = DB::table('orders')->insertGetId(['governorate' => null, 'order_status' => 'processing']);
+        $aswan = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'order_status' => 'processing']);
+        $alexandria = DB::table('orders')->insertGetId(['governorate' => 'الإسكندرية', 'order_status' => 'processing']);
+        DB::table('orders')->insert(['governorate' => 'الإسكندرية', 'order_status' => 'confirmed']);
+
+        $service = app(DeliveryAppStaffService::class);
+        $getIds = fn (array $filters): array => $service->getOrders(filters: ['status' => 'processing', ...$filters], limit: 20, offset: 1)->getCollection()->pluck('id')->sort()->values()->all();
+
+        $this->assertSame([$cairo, $withoutGovernorate, $aswan], $getIds(['packing_warehouse' => 'cairo']));
+        $this->assertSame([$alexandria], $getIds(['packing_warehouse' => 'alexandria']));
+        $this->assertSame([$cairo, $withoutGovernorate], $getIds([]));
+        $this->assertSame(['cairo' => 3, 'alexandria' => 1], $service->getPackingWarehouseCounts(filters: ['status' => 'processing', 'packing_warehouse' => 'alexandria']));
+        $this->assertSame([], $service->getPackingWarehouseCounts(filters: ['status' => 'confirmed']));
+    }
+
     public function test_staff_service_assigns_and_clears_governorate_but_ignores_pos_orders(): void
     {
         $orderId = $this->createOrder(status: 'pending', scheduledFor: null);

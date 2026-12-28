@@ -53,7 +53,7 @@ class DeliveryAppStaffService
     /**
      * The postponed and governorates counters cover every date, so staff never lose sight of the orders still waiting.
      */
-    private const ALL_DATES_COUNTER_IGNORED_FILTERS = ['status', 'postponed', 'governorates', 'governorate', 'area', 'date_type', 'date_from', 'date_to'];
+    private const ALL_DATES_COUNTER_IGNORED_FILTERS = ['status', 'postponed', 'governorates', 'governorate', 'area', 'packing_warehouse', 'date_type', 'date_from', 'date_to'];
 
     /**
      * @param array{status?: string|null, search?: string|null, order_source?: string|null, date_type?: string|null, delivery_man_id?: string|int|null, date_from?: string|null, date_to?: string|null} $filters
@@ -116,6 +116,7 @@ class DeliveryAppStaffService
      */
     public function getRegionCounts(array $filters): array
     {
+        $filters = Arr::except($filters, ['packing_warehouse']);
         $isGreaterCairoSelected = in_array($filters['governorate'] ?? null, Order::getGreaterCairoGovernorates(), true);
 
         return [
@@ -123,6 +124,26 @@ class DeliveryAppStaffService
             'areas' => $isGreaterCairoSelected ? $this->countOrdersBy(column: 'area', filters: Arr::except($filters, ['area'])) : collect(),
             'greater_cairo' => Order::getGreaterCairoGovernorates(),
         ];
+    }
+
+    /**
+     * Orders to pack in each warehouse for the same search and dates, governorate orders included;
+     * empty unless the packing list is open.
+     *
+     * @param array<string, mixed> $filters
+     * @return array<string, int>
+     */
+    public function getPackingWarehouseCounts(array $filters): array
+    {
+        if (($filters['status'] ?? null) !== 'processing') {
+            return [];
+        }
+
+        $orderFilters = Arr::except($filters, ['postponed', 'governorates', 'governorate', 'area']);
+
+        return collect(config('order_regions.packing_warehouses'))
+            ->map(fn (array $governorates, string $packingWarehouse): int => $this->getOrdersQuery(filters: [...$orderFilters, 'packing_warehouse' => $packingWarehouse])->count())
+            ->all();
     }
 
     /**
@@ -207,7 +228,8 @@ class DeliveryAppStaffService
             ->when(!empty($filters['postponed']), fn ($query) => $query->postponed())
             ->when(!empty($filters['governorates']), fn ($query) => $query->governorate()->whereIn('order_status', self::OPEN_ORDER_STATUSES))
             ->when(empty($filters['postponed']) && empty($filters['delivery_man_id']), fn ($query) => $query->withoutPostponed())
-            ->when(empty($filters['governorates']) && empty($filters['postponed']) && empty($filters['delivery_man_id']) && empty($filters['search']), fn ($query) => $query->withoutOpenGovernorateOrders())
+            ->when(empty($filters['governorates']) && empty($filters['postponed']) && empty($filters['delivery_man_id']) && empty($filters['search']) && empty($filters['packing_warehouse']), fn ($query) => $query->withoutOpenGovernorateOrders())
+            ->when(!empty($filters['packing_warehouse']), fn ($query) => $query->packedIn($filters['packing_warehouse']))
             ->when(!empty($filters['governorate']), fn ($query) => $this->whereColumnOrNone(query: $query, column: 'governorate', value: $filters['governorate']))
             ->when(!empty($filters['area']), fn ($query) => $this->whereColumnOrNone(query: $query, column: 'area', value: $filters['area']))
             ->when(!empty($filters['delivery_period']), fn ($query) => $query->inDeliveryPeriod($filters['delivery_period'])->whereIn('order_status', self::OPEN_ORDER_STATUSES))

@@ -15,6 +15,15 @@ return [
         'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'الوادي الجديد', 'مطروح',
     ],
 
+    /*
+    | Warehouses orders are packed in, each with the governorates it serves. The first one, with none listed,
+    | packs every other order, those with no governorate yet included.
+    */
+    'packing_warehouses' => [
+        'cairo' => [],
+        'alexandria' => ['الإسكندرية'],
+    ],
+
     // Areas of Greater Cairo, including the nearby cities delivered with it.
     'greater_cairo' => [
         'القاهرة' => [

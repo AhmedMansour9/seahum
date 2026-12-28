@@ -417,6 +417,23 @@ class Order extends Model
             ->orWhereIn('governorate', self::getGreaterCairoGovernorates()));
     }
 
+    /**
+     * Orders packed in one of the warehouses of config order_regions.packing_warehouses.
+     *
+     * @param Builder<Order> $query
+     * @return Builder<Order>
+     */
+    public function scopePackedIn(Builder $query, string $packingWarehouse): Builder
+    {
+        $warehouseGovernorates = config('order_regions.packing_warehouses');
+        $governorates = $warehouseGovernorates[$packingWarehouse] ?? [];
+
+        return $governorates
+            ? $query->whereIn('governorate', $governorates)
+            : $query->where(fn (Builder $query) => $query->whereNull('governorate')
+                ->orWhereNotIn('governorate', array_merge(...array_values($warehouseGovernorates))));
+    }
+
     /* order_status_history -> orderStatusHistory */
     public function orderStatusHistory(): HasMany
     {

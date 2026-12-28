@@ -83,6 +83,7 @@ class StaffOrderController extends Controller
             'governorates' => 'nullable|boolean',
             'governorate' => 'nullable|string|max:100',
             'area' => 'nullable|string|max:100',
+            'packing_warehouse' => ['nullable', Rule::in(array_keys(config('order_regions.packing_warehouses')))],
             'delivery_period' => OrderDeliveryPeriodService::VALIDATION_RULE,
             'delivery_man_id' => 'nullable|integer',
             'date_from' => 'nullable|date_format:Y-m-d',
@@ -97,7 +98,7 @@ class StaffOrderController extends Controller
 
         $limit = (int) ($request['limit'] ?? 20);
         $offset = (int) ($request['offset'] ?? 1);
-        $filters = $request->only(['status', 'search', 'order_source', 'date_type', 'delivery_man_id', 'date_from', 'date_to', 'postponed', 'governorates', 'governorate', 'area', 'delivery_period']);
+        $filters = $request->only(['status', 'search', 'order_source', 'date_type', 'delivery_man_id', 'date_from', 'date_to', 'postponed', 'governorates', 'governorate', 'area', 'packing_warehouse', 'delivery_period']);
         $orders = $this->deliveryAppStaffService->getOrders(filters: $filters, limit: $limit, offset: $offset);
 
         return response()->json([
@@ -108,6 +109,7 @@ class StaffOrderController extends Controller
             'postponed_count' => $this->deliveryAppStaffService->getPostponedCount(filters: $filters),
             'governorates_count' => $this->deliveryAppStaffService->getGovernoratesCount(filters: $filters),
             'region_counts' => $this->deliveryAppStaffService->getRegionCounts(filters: $filters),
+            'packing_warehouse_counts' => (object) $this->deliveryAppStaffService->getPackingWarehouseCounts(filters: $filters),
             'delivery_period_counts' => $this->deliveryAppStaffService->getDeliveryPeriodCounts(filters: $filters),
             'orders' => $this->deliveryAppStaffService->formatOrderList(orders: $orders->getCollection()),
         ]);
