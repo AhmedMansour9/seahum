@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\AdsBalanceLevel;
 use App\Exceptions\MetaAdsException;
 use App\Models\AdsBalanceMonitor;
 use Closure;
@@ -59,7 +58,7 @@ class AdsBalanceService
                 'recorded_balance' => $balance,
                 'recorded_spent' => $funds['amount_spent'],
                 'recorded_at' => now(),
-                'alert_level' => AdsBalanceLevel::Normal,
+                'alert_level' => 0,
             ]);
 
             return $this->applyFunds(monitor: $monitor, funds: $funds);
@@ -68,14 +67,15 @@ class AdsBalanceService
 
     /**
      * The next check alerts again if the balance is already under the new thresholds.
+     *
+     * @param array<int, float> $alertThresholds
      */
-    public function updateSettings(float $warningThreshold, float $urgentThreshold, bool $usesMetaBalance): void
+    public function updateSettings(array $alertThresholds, bool $usesMetaBalance): void
     {
         $this->withLock(fn (): bool => AdsBalanceMonitor::current()->update([
-            'warning_threshold' => $warningThreshold,
-            'urgent_threshold' => $urgentThreshold,
+            'alert_thresholds' => collect($alertThresholds)->sortDesc()->values()->all(),
             'uses_meta_balance' => $usesMetaBalance,
-            'alert_level' => AdsBalanceLevel::Normal,
+            'alert_level' => 0,
         ]));
     }
 
@@ -100,8 +100,8 @@ class AdsBalanceService
             'failure_notified_at' => null,
         ])->save();
 
-        $level = $monitor->getCurrentLevel();
-        $isNewAlert = $level->value > $monitor->alert_level->value;
+        $level = $monitor->getReachedThresholdsCount();
+        $isNewAlert = $level > $monitor->alert_level;
         if (!$isNewAlert || $this->staffNotificationService->notifyLowAdsBalance(monitor: $monitor) > 0) {
             $monitor->update(['alert_level' => $level]);
         }

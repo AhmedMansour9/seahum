@@ -204,6 +204,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
 
                 Route::controller(AdsBalanceController::class)->prefix('ads-balance')->middleware('delivery_man_role:admin')->group(function () {
                     Route::get('/', 'getBalance');
+                    Route::get('statistics', 'getStatistics');
                     Route::post('check', 'check');
                     Route::post('record', 'record');
                     Route::post('test', 'sendTestNotification');

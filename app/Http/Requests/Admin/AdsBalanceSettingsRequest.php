@@ -5,8 +5,7 @@ namespace App\Http\Requests\Admin;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * @property string $warning_threshold
- * @property string $urgent_threshold
+ * @property array<int, string> $alert_thresholds
  * @property int|null $uses_meta_balance
  */
 class AdsBalanceSettingsRequest extends FormRequest
@@ -19,8 +18,8 @@ class AdsBalanceSettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'warning_threshold' => 'required|numeric|min:1|max:99999999',
-            'urgent_threshold' => 'required|numeric|min:0|lt:warning_threshold',
+            'alert_thresholds' => 'required|array|list|size:4',
+            'alert_thresholds.*' => 'required|numeric|min:0|max:99999999|distinct',
             'uses_meta_balance' => 'nullable|boolean',
         ];
     }
@@ -28,7 +27,7 @@ class AdsBalanceSettingsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'urgent_threshold.lt' => translate('the_urgent_alert_must_be_lower_than_the_first_alert'),
+            'alert_thresholds.*.distinct' => translate('each_alert_must_have_a_different_balance'),
         ];
     }
 }

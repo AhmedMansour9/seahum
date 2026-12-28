@@ -42,20 +42,44 @@ class AdsBalanceTest extends TestCase
         $this->createAccount(role: DeliveryManAppRole::Admin);
         $this->recordBalance(balance: 1000);
 
-        $this->checkAfterSpending(total: 5499);
+        $this->checkAfterSpending(total: 5699);
         $this->assertSame([], $this->pushedTitles());
 
-        $this->checkAfterSpending(total: 5500);
-        $this->checkAfterSpending(total: 5600);
-        $this->assertSame(['رصيد الإعلانات قرب يخلص: فاضل 500 ج.م'], $this->pushedTitles());
+        foreach ([5700, 5750, 5800, 5900, 5950, 5999.5, 6500] as $total) {
+            $this->checkAfterSpending(total: $total);
+        }
 
-        $this->checkAfterSpending(total: 5800);
-        $this->checkAfterSpending(total: 6500);
         $this->assertSame([
-            'رصيد الإعلانات قرب يخلص: فاضل 500 ج.م',
+            'رصيد الإعلانات قرب يخلص: فاضل 300 ج.م',
             'اشحن رصيد الإعلانات دلوقتي: فاضل 200 ج.م',
+            'اشحن رصيد الإعلانات دلوقتي: فاضل 100 ج.م',
+            'رصيد الإعلانات خلص',
         ], $this->pushedTitles());
         $this->assertSame(0.0, AdsBalanceMonitor::sole()->getRemainingBalance());
+    }
+
+    public function test_a_drop_past_several_alerts_at_once_is_pushed_once(): void
+    {
+        $this->createAccount(role: DeliveryManAppRole::Admin);
+        $this->recordBalance(balance: 1000);
+        $this->checkAfterSpending(total: 5950);
+
+        $this->assertSame(['اشحن رصيد الإعلانات دلوقتي: فاضل 50 ج.م'], $this->pushedTitles());
+    }
+
+    public function test_a_top_up_read_from_meta_restarts_the_alerts(): void
+    {
+        $this->createAccount(role: DeliveryManAppRole::Admin);
+        foreach (['250.00', '-3.00', '900.00', '250.00'] as $balance) {
+            $this->fundingText = "Available balance (E£$balance EGP)";
+            $this->artisan('ads:check-balance')->assertSuccessful();
+        }
+
+        $this->assertSame([
+            'رصيد الإعلانات قرب يخلص: فاضل 250 ج.م',
+            'رصيد الإعلانات خلص',
+            'رصيد الإعلانات قرب يخلص: فاضل 250 ج.م',
+        ], $this->pushedTitles());
     }
 
     public function test_recording_a_top_up_restarts_the_count_and_the_alerts(): void
@@ -66,7 +90,7 @@ class AdsBalanceTest extends TestCase
 
         $this->recordBalance(balance: 1100);
         $this->assertSame(1100.0, AdsBalanceMonitor::sole()->getRemainingBalance());
-        $this->checkAfterSpending(total: 6500);
+        $this->checkAfterSpending(total: 6750);
 
         $this->assertCount(2, $this->pushedTitles());
     }
@@ -89,11 +113,11 @@ class AdsBalanceTest extends TestCase
         $this->createAccount(role: DeliveryManAppRole::Admin);
         $this->recordBalance(balance: 1000);
         $this->isPushAccepted = false;
-        $this->checkAfterSpending(total: 5600);
+        $this->checkAfterSpending(total: 5750);
 
         $this->isPushAccepted = true;
-        $this->checkAfterSpending(total: 5600);
-        $this->checkAfterSpending(total: 5600);
+        $this->checkAfterSpending(total: 5750);
+        $this->checkAfterSpending(total: 5750);
 
         $this->assertCount(2, $this->pushedTitles());
     }
@@ -105,10 +129,10 @@ class AdsBalanceTest extends TestCase
         $this->artisan('ads:check-balance')->assertSuccessful();
         $this->assertSame(1234.5, AdsBalanceMonitor::sole()->getRemainingBalance());
 
-        $this->fundingText = 'Available balance (E£450.00 EGP)';
+        $this->fundingText = 'Available balance (E£250.00 EGP)';
         $this->artisan('ads:check-balance')->assertSuccessful();
 
-        $this->assertSame(['رصيد الإعلانات قرب يخلص: فاضل 450 ج.م'], $this->pushedTitles());
+        $this->assertSame(['رصيد الإعلانات قرب يخلص: فاضل 250 ج.م'], $this->pushedTitles());
     }
 
     public function test_a_card_number_is_not_taken_for_a_balance(): void
@@ -171,12 +195,12 @@ class AdsBalanceTest extends TestCase
 
         $this->actingAs($admin, 'admin')->post(route('admin.ads-balance.record'), ['balance' => '1500.50'])
             ->assertRedirect(route('admin.ads-balance.index'));
-        $this->actingAs($admin, 'admin')->post(route('admin.ads-balance.settings'), ['warning_threshold' => 700, 'urgent_threshold' => 300])
+        $this->actingAs($admin, 'admin')->post(route('admin.ads-balance.settings'), ['alert_thresholds' => [100, 700, 0, 300]])
             ->assertRedirect(route('admin.ads-balance.index'));
 
         $monitor = AdsBalanceMonitor::sole();
         $this->assertSame([1500.5, 5000.0], [$monitor->recorded_balance, $monitor->recorded_spent]);
-        $this->assertSame([700.0, 300.0, false], [$monitor->warning_threshold, $monitor->urgent_threshold, $monitor->uses_meta_balance]);
+        $this->assertEquals([[700, 300, 100, 0], false], [$monitor->alert_thresholds, $monitor->uses_meta_balance]);
     }
 
     public function test_the_balance_is_not_recorded_when_meta_does_not_answer(): void
@@ -191,8 +215,8 @@ class AdsBalanceTest extends TestCase
 
     #[TestWith(['record', ['balance' => 0], 'balance'])]
     #[TestWith(['record', ['balance' => 'abc'], 'balance'])]
-    #[TestWith(['settings', ['warning_threshold' => 200, 'urgent_threshold' => 500], 'urgent_threshold'])]
-    #[TestWith(['settings', ['urgent_threshold' => 100], 'warning_threshold'])]
+    #[TestWith(['settings', ['alert_thresholds' => [300, 200, 200, 0]], 'alert_thresholds.1'])]
+    #[TestWith(['settings', ['alert_thresholds' => [300, 200]], 'alert_thresholds'])]
     public function test_invalid_input_is_rejected(string $action, array $payload, string $invalidField): void
     {
         $this->actingAs($this->createAdmin(), 'admin')
@@ -217,7 +241,8 @@ class AdsBalanceTest extends TestCase
 
         $this->getJson(self::APP_ENDPOINT, $headers)->assertOk()
             ->assertJsonPath('is_connected', true)
-            ->assertJsonPath('remaining', null);
+            ->assertJsonPath('remaining', null)
+            ->assertJsonPath('alert_thresholds', [300, 200, 100, 0]);
         $this->postJson(self::APP_ENDPOINT . '/record', ['balance' => 1000], $headers)->assertOk()
             ->assertJsonPath('remaining', 1000)
             ->assertJsonPath('level', 'normal');
@@ -385,5 +410,6 @@ class AdsBalanceTest extends TestCase
             $table->timestamps();
         });
         (require base_path('database/migrations/2026_12_28_100000_create_ads_balance_monitors_table.php'))->up();
+        (require base_path('database/migrations/2026_12_29_100000_add_alert_thresholds_to_ads_balance_monitors_table.php'))->up();
     }
 }

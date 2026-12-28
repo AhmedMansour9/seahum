@@ -118,18 +118,15 @@
                         </div>
                         <form action="{{ route('admin.ads-balance.settings') }}" method="post" id="ads-balance-settings" class="row g-3">
                             @csrf
-                            <div class="col-md-6">
-                                <label class="form-label" for="ads-balance-warning">{{ translate('first_alert_when_the_balance_reaches') }} ({{ $currency }})</label>
-                                <input type="number" class="form-control" name="warning_threshold" id="ads-balance-warning"
-                                       min="1" step="0.01" required value="{{ old('warning_threshold', $monitor->warning_threshold) }}">
-                                @error('warning_threshold')<div class="text-danger fs-12 mt-1">{{ $message }}</div>@enderror
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label" for="ads-balance-urgent">{{ translate('urgent_alert_when_the_balance_reaches') }} ({{ $currency }})</label>
-                                <input type="number" class="form-control" name="urgent_threshold" id="ads-balance-urgent"
-                                       min="0" step="0.01" required value="{{ old('urgent_threshold', $monitor->urgent_threshold) }}">
-                                @error('urgent_threshold')<div class="text-danger fs-12 mt-1">{{ $message }}</div>@enderror
-                            </div>
+                            <div class="col-12">{{ translate('alert_me_when_the_balance_reaches') }} ({{ $currency }})</div>
+                            @foreach($monitor->alert_thresholds as $index => $threshold)
+                                <div class="col-6 col-md-3">
+                                    <input type="number" class="form-control" name="alert_thresholds[]"
+                                           aria-label="{{ translate('alert_me_when_the_balance_reaches') }} {{ $index + 1 }}"
+                                           min="0" step="0.01" required value="{{ old('alert_thresholds.' . $index, $threshold) }}">
+                                    @error('alert_thresholds.' . $index)<div class="text-danger fs-12 mt-1">{{ $message }}</div>@enderror
+                                </div>
+                            @endforeach
                             <div class="col-12">
                                 <label class="d-flex gap-2 align-items-center" for="ads-balance-uses-meta">
                                     <input class="form-check-input flex-shrink-0 m-0" type="checkbox" name="uses_meta_balance" value="1"

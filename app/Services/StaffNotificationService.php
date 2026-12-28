@@ -322,12 +322,17 @@ class StaffNotificationService
     {
         $currency = $monitor->currency === 'EGP' ? config('order_whatsapp.currency_label') : $monitor->currency;
         $remaining = number_format($monitor->getRemainingBalance()) . ' ' . $currency;
-        $isUrgent = $monitor->getCurrentLevel() === AdsBalanceLevel::Urgent;
+        $isEmpty = floor($monitor->getRemainingBalance()) <= 0;
         $hoursLeft = $monitor->getHoursLeft();
 
         return $this->pushAdsBalanceToAdmins(
-            title: ($isUrgent ? 'اشحن رصيد الإعلانات دلوقتي: فاضل ' : 'رصيد الإعلانات قرب يخلص: فاضل ') . $remaining,
+            title: match (true) {
+                $isEmpty => 'رصيد الإعلانات خلص',
+                $monitor->getCurrentLevel() === AdsBalanceLevel::Urgent => 'اشحن رصيد الإعلانات دلوقتي: فاضل ' . $remaining,
+                default => 'رصيد الإعلانات قرب يخلص: فاضل ' . $remaining,
+            },
             description: match (true) {
+                $isEmpty => 'اشحن دلوقتي عشان الإعلانات ترجع تشتغل',
                 $hoursLeft === null => 'اشحن قبل ما الإعلانات تقف',
                 $hoursLeft < 1 => 'يكفي حوالي ' . max(1, (int)round($hoursLeft * 60)) . ' دقيقة بسرعة الصرف الحالية',
                 default => 'يكفي حوالي ' . number_format($hoursLeft, 1) . ' ساعة بسرعة الصرف الحالية',

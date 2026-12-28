@@ -44,7 +44,7 @@ class DeliveryAppStaffService
     /**
      * An order's total with shipping, which EasyOrders orders keep outside order_amount; binds the EasyOrders source.
      */
-    private const ORDER_TOTAL_EXPRESSION = 'order_amount + (case when order_source = ? then shipping_cost else 0 end)';
+    public const ORDER_TOTAL_EXPRESSION = 'order_amount + (case when order_source = ? then shipping_cost else 0 end)';
 
     /**
      * Regions started being set on this day; older orders with no region are not counted or listed as needing one.

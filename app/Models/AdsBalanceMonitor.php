@@ -18,9 +18,8 @@ use Illuminate\Support\Carbon;
  * @property bool $uses_meta_balance
  * @property string|null $currency
  * @property array<int, array{0: int, 1: float}>|null $spend_samples Unix time and lifetime spend of the recent checks.
- * @property float $warning_threshold
- * @property float $urgent_threshold
- * @property AdsBalanceLevel $alert_level Highest level already pushed for the current balance.
+ * @property array<int, float> $alert_thresholds Balances that push an alert, highest first.
+ * @property int $alert_level How many of the thresholds were already pushed for the current balance.
  * @property Carbon|null $checked_at
  * @property int $consecutive_failures
  * @property string|null $last_error
@@ -29,6 +28,10 @@ use Illuminate\Support\Carbon;
 class AdsBalanceMonitor extends Model
 {
     private const MINIMUM_RATE_WINDOW_IN_SECONDS = 900;
+
+    protected $attributes = [
+        'alert_thresholds' => '[300,200,100,0]',
+    ];
 
     protected $fillable = [
         'recorded_balance',
@@ -39,8 +42,7 @@ class AdsBalanceMonitor extends Model
         'uses_meta_balance',
         'currency',
         'spend_samples',
-        'warning_threshold',
-        'urgent_threshold',
+        'alert_thresholds',
         'alert_level',
         'checked_at',
         'consecutive_failures',
@@ -56,9 +58,8 @@ class AdsBalanceMonitor extends Model
         'meta_balance' => 'float',
         'uses_meta_balance' => 'boolean',
         'spend_samples' => 'array',
-        'warning_threshold' => 'float',
-        'urgent_threshold' => 'float',
-        'alert_level' => AdsBalanceLevel::class,
+        'alert_thresholds' => 'array',
+        'alert_level' => 'integer',
         'checked_at' => 'datetime',
         'consecutive_failures' => 'integer',
         'failure_notified_at' => 'datetime',
@@ -77,7 +78,7 @@ class AdsBalanceMonitor extends Model
     public function getRemainingBalance(): ?float
     {
         if ($this->isReadFromMeta()) {
-            return $this->meta_balance;
+            return max(0, $this->meta_balance);
         }
         if ($this->recorded_balance === null) {
             return null;
@@ -106,15 +107,25 @@ class AdsBalanceMonitor extends Model
         return $remainingBalance / (($lastSpent - $firstSpent) / (($lastTime - $firstTime) / 3600));
     }
 
-    public function getCurrentLevel(): AdsBalanceLevel
+    /**
+     * How many alert thresholds the balance reached; the piasters are ignored, as the ads stop before the very last one.
+     */
+    public function getReachedThresholdsCount(): int
     {
         $remainingBalance = $this->getRemainingBalance();
+        if ($remainingBalance === null) {
+            return 0;
+        }
 
-        return match (true) {
-            $remainingBalance === null => AdsBalanceLevel::Normal,
-            $remainingBalance <= $this->urgent_threshold => AdsBalanceLevel::Urgent,
-            $remainingBalance <= $this->warning_threshold => AdsBalanceLevel::Warning,
-            default => AdsBalanceLevel::Normal,
+        return count(array_filter($this->alert_thresholds, fn (int|float $threshold): bool => floor($remainingBalance) <= $threshold));
+    }
+
+    public function getCurrentLevel(): AdsBalanceLevel
+    {
+        return match ($this->getReachedThresholdsCount()) {
+            0 => AdsBalanceLevel::Normal,
+            1 => AdsBalanceLevel::Warning,
+            default => AdsBalanceLevel::Urgent,
         };
     }
 }

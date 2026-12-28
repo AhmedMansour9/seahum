@@ -3222,7 +3222,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"Some_products_are_no_longer_available" => "Some products are no longer available",
 	"You_cannot_select_delivery_type_as_the_order_only_contain_digital_product" => "You cannot select delivery type as the order only contain digital product",
 	"ads_balance" => "Ads balance",
-	"the_urgent_alert_must_be_lower_than_the_first_alert" => "The urgent alert must be lower than the first alert",
+	"each_alert_must_have_a_different_balance" => "Each alert must have a different balance",
 	"ads_balance_recorded_successfully" => "Balance recorded",
 	"the_balance_was_not_recorded" => "The balance was not recorded",
 	"ads_balance_alerts_updated_successfully" => "Alerts saved",
@@ -3250,8 +3250,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"phone_alerts" => "Phone alerts",
 	"sent_to_admin_accounts_of_the_delivery_app_only" => "Sent to admin accounts of the delivery app only",
 	"phones" => "Phones",
-	"first_alert_when_the_balance_reaches" => "First alert when the balance reaches",
-	"urgent_alert_when_the_balance_reaches" => "Urgent alert when the balance reaches",
+	"alert_me_when_the_balance_reaches" => "Alert me when the balance reaches",
 	"read_the_balance_from_meta_when_available" => "Read the balance from Meta when available",
 	"send_test_notification" => "Send test notification",
 ];

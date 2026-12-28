@@ -49,8 +49,7 @@ class AdsBalanceController extends BaseController
     public function updateSettings(AdsBalanceSettingsRequest $request): RedirectResponse
     {
         $this->adsBalanceService->updateSettings(
-            warningThreshold: (float)$request['warning_threshold'],
-            urgentThreshold: (float)$request['urgent_threshold'],
+            alertThresholds: array_map(floatval(...), $request['alert_thresholds']),
             usesMetaBalance: $request->boolean('uses_meta_balance'),
         );
         ToastMagic::success(translate('ads_balance_alerts_updated_successfully'));

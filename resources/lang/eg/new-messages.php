@@ -9942,7 +9942,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"the_customer_cannot_give_back_more_than_they_have" => "مينفعش يرجع أكتر من اللي معاه",
 	"the_credit_cannot_be_more_than_what_the_customer_paid_for_these_items" => "القيمة أكبر من اللي العميل دفعه في الأصناف دي",
 	"ads_balance" => "رصيد الإعلانات",
-	"the_urgent_alert_must_be_lower_than_the_first_alert" => "التنبيه العاجل لازم يكون أقل من التنبيه الأول",
+	"each_alert_must_have_a_different_balance" => "كل تنبيه لازم يكون عند رصيد مختلف",
 	"ads_balance_recorded_successfully" => "تم تسجيل الرصيد",
 	"the_balance_was_not_recorded" => "الرصيد ما اتسجلش",
 	"ads_balance_alerts_updated_successfully" => "تم حفظ التنبيهات",
@@ -9970,8 +9970,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"phone_alerts" => "تنبيهات الموبايل",
 	"sent_to_admin_accounts_of_the_delivery_app_only" => "بتوصل لحسابات الأدمن في تطبيق المندوبين بس",
 	"phones" => "الموبايلات",
-	"first_alert_when_the_balance_reaches" => "التنبيه الأول لما الرصيد يوصل",
-	"urgent_alert_when_the_balance_reaches" => "التنبيه العاجل لما الرصيد يوصل",
+	"alert_me_when_the_balance_reaches" => "نبّهني لما الرصيد يوصل",
 	"read_the_balance_from_meta_when_available" => "اقرا الرصيد من Meta لو متاح",
 	"send_test_notification" => "ابعت إشعار تجربة",
 ];

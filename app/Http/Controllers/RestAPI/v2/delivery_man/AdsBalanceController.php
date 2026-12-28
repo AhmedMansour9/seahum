@@ -6,20 +6,23 @@ use App\Exceptions\MetaAdsException;
 use App\Http\Controllers\Controller;
 use App\Models\AdsBalanceMonitor;
 use App\Services\AdsBalanceService;
+use App\Services\AdsStatisticsService;
 use App\Services\MetaAdsApiClient;
 use App\Services\StaffNotificationService;
 use App\Utils\Helpers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Admin screen of the delivery man app: what is left of the prepaid Meta ads balance.
+ * Admin screen of the delivery man app: what is left of the prepaid Meta ads balance and what the ads brought.
  */
 class AdsBalanceController extends Controller
 {
     public function __construct(
         private readonly AdsBalanceService        $adsBalanceService,
+        private readonly AdsStatisticsService     $adsStatisticsService,
         private readonly MetaAdsApiClient         $metaAdsApiClient,
         private readonly StaffNotificationService $staffNotificationService,
     )
@@ -29,6 +32,29 @@ class AdsBalanceController extends Controller
     public function getBalance(): JsonResponse
     {
         return $this->respondWithBalance(monitor: AdsBalanceMonitor::current());
+    }
+
+    public function getStatistics(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'date_from' => 'required|date_format:Y-m-d',
+            'date_to' => 'required|date_format:Y-m-d|after_or_equal:date_from',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
+        }
+        if (!$this->metaAdsApiClient->isConfigured()) {
+            return $this->respondWithError(message: translate('meta_ads_is_not_connected'));
+        }
+
+        try {
+            return response()->json($this->adsStatisticsService->getStatistics(
+                dateFrom: Carbon::parse($request['date_from']),
+                dateTo: Carbon::parse($request['date_to']),
+            ));
+        } catch (MetaAdsException $exception) {
+            return $this->respondWithError(message: $exception->getMessage());
+        }
     }
 
     public function check(): JsonResponse
@@ -77,8 +103,7 @@ class AdsBalanceController extends Controller
             'hours_left' => $monitor->getHoursLeft(),
             'level' => strtolower($monitor->getCurrentLevel()->name),
             'is_read_from_meta' => $monitor->isReadFromMeta(),
-            'warning_threshold' => $monitor->warning_threshold,
-            'urgent_threshold' => $monitor->urgent_threshold,
+            'alert_thresholds' => $monitor->alert_thresholds,
             'recorded_balance' => $monitor->recorded_balance,
             'recorded_at' => $monitor->recorded_at?->toIso8601ZuluString(),
             'checked_at' => $monitor->checked_at?->toIso8601ZuluString(),
