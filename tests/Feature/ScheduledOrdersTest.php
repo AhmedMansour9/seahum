@@ -201,6 +201,27 @@ class ScheduledOrdersTest extends TestCase
         $this->assertSame([], $service->getStatusCounts(filters: [])->all());
     }
 
+    public function test_searching_the_main_list_finds_confirmed_governorate_orders(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('phone')->nullable();
+        });
+        Schema::create('order_details', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('order_id');
+            $table->unsignedBigInteger('seller_id')->nullable();
+        });
+        $governorateOrder = DB::table('orders')->insertGetId(['governorate' => 'أسوان', 'order_status' => 'confirmed', 'shipping_address_data' => '{"phone":"01000000001"}']);
+        DB::table('orders')->insert(['governorate' => 'أسوان', 'order_status' => 'confirmed', 'shipping_address_data' => '{"phone":"01000000002"}']);
+
+        $service = app(DeliveryAppStaffService::class);
+
+        $this->assertSame([$governorateOrder], $service->getOrders(filters: ['search' => '01000000001'], limit: 20, offset: 1)->getCollection()->pluck('id')->all());
+        $this->assertSame(['confirmed' => 1], $service->getStatusCounts(filters: ['search' => '01000000001'])->all());
+        $this->assertSame([], $service->getStatusCounts(filters: ['search' => ''])->all());
+    }
+
     public function test_staff_service_assigns_and_clears_governorate_but_ignores_pos_orders(): void
     {
         $orderId = $this->createOrder(status: 'pending', scheduledFor: null);

@@ -207,7 +207,7 @@ class DeliveryAppStaffService
             ->when(!empty($filters['postponed']), fn ($query) => $query->postponed())
             ->when(!empty($filters['governorates']), fn ($query) => $query->governorate()->whereIn('order_status', self::OPEN_ORDER_STATUSES))
             ->when(empty($filters['postponed']) && empty($filters['delivery_man_id']), fn ($query) => $query->withoutPostponed())
-            ->when(empty($filters['governorates']) && empty($filters['postponed']) && empty($filters['delivery_man_id']), fn ($query) => $query->withoutOpenGovernorateOrders())
+            ->when(empty($filters['governorates']) && empty($filters['postponed']) && empty($filters['delivery_man_id']) && empty($filters['search']), fn ($query) => $query->withoutOpenGovernorateOrders())
             ->when(!empty($filters['governorate']), fn ($query) => $this->whereColumnOrNone(query: $query, column: 'governorate', value: $filters['governorate']))
             ->when(!empty($filters['area']), fn ($query) => $this->whereColumnOrNone(query: $query, column: 'area', value: $filters['area']))
             ->when(!empty($filters['delivery_period']), fn ($query) => $query->inDeliveryPeriod($filters['delivery_period'])->whereIn('order_status', self::OPEN_ORDER_STATUSES))
