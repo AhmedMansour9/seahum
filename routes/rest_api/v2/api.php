@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\RestAPI\v2\delivery_man\AdsBalanceController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\AppPromotionController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\auth\LoginController as DeliveryManLoginController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\ChatController as DeliveryChatController;
@@ -199,6 +200,13 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::get('/', 'getCustomers');
                     Route::put('mark-sent', 'markSent');
                     Route::put('result', 'updateResult');
+                });
+
+                Route::controller(AdsBalanceController::class)->prefix('ads-balance')->middleware('delivery_man_role:admin')->group(function () {
+                    Route::get('/', 'getBalance');
+                    Route::post('check', 'check');
+                    Route::post('record', 'record');
+                    Route::post('test', 'sendTestNotification');
                 });
 
                 Route::controller(StaffWarehouseController::class)->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {

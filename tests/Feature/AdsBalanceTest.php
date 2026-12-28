@@ -14,11 +14,14 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class AdsBalanceTest extends TestCase
 {
+    private const APP_ENDPOINT = '/api/v2/delivery-man/staff/ads-balance';
+
     private float $amountSpent = 5000;
     private ?string $fundingText = null;
     private ?string $metaError = null;
@@ -206,6 +209,67 @@ class AdsBalanceTest extends TestCase
             ->assertRedirect(route('admin.dashboard.index'));
 
         $this->assertDatabaseCount('ads_balance_monitors', 0);
+    }
+
+    public function test_an_admin_follows_the_balance_from_the_delivery_app(): void
+    {
+        $headers = $this->signInToDeliveryApp(role: DeliveryManAppRole::Admin);
+
+        $this->getJson(self::APP_ENDPOINT, $headers)->assertOk()
+            ->assertJsonPath('is_connected', true)
+            ->assertJsonPath('remaining', null);
+        $this->postJson(self::APP_ENDPOINT . '/record', ['balance' => 1000], $headers)->assertOk()
+            ->assertJsonPath('remaining', 1000)
+            ->assertJsonPath('level', 'normal');
+
+        $this->amountSpent = 5850;
+        $this->postJson(self::APP_ENDPOINT . '/check', [], $headers)->assertOk()
+            ->assertJsonPath('remaining', 150)
+            ->assertJsonPath('level', 'urgent')
+            ->assertJsonPath('currency', 'ج.م')
+            ->assertJsonPath('error', null);
+        $this->postJson(self::APP_ENDPOINT . '/test', [], $headers)->assertOk();
+        $this->assertSame('تجربة تنبيه رصيد الإعلانات', last($this->pushedTitles()));
+    }
+
+    public function test_the_delivery_app_is_told_why_an_action_failed(): void
+    {
+        $headers = $this->signInToDeliveryApp(role: DeliveryManAppRole::Admin);
+        $this->postJson(self::APP_ENDPOINT . '/record', ['balance' => 0], $headers)->assertForbidden();
+
+        $this->isPushAccepted = false;
+        $this->postJson(self::APP_ENDPOINT . '/test', [], $headers)->assertConflict();
+
+        $this->metaError = 'Error validating access token';
+        $response = $this->postJson(self::APP_ENDPOINT . '/record', ['balance' => 1000], $headers)->assertConflict();
+        $this->assertStringContainsString('Error validating access token', $response->json('errors.0.message'));
+        $this->assertDatabaseMissing('ads_balance_monitors', ['recorded_balance' => 1000]);
+
+        config(['meta_ads.access_token' => null]);
+        $this->postJson(self::APP_ENDPOINT . '/check', [], $headers)->assertConflict();
+    }
+
+    #[TestWith([DeliveryManAppRole::CustomerService])]
+    #[TestWith([DeliveryManAppRole::DeliveryMan])]
+    public function test_the_balance_is_closed_to_other_delivery_app_accounts(DeliveryManAppRole $role): void
+    {
+        $headers = $this->signInToDeliveryApp(role: $role);
+
+        $this->getJson(self::APP_ENDPOINT, $headers)->assertForbidden()->assertJsonMissingPath('remaining');
+        $this->postJson(self::APP_ENDPOINT . '/record', ['balance' => 1000], $headers)->assertForbidden();
+        $this->assertDatabaseCount('ads_balance_monitors', 0);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function signInToDeliveryApp(DeliveryManAppRole $role): array
+    {
+        $token = Str::random(50);
+        $this->createAccount(role: $role);
+        DB::table('delivery_man_devices')->update(['auth_token' => $token]);
+
+        return ['Authorization' => 'Bearer ' . $token];
     }
 
     private function recordBalance(float $balance): void
