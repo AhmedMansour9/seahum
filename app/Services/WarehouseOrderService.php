@@ -9,6 +9,7 @@ use App\Enums\Warehouse\WarehouseUnit;
 use App\Models\DeliveryMan;
 use App\Models\Order;
 use App\Models\OrderDetail;
+use App\Models\OrderExchange;
 use App\Models\Product;
 use App\Models\Warehouse;
 use App\Models\WarehouseOrderDispatch;
@@ -166,6 +167,11 @@ class WarehouseOrderService
             }
 
             $neededQuantities = $this->getOrderedQuantities(orderId: $orderId);
+            foreach (OrderExchange::where('order_id', $orderId)->whereNotNull('returned_quantities')->pluck('returned_quantities') as $exchangedQuantities) {
+                foreach ($exchangedQuantities as $productId => $quantity) {
+                    $neededQuantities[$productId] = max(($neededQuantities[$productId] ?? 0) - $quantity, 0);
+                }
+            }
             $quantitiesOut = $this->getQuantitiesStillOut(dispatch: $dispatch);
             foreach (array_unique([...array_keys($neededQuantities), ...array_keys($quantitiesOut)]) as $productId) {
                 $missingQuantity = round(($neededQuantities[$productId] ?? 0) - ($quantitiesOut[$productId] ?? 0), 3);
@@ -238,7 +244,7 @@ class WarehouseOrderService
 
     public function countPendingReturns(): int
     {
-        return WarehouseOrderDispatch::where('status', WarehouseDispatchStatus::ReturnPending)->count();
+        return WarehouseOrderDispatch::where('status', WarehouseDispatchStatus::ReturnPending)->count() + OrderExchange::awaitingReturn()->count();
     }
 
     /**
@@ -589,7 +595,27 @@ class WarehouseOrderService
      */
     private function getOrderedQuantities(int $orderId): array
     {
-        $orderedQuantities = $this->getProductLines(orderIds: [$orderId])
+        return $this->getWarehouseQuantities(productLines: $this->getProductLines(orderIds: [$orderId]));
+    }
+
+    /**
+     * What the given order lines take out of the warehouse.
+     *
+     * @param Collection<int, OrderDetail> $orderLines Loaded with order_id, product_id, qty, product_details and variant.
+     * @return array<int, float>
+     */
+    public function getLineQuantities(Collection $orderLines): array
+    {
+        return $this->getWarehouseQuantities(productLines: $this->warehouseEasyOrdersLinkService->toProductLines(orderLines: $orderLines));
+    }
+
+    /**
+     * @param Collection<int, array{order_id: int, product_id: int, qty: float}> $productLines
+     * @return array<int, float>
+     */
+    private function getWarehouseQuantities(Collection $productLines): array
+    {
+        $orderedQuantities = $productLines
             ->groupBy('product_id')
             ->map(fn (Collection $lines) => round((float)$lines->sum('qty'), 3))
             ->filter(fn (float $quantity) => $quantity > 0)
@@ -629,6 +655,20 @@ class WarehouseOrderService
     }
 
     /**
+     * @return array<int, float> Every product the order ever took out => quantity not put back yet, zero included.
+     */
+    public function getQuantitiesOutByProduct(int $orderId): array
+    {
+        return WarehouseStockMovement::where('order_id', $orderId)
+            ->whereIn('type', [WarehouseMovementType::OrderOut, WarehouseMovementType::OrderReturn])
+            ->get(['product_id', 'type', 'quantity'])
+            ->groupBy('product_id')
+            ->filter(fn (Collection $movements) => $movements->contains('type', WarehouseMovementType::OrderOut))
+            ->map(fn (Collection $movements) => max(round(-$movements->sum('quantity'), 3), 0.0))
+            ->all();
+    }
+
+    /**
      * Orders already on their way before the first warehouse existed took nothing out of it.
      */
     private function isPlacedBeforeWarehouseTracking(int $orderId): bool
@@ -637,7 +677,7 @@ class WarehouseOrderService
         return !$trackingStartedAt || Order::where('id', $orderId)->where('created_at', '<', $trackingStartedAt)->exists();
     }
 
-    private function getProducts(array $productIds): Collection
+    public function getProducts(array $productIds): Collection
     {
         return Product::withoutGlobalScopes()
             ->whereIn('id', $productIds)

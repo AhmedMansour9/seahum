@@ -6,6 +6,7 @@ use App\Enums\Warehouse\WarehouseDispatchStatus;
 use App\Enums\Warehouse\WarehouseMovementType;
 use App\Models\Order;
 use App\Models\OrderDetail;
+use App\Models\OrderExchange;
 use App\Models\WarehouseOrderDispatch;
 use App\Models\WarehouseProductCost;
 use App\Models\WarehouseStockMovement;
@@ -72,8 +73,12 @@ class WarehouseProfitReportService
             ->get(['order_id', 'product_id', 'quantity'])
             ->groupBy('order_id');
 
-        return $orders->map(function (Order $order) use ($lineTotals, $netQuantitiesOut, $unitCosts) {
-            $sales = round((float)($lineTotals[$order->id] ?? 0) - (float)$order->discount_amount - (float)$order->extra_discount, 2);
+        $exchangeCredits = OrderExchange::whereIn('exchange_order_id', $orderIds)->pluck('credit_amount', 'exchange_order_id');
+
+        return $orders->map(function (Order $order) use ($lineTotals, $netQuantitiesOut, $unitCosts, $exchangeCredits) {
+            $goodsTotal = (float)($lineTotals[$order->id] ?? 0);
+            $creditBeyondGoods = max((float)($exchangeCredits[$order->id] ?? 0) - $goodsTotal, 0);
+            $sales = round($goodsTotal - (float)$order->discount_amount - (float)$order->extra_discount - $creditBeyondGoods, 2);
             $cost = 0.0;
             $isMissingCost = false;
             foreach ($netQuantitiesOut->get($order->id, collect())->groupBy('product_id') as $productId => $movements) {

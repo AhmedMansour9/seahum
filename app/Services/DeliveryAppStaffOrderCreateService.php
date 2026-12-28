@@ -53,7 +53,17 @@ class DeliveryAppStaffOrderCreateService
      */
     public function createOrder(array $data, DeliveryMan $staff): array
     {
-        return DB::transaction(function () use ($data, $staff): array {
+        return $this->createInHouseOrder(data: $data, actorId: $staff['id'], actorType: 'delivery_man');
+    }
+
+    /**
+     * @param array{contact_person_name: string, phone: string, address?: string|null, city?: string|null, location_link?: string|null, latitude?: float|string|null, longitude?: float|string|null, order_note?: string|null, scheduled_for?: string|null, shipping_cost?: float|string|null, discount?: float|string|null, products: array<int, array{id: int|string, quantity: int|string, variant?: string|null, price?: float|string|null}>} $data
+     * @param array<string, mixed> $orderAttributes Order columns that replace the ones of a new guest order.
+     * @return array{status: bool, message: string, order_id?: int}
+     */
+    public function createInHouseOrder(array $data, int $actorId, string $actorType, array $orderAttributes = []): array
+    {
+        return DB::transaction(function () use ($data, $actorId, $actorType, $orderAttributes): array {
             $lines = $this->getOrderLines(items: $data['products']);
             if (!$lines['status']) {
                 return $lines;
@@ -97,13 +107,14 @@ class DeliveryAppStaffOrderCreateService
                 'scheduled_for' => $data['scheduled_for'] ?? null,
                 'shipping_address_data' => $shippingAddressData,
                 'governorate' => app(OrderGovernorateDetector::class)->detect(shippingAddress: $shippingAddressData),
+                ...$orderAttributes,
             ]);
 
             foreach ($lines['lines'] as $line) {
                 $this->addOrderLine(order: $order, line: $line);
             }
 
-            self::add_order_status_history($order['id'], $staff['id'], 'pending', 'delivery_man');
+            self::add_order_status_history($order['id'], $actorId, $order['order_status'], $actorType);
 
             return ['status' => true, 'message' => translate('Order_created_successfully'), 'order_id' => $order['id']];
         });
