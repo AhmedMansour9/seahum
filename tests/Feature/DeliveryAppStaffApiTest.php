@@ -319,6 +319,20 @@ class DeliveryAppStaffApiTest extends TestCase
         $this->assertEquals(80, Order::findOrFail($appOrderId)->shipping_cost);
     }
 
+    public function test_order_details_show_the_coupon_and_friend_invitation_discounts_taken_off_the_total(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $orderId = $this->createOrder(status: 'confirmed');
+        $getOrder = fn (): array => $this->getJson(self::STAFF_ENDPOINT . 'order-details?order_id=' . $orderId, $this->authHeader($token))->assertOk()->json();
+        $fullTotal = $getOrder()['total_amount'];
+
+        DB::table('orders')->where('id', $orderId)->update(['discount_amount' => 30, 'refer_and_earn_discount' => 50]);
+        $order = $getOrder();
+
+        $this->assertEquals(80, $order['discount_amount']);
+        $this->assertEquals($fullTotal - 80, $order['total_amount']);
+    }
+
     public function test_free_delivery_shows_as_free_and_stays_free_when_the_order_is_edited(): void
     {
         $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
@@ -954,6 +968,7 @@ class DeliveryAppStaffApiTest extends TestCase
             $table->decimal('extra_discount', 40, 20)->default(0);
             $table->string('extra_discount_type')->nullable();
             $table->decimal('discount_amount', 40, 20)->default(0);
+            $table->decimal('refer_and_earn_discount', 40, 20)->default(0);
             $table->unsignedBigInteger('delivery_man_id')->nullable();
             $table->string('governorate', 100)->nullable();
             $table->string('area', 100)->nullable();
