@@ -132,14 +132,27 @@ trait PushNotificationTrait
      */
     protected function sendPushNotificationToDeliveryManDevices(DeliveryMan $deliveryMan, array $data): void
     {
+        $this->countDeliveredPushesToDeliveryManDevices(deliveryMan: $deliveryMan, data: $data);
+    }
+
+    /**
+     * Same push, returning how many devices FCM accepted it for.
+     */
+    protected function countDeliveredPushesToDeliveryManDevices(DeliveryMan $deliveryMan, array $data): int
+    {
+        $deliveredCount = 0;
         $fcmTokens = $deliveryMan->devices()->whereNotNull('fcm_token')->where('fcm_token', '!=', '')->distinct()->pluck('fcm_token');
 
         foreach ($fcmTokens as $fcmToken) {
             $response = $this->sendPushNotificationToDevice($fcmToken, $data);
-            if (is_string($response) && data_get(json_decode($response, true), 'error.status') === 'NOT_FOUND') {
+            $result = is_string($response) ? json_decode($response, true) : null;
+            if (data_get($result, 'error.status') === 'NOT_FOUND') {
                 $deliveryMan->devices()->where('fcm_token', $fcmToken)->update(['fcm_token' => null]);
             }
+            $deliveredCount += isset($result['name']) ? 1 : 0;
         }
+
+        return $deliveredCount;
     }
 
     /**

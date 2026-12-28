@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\AdsBalanceLevel;
 use App\Enums\DeliveryManAppRole;
 use App\Enums\OrderFollowUpReason;
 use App\Enums\OrderSource;
+use App\Models\AdsBalanceMonitor;
 use App\Models\DeliveryMan;
+use App\Models\DeliveryManDevice;
 use App\Models\LateDeliveryAlert;
 use App\Models\Order;
 use App\Traits\PushNotificationTrait;
@@ -30,6 +33,7 @@ class StaffNotificationService
     public const LATE_ORDERS_SUMMARY_TYPE = 'admin_late_orders_summary';
     public const FOLLOW_UP_TYPE = 'staff_order_follow_up';
     public const FOLLOW_UP_SUMMARY_TYPE = 'admin_follow_up_summary';
+    public const ADS_BALANCE_TYPE = 'staff_ads_balance';
 
     private const MIN_GOVERNORATE_BATCH_ORDERS = 2;
     private const HIGH_VALUE_ABOVE = 5000;
@@ -309,5 +313,71 @@ class StaffNotificationService
         return DeliveryMan::where(['seller_id' => 0, 'is_active' => 1])
             ->whereIn('app_role', array_column($roles, 'value'))
             ->get();
+    }
+
+    /**
+     * Returns how many admin phones received the alert.
+     */
+    public function notifyLowAdsBalance(AdsBalanceMonitor $monitor): int
+    {
+        $currency = $monitor->currency === 'EGP' ? config('order_whatsapp.currency_label') : $monitor->currency;
+        $remaining = number_format($monitor->getRemainingBalance()) . ' ' . $currency;
+        $isUrgent = $monitor->getCurrentLevel() === AdsBalanceLevel::Urgent;
+        $hoursLeft = $monitor->getHoursLeft();
+
+        return $this->pushAdsBalanceToAdmins(
+            title: ($isUrgent ? 'اشحن رصيد الإعلانات دلوقتي: فاضل ' : 'رصيد الإعلانات قرب يخلص: فاضل ') . $remaining,
+            description: match (true) {
+                $hoursLeft === null => 'اشحن قبل ما الإعلانات تقف',
+                $hoursLeft < 1 => 'يكفي حوالي ' . max(1, (int)round($hoursLeft * 60)) . ' دقيقة بسرعة الصرف الحالية',
+                default => 'يكفي حوالي ' . number_format($hoursLeft, 1) . ' ساعة بسرعة الصرف الحالية',
+            },
+        );
+    }
+
+    public function notifyAdsBalanceCheckFailed(string $reason): int
+    {
+        return $this->pushAdsBalanceToAdmins(
+            title: 'متابعة رصيد الإعلانات واقفة',
+            description: 'مش هتوصلك تنبيهات الرصيد لحد ما تتصلح: ' . $reason,
+        );
+    }
+
+    public function sendAdsBalanceTest(): int
+    {
+        return $this->pushAdsBalanceToAdmins(
+            title: 'تجربة تنبيه رصيد الإعلانات',
+            description: 'هيوصلك إشعار زي ده لما الرصيد يقرب يخلص',
+        );
+    }
+
+    public function getAdminDevicesCount(): int
+    {
+        return DeliveryManDevice::whereIn('delivery_man_id', $this->getStaffAccounts(roles: [DeliveryManAppRole::Admin])->pluck('id'))
+            ->whereNotNull('fcm_token')
+            ->where('fcm_token', '!=', '')
+            ->distinct()
+            ->count('fcm_token');
+    }
+
+    private function pushAdsBalanceToAdmins(string $title, string $description): int
+    {
+        $data = [
+            'title' => $title,
+            'description' => $description,
+            'image' => '',
+            'order_id' => 0,
+            'type' => self::ADS_BALANCE_TYPE,
+        ];
+        $deliveredCount = 0;
+        foreach ($this->getStaffAccounts(roles: [DeliveryManAppRole::Admin]) as $adminAccount) {
+            try {
+                $deliveredCount += $this->countDeliveredPushesToDeliveryManDevices(deliveryMan: $adminAccount, data: $data);
+            } catch (Throwable $exception) {
+                Log::warning('Ads balance notification failed', ['delivery_man_id' => $adminAccount['id'], 'error' => $exception->getMessage()]);
+            }
+        }
+
+        return $deliveredCount;
     }
 }

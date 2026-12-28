@@ -43,6 +43,7 @@ use App\Http\Controllers\Admin\ProductReportController;
 use App\Http\Controllers\Admin\ProductStockReportController;
 use App\Http\Controllers\Admin\ProductWishlistReportController;
 use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\Promotion\AdsBalanceController;
 use App\Http\Controllers\Admin\Promotion\LuckyWheelController;
 use App\Http\Controllers\Admin\Promotion\BannerController;
 use App\Http\Controllers\Admin\Promotion\ClearanceSaleController;
@@ -678,6 +679,16 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
     });
 
     /** Notification and push notification */
+    Route::group(['prefix' => 'ads-balance', 'as' => 'ads-balance.', 'middleware' => ['module:marketing']], function () {
+        Route::controller(AdsBalanceController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('record', 'record')->name('record');
+            Route::post('settings', 'updateSettings')->name('settings');
+            Route::post('check', 'check')->name('check');
+            Route::post('test', 'sendTestNotification')->name('test');
+        });
+    });
+
     Route::group(['prefix' => 'lucky-wheel', 'as' => 'lucky-wheel.', 'middleware' => ['module:marketing']], function () {
         Route::controller(LuckyWheelController::class)->group(function () {
             Route::get('/', 'index')->name('index');
