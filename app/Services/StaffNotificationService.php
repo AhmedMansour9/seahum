@@ -35,6 +35,9 @@ class StaffNotificationService
     public const FOLLOW_UP_SUMMARY_TYPE = 'admin_follow_up_summary';
     public const ADS_BALANCE_TYPE = 'staff_ads_balance';
 
+    /** Channel the delivery app creates to pop up over the screen with a sound, also while the app is closed. */
+    public const POP_UP_CHANNEL_ID = 'seahum_delivery';
+
     private const MIN_GOVERNORATE_BATCH_ORDERS = 2;
     private const HIGH_VALUE_ABOVE = 5000;
     private const MAX_LISTED_ORDERS = 20;
@@ -373,6 +376,7 @@ class StaffNotificationService
             'image' => '',
             'order_id' => 0,
             'type' => self::ADS_BALANCE_TYPE,
+            'android_channel_id' => self::POP_UP_CHANNEL_ID,
         ];
         $deliveredCount = 0;
         foreach ($this->getStaffAccounts(roles: [DeliveryManAppRole::Admin]) as $adminAccount) {

@@ -106,6 +106,7 @@ class AdsBalanceTest extends TestCase
         $this->checkAfterSpending(total: 5700);
 
         $this->assertSame(['admin-phone'], $this->pushes()->map(fn (Request $request) => $request['message']['token'])->all());
+        $this->assertSame(['priority' => 'high', 'notification' => ['channel_id' => 'seahum_delivery']], $this->pushes()->first()['message']['android']);
     }
 
     public function test_an_alert_that_reached_no_phone_is_sent_again_on_the_next_check(): void

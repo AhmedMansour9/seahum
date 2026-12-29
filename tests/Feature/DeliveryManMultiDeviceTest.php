@@ -125,6 +125,7 @@ class DeliveryManMultiDeviceTest extends TestCase
         $this->pushSender()->sendToDeliveryMan(deliveryMan: $deliveryMan, data: ['title' => 'order', 'description' => 'New order assigned', 'order_id' => 100022, 'image' => '', 'type' => 'order']);
 
         $sentTokens = Http::recorded()->map(fn (array $exchange) => $exchange[0]['message']['token'])->all();
+        $this->assertTrue(Http::recorded()->every(fn (array $exchange) => !isset($exchange[0]['message']['android'])));
         $this->assertEqualsCanonicalizing(['phone-fcm', 'tablet-fcm', 'dead-fcm'], $sentTokens);
         $this->assertNull(DeliveryManDevice::where('auth_token', str_repeat('c', 50))->value('fcm_token'));
         $this->assertSame('phone-fcm', DeliveryManDevice::where('auth_token', str_repeat('a', 50))->value('fcm_token'));

@@ -420,6 +420,13 @@ trait PushNotificationTrait
                 ]
             ]
         ];
+        if (!empty($data['android_channel_id'])) {
+            $postData['message']['android'] = [
+                'priority' => 'high',
+                'notification' => ['channel_id' => $data['android_channel_id']],
+            ];
+        }
+
         return $this->sendNotificationToHttp($postData);
     }
 
