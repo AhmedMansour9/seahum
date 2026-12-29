@@ -220,6 +220,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::delete('recurring-expenses/{id}', 'stopRecurringExpense')->whereNumber('id');
                     Route::get('product-costs', 'getProductCosts');
                     Route::post('product-costs/estimate-missing', 'estimateMissingCosts');
+                    Route::delete('product-costs/estimated', 'clearEstimatedCosts');
                     Route::put('product-costs/{productId}', 'setProductCost')->whereNumber('productId');
                 });
 

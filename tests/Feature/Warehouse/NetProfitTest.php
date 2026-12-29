@@ -188,6 +188,11 @@ class NetProfitTest extends TestCase
         $this->assertFalse(WarehouseProductCost::firstWhere('product_id', $plain)->is_estimated);
         $this->sendAs('POST', 'product-costs/estimate-missing')->assertJsonPath('estimated', 0);
         $this->assertSame(640.0, app(WarehouseProductCostService::class)->getUnitCost($plain));
+
+        $this->sendAs('GET', 'product-costs')->assertJsonPath('products_estimated', 2);
+        $this->sendAs('DELETE', 'product-costs/estimated')->assertOk()->assertJsonPath('cleared', 2);
+        $this->assertSame([$typed => 450.0, $plain => 640.0], WarehouseProductCost::orderBy('product_id')->pluck('unit_cost', 'product_id')->all());
+        $this->sendAs('GET', 'product-costs')->assertJsonPath('products_estimated', 0)->assertJsonPath('products_to_estimate', 2);
     }
 
     #[TestWith([DeliveryManAppRole::DeliveryMan])]
@@ -196,7 +201,7 @@ class NetProfitTest extends TestCase
     public function test_the_money_screens_are_closed_to_other_accounts(DeliveryManAppRole $role): void
     {
         $period = '?date_from=' . self::TODAY . '&date_to=' . self::TODAY;
-        foreach ([['GET', "profit$period"], ['GET', "expenses$period"], ['GET', 'product-costs'], ['PUT', 'product-costs/1'], ['POST', 'product-costs/estimate-missing'], ['POST', 'expenses']] as [$method, $path]) {
+        foreach ([['GET', "profit$period"], ['GET', "expenses$period"], ['GET', 'product-costs'], ['PUT', 'product-costs/1'], ['POST', 'product-costs/estimate-missing'], ['DELETE', 'product-costs/estimated'], ['POST', 'expenses']] as [$method, $path]) {
             $this->sendAs($method, $path, role: $role)->assertForbidden()->assertJsonMissingPath('net_profit');
         }
         $this->assertSame(0, Expense::count());

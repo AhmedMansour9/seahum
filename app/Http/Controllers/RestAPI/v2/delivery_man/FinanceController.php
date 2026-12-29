@@ -114,6 +114,7 @@ class FinanceController extends Controller
             ...$this->warehouseProductCostService->getSummary(),
             'currency' => config('order_whatsapp.currency_label'),
             'products_to_estimate' => $this->warehouseProductCostService->countProductsToEstimate(),
+            'products_estimated' => $this->warehouseProductCostService->countEstimatedCosts(),
             'total' => $products->total(),
             'has_more' => $products->hasMorePages(),
             'products' => $products->getCollection()->map(fn (Product $product): array => [
@@ -145,6 +146,11 @@ class FinanceController extends Controller
     public function estimateMissingCosts(): JsonResponse
     {
         return response()->json(['estimated' => $this->warehouseProductCostService->estimateMissingCosts()]);
+    }
+
+    public function clearEstimatedCosts(): JsonResponse
+    {
+        return response()->json(['cleared' => $this->warehouseProductCostService->clearEstimatedCosts()]);
     }
 
     /**

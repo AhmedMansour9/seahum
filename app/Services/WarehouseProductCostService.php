@@ -105,6 +105,19 @@ class WarehouseProductCostService
         return WarehouseProductCost::insertOrIgnore($estimatedCosts->values()->all());
     }
 
+    public function countEstimatedCosts(): int
+    {
+        return WarehouseProductCost::where('is_estimated', true)->count();
+    }
+
+    /**
+     * Leaves the products with no cost again; typed costs are never touched.
+     */
+    public function clearEstimatedCosts(): int
+    {
+        return WarehouseProductCost::where('is_estimated', true)->delete();
+    }
+
     /**
      * @return Builder<Product>
      */
