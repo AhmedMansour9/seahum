@@ -5,11 +5,17 @@ namespace Tests\Feature;
 use App\Enums\DeliveryManAppRole;
 use App\Http\Middleware\ActivationCheckMiddleware;
 use App\Models\CashMovement;
+use App\Models\DeliveryMan;
+use App\Services\StaffNotificationService;
+use ArrayObject;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Mockery;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -38,6 +44,7 @@ class CashBoxTest extends TestCase
         });
         Schema::create('delivery_men', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('seller_id')->default(0);
             $table->string('f_name')->nullable();
             $table->string('l_name')->nullable();
             $table->string('app_role')->default('delivery_man');
@@ -151,6 +158,63 @@ class CashBoxTest extends TestCase
         $this->assertSame([], $this->getHandovers()['delivery_men']);
     }
 
+    public function test_the_admins_are_asked_every_hour_of_the_evening_until_the_cash_is_received(): void
+    {
+        $pushes = $this->recordPushes();
+        $admin = DB::table('delivery_men')->insertGetId(['f_name' => 'Admin', 'app_role' => 'admin']);
+        DB::table('delivery_men')->insert(['f_name' => 'Service', 'app_role' => 'customer_service']);
+        [$karim, $bilal] = [$this->createDeliveryMan('Karim'), $this->createDeliveryMan('Bilal')];
+        $this->createDeliveredOrder($karim, ['order_amount' => 1000]);
+        $this->createDeliveredOrder($bilal, ['order_amount' => 500]);
+
+        $this->travelTo(Carbon::parse('2026-12-30 20:00:00', 'Africa/Cairo'));
+        $this->artisan('finance:remind-courier-cash')->assertSuccessful();
+        $this->assertSame([$admin], array_column($pushes->getArrayCopy(), 'account_id'));
+        $this->assertSame('💵 استلمت 1,500 ج.م من 2 مناديب ولا لسه؟', $pushes[0]['title']);
+        $this->assertStringContainsString("Karim: 1,000 ج.م\nBilal: 500 ج.م", $pushes[0]['description']);
+        $this->assertSame(['staff_cash_reminder', 'seahum_delivery'], [$pushes[0]['type'], $pushes[0]['android_channel_id']]);
+
+        DB::table('cash_movements')->insert(['kind' => 'handover', 'place' => 'cash', 'amount' => 500, 'moved_on' => self::TODAY, 'collected_for' => self::TODAY, 'delivery_man_id' => $bilal]);
+        $this->travelTo(Carbon::parse('2026-12-30 22:00:00', 'Africa/Cairo'));
+        $this->artisan('finance:remind-courier-cash');
+        $this->assertSame('⏰ الساعة 10 ولسه 1,000 ج.م مع Karim', $pushes[1]['title']);
+
+        $this->travelTo(Carbon::parse('2026-12-31 00:00:00', 'Africa/Cairo'));
+        $this->artisan('finance:remind-courier-cash');
+        $this->assertSame('🚨 آخر تذكير: 1,000 ج.م لسه مع Karim', $pushes[2]['title']);
+
+        DB::table('cash_movements')->insert(['kind' => 'handover', 'place' => 'cash', 'amount' => 1000, 'moved_on' => self::TODAY, 'collected_for' => self::TODAY, 'delivery_man_id' => $karim]);
+        $this->artisan('finance:remind-courier-cash');
+        $this->assertCount(3, $pushes);
+    }
+
+    public function test_reminders_stop_for_a_delivery_man_who_is_not_expected_to_pay_that_day_only(): void
+    {
+        $pushes = $this->recordPushes();
+        $company = $this->createDeliveryMan('Shipping company');
+        $this->createDeliveredOrder($company, ['order_amount' => 1000]);
+        $this->sendAs('GET', 'cash-box/reminder')->assertJsonPath('day', self::TODAY)->assertJsonPath('delivery_men.0.id', $company);
+
+        $this->sendAs('POST', 'cash-box/reminder/stop', ['delivery_man_id' => $company, 'day' => self::TODAY])->assertOk();
+
+        $this->sendAs('GET', 'cash-box/reminder')->assertJsonPath('delivery_men', []);
+        $this->artisan('finance:remind-courier-cash');
+        $this->assertCount(0, $pushes);
+        $this->assertEquals(1000, $this->getHandovers()['delivery_men'][0]['remaining']);
+
+        $this->createDeliveredOrder($company, ['order_amount' => 200], day: '2026-12-31');
+        $this->travelTo(Carbon::parse('2026-12-31 20:00:00', 'Africa/Cairo'));
+        $this->sendAs('GET', 'cash-box/reminder')->assertJsonPath('delivery_men.0.remaining', 200);
+    }
+
+    public function test_the_reminder_runs_from_8_to_midnight_in_cairo(): void
+    {
+        $this->artisan('schedule:list')->assertSuccessful();
+        $event = collect(app(Schedule::class)->events())->sole(fn ($event): bool => str_contains($event->command, 'finance:remind-courier-cash'));
+
+        $this->assertSame(['0 0,20-23 * * *', 'Africa/Cairo'], [$event->expression, $event->timezone]);
+    }
+
     #[TestWith([['kind' => 'handover']])]
     #[TestWith([['place' => 'pocket']])]
     #[TestWith([['amount' => -5]])]
@@ -168,9 +232,22 @@ class CashBoxTest extends TestCase
     public function test_the_cash_box_is_closed_to_other_accounts(DeliveryManAppRole $role): void
     {
         $period = '?date_from=' . self::TODAY . '&date_to=' . self::TODAY;
-        foreach ([['GET', "cash-box$period"], ['GET', 'cash-box/handovers?day=' . self::TODAY], ['POST', 'cash-box/handovers'], ['POST', 'cash-box/movements'], ['POST', 'cash-box/transfers'], ['POST', 'cash-box/counts'], ['DELETE', 'cash-box/movements/1']] as [$method, $path]) {
+        foreach ([['GET', "cash-box$period"], ['GET', 'cash-box/handovers?day=' . self::TODAY], ['GET', 'cash-box/reminder'], ['POST', 'cash-box/reminder/stop'], ['POST', 'cash-box/handovers'], ['POST', 'cash-box/movements'], ['POST', 'cash-box/transfers'], ['POST', 'cash-box/counts'], ['DELETE', 'cash-box/movements/1']] as [$method, $path]) {
             $this->sendAs($method, $path, role: $role)->assertForbidden()->assertJsonMissingPath('balances');
         }
+    }
+
+    private function recordPushes(): ArrayObject
+    {
+        $pushes = new ArrayObject();
+        $service = Mockery::mock(StaffNotificationService::class)->makePartial()->shouldAllowMockingProtectedMethods();
+        $service->shouldReceive('sendPushNotificationToDeliveryManDevices')
+            ->andReturnUsing(function (DeliveryMan $deliveryMan, array $data) use ($pushes): void {
+                $pushes[] = ['account_id' => $deliveryMan->id] + $data;
+            });
+        $this->app->instance(StaffNotificationService::class, $service);
+
+        return $pushes;
     }
 
     private function createDeliveryMan(string $name): int

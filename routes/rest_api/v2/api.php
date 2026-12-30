@@ -233,6 +233,8 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::post('counts', 'addCount');
                     Route::get('handovers', 'getHandovers');
                     Route::post('handovers', 'receiveHandover');
+                    Route::get('reminder', 'getReminder');
+                    Route::post('reminder/stop', 'stopReminder');
                 });
 
                 Route::controller(StaffWarehouseController::class)->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {

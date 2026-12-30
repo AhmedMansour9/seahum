@@ -11,6 +11,7 @@ use App\Models\Expense;
 use App\Models\Order;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -19,6 +20,8 @@ use Illuminate\Support\Str;
  */
 class CashBoxService
 {
+    private const REMINDER_DAY_ENDS_AT_HOUR = 5;
+
     private const IS_COLLECTED_BY_DELIVERY_MAN = "payment_status <> 'paid' and coalesce(payment_method, '') in ('', 'cash_on_delivery')";
 
     /**
@@ -167,6 +170,37 @@ class CashBoxService
     }
 
     /**
+     * The day the reminders ask about: it lasts until early morning, so the one at midnight is still about the day that just ended.
+     */
+    public function getReminderDay(): Carbon
+    {
+        return Carbon::now(config('order_regions.timezone'))->subHours(self::REMINDER_DAY_ENDS_AT_HOUR)->startOfDay();
+    }
+
+    /**
+     * The delivery men who still hold cash of [$day], leaving out those the admins do not expect it from that day.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function getUnsettledHandovers(Carbon $day): Collection
+    {
+        $notExpectedFrom = Cache::get($this->getNotExpectedKey(day: $day), []);
+
+        return collect($this->getHandovers(day: $day)['delivery_men'])
+            ->filter(fn (array $deliveryMan): bool => $deliveryMan['remaining'] > 0 && !in_array($deliveryMan['id'], $notExpectedFrom, true))
+            ->values();
+    }
+
+    /**
+     * Stops the reminders about one delivery man for [$day]; what he holds stays on him.
+     */
+    public function stopReminders(int $deliveryManId, Carbon $day): void
+    {
+        $key = $this->getNotExpectedKey(day: $day);
+        Cache::put($key, array_values(array_unique([...Cache::get($key, []), $deliveryManId])), now()->addDays(2));
+    }
+
+    /**
      * The delivery man's row is locked, so the same money is not received twice when two admins press together.
      *
      * @return bool False when it is more than he still holds of that day.
@@ -193,6 +227,11 @@ class CashBoxService
 
             return true;
         });
+    }
+
+    private function getNotExpectedKey(Carbon $day): string
+    {
+        return 'cash_not_expected_from:' . $day->toDateString();
     }
 
     /**

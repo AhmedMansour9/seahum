@@ -34,6 +34,7 @@ class StaffNotificationService
     public const FOLLOW_UP_TYPE = 'staff_order_follow_up';
     public const FOLLOW_UP_SUMMARY_TYPE = 'admin_follow_up_summary';
     public const ADS_BALANCE_TYPE = 'staff_ads_balance';
+    public const CASH_REMINDER_TYPE = 'staff_cash_reminder';
 
     /** Channel the delivery app creates to pop up over the screen with a sound, also while the app is closed. */
     public const POP_UP_CHANNEL_ID = 'seahum_delivery';
@@ -316,6 +317,32 @@ class StaffNotificationService
         return DeliveryMan::where(['seller_id' => 0, 'is_active' => 1])
             ->whereIn('app_role', array_column($roles, 'value'))
             ->get();
+    }
+
+    /**
+     * Asks the admins whether the delivery men handed over their cash; the later it gets, the stronger the words.
+     *
+     * @param Collection<int, array{name: string, remaining: float}> $deliveryMen
+     */
+    public function notifyUnsettledCash(Collection $deliveryMen): void
+    {
+        $total = $this->formatMoney(amount: $deliveryMen->sum('remaining'));
+        $who = $deliveryMen->count() === 1 ? $deliveryMen->first()['name'] : $deliveryMen->count() . ' مناديب';
+        $hour = now(config('order_regions.timezone'))->hour;
+
+        $this->sendToAccounts(accounts: $this->getStaffAccounts(roles: [DeliveryManAppRole::Admin]), data: [
+            'title' => match (true) {
+                $hour < 20 => '🚨 آخر تذكير: ' . $total . ' لسه مع ' . $who,
+                $hour >= 22 => '⏰ الساعة ' . ($hour - 12) . ' ولسه ' . $total . ' مع ' . $who,
+                default => '💵 استلمت ' . $total . ' من ' . $who . ' ولا لسه؟',
+            },
+            'description' => $this->listFirst(lines: $deliveryMen->map(fn (array $deliveryMan): string => $deliveryMan['name'] . ': ' . $this->formatMoney(amount: $deliveryMan['remaining'])))
+                . "\n" . 'اضغط وأكّد الاستلام',
+            'image' => '',
+            'order_id' => 0,
+            'type' => self::CASH_REMINDER_TYPE,
+            'android_channel_id' => self::POP_UP_CHANNEL_ID,
+        ]);
     }
 
     /**

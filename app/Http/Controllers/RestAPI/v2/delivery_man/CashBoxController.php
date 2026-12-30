@@ -157,6 +157,31 @@ class CashBoxController extends Controller
     }
 
     /**
+     * What the hourly reminder of the evening asks about, one delivery man after the other.
+     */
+    public function getReminder(): JsonResponse
+    {
+        $day = $this->cashBoxService->getReminderDay();
+
+        return response()->json([
+            'day' => $day->toDateString(),
+            'delivery_men' => $this->cashBoxService->getUnsettledHandovers(day: $day),
+            'currency' => config('order_whatsapp.currency_label'),
+        ]);
+    }
+
+    public function stopReminder(Request $request): JsonResponse
+    {
+        $rules = ['delivery_man_id' => 'required|integer|exists:delivery_men,id', 'day' => $this->getDayRule()];
+        if ($invalidResponse = $this->getInvalidResponse(request: $request, rules: $rules)) {
+            return $invalidResponse;
+        }
+        $this->cashBoxService->stopReminders(deliveryManId: (int)$request['delivery_man_id'], day: Carbon::parse($request['day']));
+
+        return $this->respondSaved();
+    }
+
+    /**
      * @return array<int, mixed>
      */
     private function getPlaceRule(): array
