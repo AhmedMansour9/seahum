@@ -37,6 +37,7 @@ class StaffNotificationService
     public const CASH_REMINDER_TYPE = 'staff_cash_reminder';
     public const SUPPLIER_PAYMENTS_TYPE = 'staff_supplier_payments';
     public const EXPENSES_QUESTION_TYPE = 'staff_expenses_question';
+    public const ORDERS_TO_PACK_TYPE = 'staff_orders_to_pack';
 
     /** Channel the delivery app creates to pop up over the screen with a sound, also while the app is closed. */
     public const POP_UP_CHANNEL_ID = 'seahum_delivery';
@@ -45,6 +46,10 @@ class StaffNotificationService
     private const HIGH_VALUE_ABOVE = 5000;
     private const MAX_LISTED_ORDERS = 20;
     private const NOT_SHIPPED_STATUSES = ['pending', 'confirmed', 'processing'];
+    private const PACKING_WAREHOUSE_LABELS = [
+        'cairo' => 'القاهرة',
+        'alexandria' => 'الإسكندرية',
+    ];
     private const STATUS_LABELS = [
         'pending' => 'لسه متأكدش',
         'confirmed' => 'مؤكد',
@@ -366,6 +371,24 @@ class StaffNotificationService
             'image' => '',
             'order_id' => 0,
             'type' => self::SUPPLIER_PAYMENTS_TYPE,
+            'android_channel_id' => self::POP_UP_CHANNEL_ID,
+        ]);
+    }
+
+    /**
+     * @param array<string, int> $ordersByWarehouse Keyed as in config order_regions.packing_warehouses.
+     */
+    public function notifyOrdersToPack(array $ordersByWarehouse): void
+    {
+        $this->sendToAccounts(accounts: $this->getStaffAccounts(roles: [DeliveryManAppRole::Admin]), data: [
+            'title' => '📦 لسه في التعبئة والتغليف: ' . array_sum($ordersByWarehouse) . ' أوردر',
+            'description' => collect($ordersByWarehouse)
+                ->filter()
+                ->map(fn (int $ordersCount, string $warehouse): string => 'مخزن ' . (self::PACKING_WAREHOUSE_LABELS[$warehouse] ?? $warehouse) . ': ' . $ordersCount)
+                ->implode("\n"),
+            'image' => '',
+            'order_id' => 0,
+            'type' => self::ORDERS_TO_PACK_TYPE,
             'android_channel_id' => self::POP_UP_CHANNEL_ID,
         ]);
     }

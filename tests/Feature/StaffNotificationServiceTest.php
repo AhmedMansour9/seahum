@@ -251,6 +251,39 @@ class StaffNotificationServiceTest extends TestCase
         $this->assertSame(['0 0,12,18 * * *', 'Africa/Cairo'], [$event?->expression, $event?->timezone]);
     }
 
+    public function test_admins_are_told_how_many_orders_are_left_to_pack_in_each_warehouse(): void
+    {
+        $this->addOpenOrderColumns();
+        Schema::table('orders', fn (Blueprint $table) => $table->date('scheduled_for')->nullable());
+        $adminId = $this->createAccount(role: DeliveryManAppRole::Admin);
+        $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $this->createAccount(role: DeliveryManAppRole::WarehouseSupervisor);
+        $pushes = [];
+        $this->app->instance(StaffNotificationService::class, $this->serviceRecordingPushes(pushes: $pushes));
+        $this->addOpenOrder(['order_status' => 'confirmed']);
+        $this->addOpenOrder(['order_status' => 'processing', 'scheduled_for' => now()->addDays(3)->toDateString()]);
+
+        $this->artisan('orders:remind-to-pack')->assertSuccessful();
+        $this->assertSame([], $pushes);
+
+        $this->addOpenOrder(['order_status' => 'processing', 'governorate' => 'القاهرة']);
+        $this->addOpenOrder(['order_status' => 'processing', 'governorate' => null]);
+        $this->addOpenOrder(['order_status' => 'processing', 'governorate' => 'الإسكندرية']);
+        $this->artisan('orders:remind-to-pack')->assertSuccessful();
+
+        $this->assertSame([$adminId], array_column($pushes, 'account_id'));
+        $this->assertSame('📦 لسه في التعبئة والتغليف: 3 أوردر', $pushes[0]['title']);
+        $this->assertSame("مخزن القاهرة: 2\nمخزن الإسكندرية: 1", $pushes[0]['description']);
+    }
+
+    public function test_the_packing_reminder_runs_hourly_from_1_to_6_in_the_afternoon_in_cairo(): void
+    {
+        $this->artisan('schedule:list')->assertSuccessful();
+        $event = collect(app(Schedule::class)->events())->sole(fn ($event): bool => str_contains($event->command, 'orders:remind-to-pack'));
+
+        $this->assertSame(['0 13-18 * * *', 'Africa/Cairo'], [$event->expression, $event->timezone]);
+    }
+
     public function test_a_failing_push_never_breaks_the_order_flow(): void
     {
         $this->createAccount(role: DeliveryManAppRole::Admin);
