@@ -3254,4 +3254,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"read_the_balance_from_meta_when_available" => "Read the balance from Meta when available",
 	"send_test_notification" => "Send test notification",
 	"saved_successfully" => "Saved",
+	"the_amount_is_more_than_what_is_left_with_the_delivery_man" => "The amount is more than what is left with the delivery man for that day",
 ];

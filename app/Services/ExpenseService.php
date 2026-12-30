@@ -3,15 +3,17 @@
 namespace App\Services;
 
 use App\Enums\ExpenseCategory;
+use App\Models\DeliveryMan;
 use App\Models\Expense;
 use App\Models\RecurringExpense;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class ExpenseService
 {
     /**
-     * @param array{category: string, amount: float|string, spent_on: string, note?: string|null} $data
+     * @param array{category: string, amount: float|string, spent_on: string, note?: string|null, staff_id?: int|null, paid_from?: string|null} $data
      */
     public function add(array $data, bool $repeatsMonthly, ?int $createdBy): void
     {
@@ -19,6 +21,8 @@ class ExpenseService
             'category' => $data['category'],
             'amount' => $data['amount'],
             'note' => $data['note'] ?? null,
+            'staff_id' => $data['staff_id'] ?? null,
+            'paid_from' => $data['paid_from'] ?? null,
             'created_by' => $createdBy,
         ];
         if (!$repeatsMonthly) {
@@ -66,6 +70,20 @@ class ExpenseService
         ];
     }
 
+    /**
+     * The delivery app accounts an expense can be for, and the closed ones that already have expenses.
+     *
+     * @return array<int, array{id: int, name: string, role: string}>
+     */
+    public function getPeople(): array
+    {
+        return DeliveryMan::where(fn (Builder $query) => $query->where('is_active', 1)->orWhereIn('id', Expense::whereNotNull('staff_id')->select('staff_id')))
+            ->orderBy('id')
+            ->get()
+            ->map(fn (DeliveryMan $person): array => ['id' => $person->id, 'name' => trim($person['f_name'] . ' ' . $person['l_name']), 'role' => $person->getRawOriginal('app_role')])
+            ->all();
+    }
+
     public function getToday(): Carbon
     {
         return Carbon::now(config('order_regions.timezone'))->startOfDay();
@@ -82,7 +100,7 @@ class ExpenseService
             $recordedCount = 0;
             while ($recurringExpense && $recurringExpense->next_due_on->toDateString() <= $today) {
                 Expense::create([
-                    ...$recurringExpense->only(['category', 'amount', 'note', 'created_by']),
+                    ...$recurringExpense->only(['category', 'amount', 'note', 'staff_id', 'paid_from', 'created_by']),
                     'spent_on' => $recurringExpense->next_due_on->toDateString(),
                     'recurring_expense_id' => $recurringExpense->id,
                 ]);

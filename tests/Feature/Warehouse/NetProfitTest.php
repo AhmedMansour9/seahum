@@ -51,6 +51,7 @@ class NetProfitTest extends TestCase
         });
         (require base_path('database/migrations/2026_10_29_002728_create_delivery_man_devices_table.php'))->up();
         (require base_path('database/migrations/2026_12_29_110000_create_expenses_tables.php'))->up();
+        (require base_path('database/migrations/2026_12_30_120000_create_cash_movements_table.php'))->up();
         config(['meta_ads' => ['access_token' => 'read-token', 'account_id' => '123', 'api_base_url' => 'https://graph.facebook.com/v25.0']]);
         Http::preventStrayRequests();
     }
@@ -136,13 +137,30 @@ class NetProfitTest extends TestCase
 
         $list = $this->sendAs('GET', 'expenses?date_from=' . self::TODAY . '&date_to=' . self::TODAY)->assertOk()->json();
         $this->assertEquals(75.5, $list['total']);
-        $this->assertEquals(['id' => $id, 'category' => 'transport', 'amount' => 75.5, 'spent_on' => self::TODAY, 'note' => null, 'recurring_expense_id' => null], $list['expenses'][0]);
+        $this->assertEquals(['id' => $id, 'category' => 'transport', 'amount' => 75.5, 'spent_on' => self::TODAY, 'note' => null, 'recurring_expense_id' => null, 'staff_id' => null, 'paid_from' => null], $list['expenses'][0]);
 
         $this->sendAs('DELETE', "expenses/$id")->assertOk();
         $this->assertSame(0, Expense::count());
     }
 
+    public function test_an_expense_belongs_to_a_person_and_an_older_app_keeps_that(): void
+    {
+        $courier = DB::table('delivery_men')->insertGetId(['f_name' => 'Karim', 'app_role' => 'delivery_man']);
+        $this->addExpense(['amount' => 500, 'spent_on' => '2026-11-29', 'staff_id' => $courier, 'paid_from' => 'cash', 'repeats_monthly' => true]);
+        $this->assertSame([[$courier, 'cash'], [$courier, 'cash']], Expense::all()->map(fn (Expense $expense): array => [$expense->staff_id, $expense->paid_from->value])->all());
+
+        $expense = Expense::latest('id')->first();
+        $this->sendAs('PUT', "expenses/$expense->id", ['category' => 'transport', 'amount' => 80, 'spent_on' => self::TODAY, 'note' => null])->assertOk();
+        $this->assertSame($courier, $expense->refresh()->staff_id);
+
+        DB::table('delivery_men')->where('id', $courier)->update(['is_active' => 0]);
+        $people = $this->sendAs('GET', 'expenses?date_from=' . self::TODAY . '&date_to=' . self::TODAY)->assertJsonPath('expenses.0.staff_id', $courier)->json('people');
+        $this->assertContains(['id' => $courier, 'name' => 'Karim', 'role' => 'delivery_man'], $people);
+    }
+
     #[TestWith([['amount' => 0]])]
+    #[TestWith([['staff_id' => 999]])]
+    #[TestWith([['paid_from' => 'pocket']])]
     #[TestWith([['category' => 'goods']])]
     #[TestWith([['spent_on' => '2026-12-30']])]
     public function test_invalid_expenses_are_rejected(array $change): void

@@ -9974,4 +9974,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"read_the_balance_from_meta_when_available" => "اقرا الرصيد من Meta لو متاح",
 	"send_test_notification" => "ابعت إشعار تجربة",
 	"saved_successfully" => "اتحفظ",
+	"the_amount_is_more_than_what_is_left_with_the_delivery_man" => "المبلغ أكبر من الباقي مع المندوب في اليوم ده",
 ];

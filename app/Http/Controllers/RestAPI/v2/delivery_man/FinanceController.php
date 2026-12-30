@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\RestAPI\v2\delivery_man;
 
+use App\Enums\CashPlace;
 use App\Enums\ExpenseCategory;
 use App\Enums\Warehouse\WarehouseUnit;
 use App\Http\Controllers\Controller;
@@ -29,6 +30,8 @@ class FinanceController extends Controller
     ];
 
     private const PRODUCTS_PER_PAGE = 30;
+
+    private const EXPENSE_FIELDS = ['category', 'amount', 'spent_on', 'note', 'staff_id', 'paid_from'];
 
     public function __construct(
         private readonly NetProfitService            $netProfitService,
@@ -59,8 +62,9 @@ class FinanceController extends Controller
             'expenses' => Expense::spentBetween(dateFrom: $dateFrom, dateTo: $dateTo)
                 ->orderByDesc('spent_on')
                 ->orderByDesc('id')
-                ->get(['id', 'category', 'amount', 'spent_on', 'note', 'recurring_expense_id']),
-            'recurring_expenses' => RecurringExpense::orderBy('next_due_on')->get(['id', 'category', 'amount', 'note', 'next_due_on']),
+                ->get(['id', 'category', 'amount', 'spent_on', 'note', 'recurring_expense_id', 'staff_id', 'paid_from']),
+            'recurring_expenses' => RecurringExpense::orderBy('next_due_on')->get(['id', 'category', 'amount', 'note', 'next_due_on', 'staff_id', 'paid_from']),
+            'people' => $this->expenseService->getPeople(),
         ]);
     }
 
@@ -70,7 +74,7 @@ class FinanceController extends Controller
             return $invalidResponse;
         }
         $this->expenseService->add(
-            data: $request->only(['category', 'amount', 'spent_on', 'note']),
+            data: $request->only(self::EXPENSE_FIELDS),
             repeatsMonthly: $request->boolean('repeats_monthly'),
             createdBy: $request['delivery_man']->id,
         );
@@ -83,7 +87,7 @@ class FinanceController extends Controller
         if ($invalidResponse = $this->getInvalidResponse(request: $request, rules: $this->getExpenseRules())) {
             return $invalidResponse;
         }
-        Expense::findOrFail($id)->update($request->only(['category', 'amount', 'spent_on', 'note']));
+        Expense::findOrFail($id)->update($request->only(self::EXPENSE_FIELDS));
 
         return $this->respondSaved();
     }
@@ -163,6 +167,8 @@ class FinanceController extends Controller
             'amount' => 'required|numeric|min:0.01|max:99999999',
             'spent_on' => 'required|date_format:Y-m-d|after:2020-01-01|before_or_equal:' . $this->expenseService->getToday()->toDateString(),
             'note' => 'nullable|string|max:255',
+            'staff_id' => 'nullable|integer|exists:delivery_men,id',
+            'paid_from' => ['nullable', Rule::enum(CashPlace::class)],
         ];
     }
 

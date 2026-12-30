@@ -6,6 +6,7 @@ use App\Http\Controllers\RestAPI\v2\delivery_man\auth\LoginController as Deliver
 use App\Http\Controllers\RestAPI\v2\delivery_man\ChatController as DeliveryChatController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManOrderActionController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\CashBoxController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\FinanceController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\OrderNotesFeedController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffOrderController;
@@ -222,6 +223,16 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::post('product-costs/estimate-missing', 'estimateMissingCosts');
                     Route::delete('product-costs/estimated', 'clearEstimatedCosts');
                     Route::put('product-costs/{productId}', 'setProductCost')->whereNumber('productId');
+                });
+
+                Route::controller(CashBoxController::class)->prefix('finance/cash-box')->middleware('delivery_man_role:admin')->group(function () {
+                    Route::get('/', 'getCashBox');
+                    Route::post('movements', 'addMovement');
+                    Route::delete('movements/{id}', 'deleteMovement')->whereNumber('id');
+                    Route::post('transfers', 'addTransfer');
+                    Route::post('counts', 'addCount');
+                    Route::get('handovers', 'getHandovers');
+                    Route::post('handovers', 'receiveHandover');
                 });
 
                 Route::controller(StaffWarehouseController::class)->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {

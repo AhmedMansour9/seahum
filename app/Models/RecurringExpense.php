@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CashPlace;
 use App\Enums\ExpenseCategory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -15,6 +16,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $note
  * @property int $day_of_month The last day is used in months that are shorter.
  * @property Carbon $next_due_on
+ * @property int|null $staff_id Delivery app account it was spent for; none when it is the shop's.
+ * @property CashPlace|null $paid_from Null leaves the cash box alone.
  * @property int|null $created_by Delivery app account that recorded it.
  */
 class RecurringExpense extends Model
@@ -23,6 +26,8 @@ class RecurringExpense extends Model
         'category',
         'amount',
         'note',
+        'staff_id',
+        'paid_from',
         'day_of_month',
         'next_due_on',
         'created_by',
@@ -33,6 +38,8 @@ class RecurringExpense extends Model
         'amount' => 'float',
         'day_of_month' => 'integer',
         'next_due_on' => 'date:Y-m-d',
+        'staff_id' => 'integer',
+        'paid_from' => CashPlace::class,
         'created_by' => 'integer',
     ];
 
