@@ -9975,4 +9975,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"send_test_notification" => "ابعت إشعار تجربة",
 	"saved_successfully" => "اتحفظ",
 	"the_amount_is_more_than_what_is_left_with_the_delivery_man" => "المبلغ أكبر من الباقي مع المندوب في اليوم ده",
+	"settle_the_account_of_the_supplier_before_deleting_him" => "سدّد حساب المورد الأول قبل ما تمسحه",
 ];

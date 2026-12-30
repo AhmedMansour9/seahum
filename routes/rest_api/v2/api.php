@@ -7,6 +7,7 @@ use App\Http\Controllers\RestAPI\v2\delivery_man\ChatController as DeliveryChatC
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManOrderActionController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\CashBoxController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\SupplierController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\FinanceController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\OrderNotesFeedController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffOrderController;
@@ -235,6 +236,17 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::post('handovers', 'receiveHandover');
                     Route::get('reminder', 'getReminder');
                     Route::post('reminder/stop', 'stopReminder');
+                });
+
+                Route::controller(SupplierController::class)->prefix('finance')->middleware('delivery_man_role:admin')->group(function () {
+                    Route::get('suppliers', 'getSuppliers');
+                    Route::post('suppliers', 'saveSupplier');
+                    Route::get('suppliers/{id}', 'getSupplier')->whereNumber('id');
+                    Route::put('suppliers/{id}', 'saveSupplier')->whereNumber('id');
+                    Route::delete('suppliers/{id}', 'deleteSupplier')->whereNumber('id');
+                    Route::post('suppliers/{id}/invoices', 'addInvoice')->whereNumber('id');
+                    Route::post('suppliers/{id}/payments', 'addPayment')->whereNumber('id');
+                    Route::delete('supplier-invoices/{id}', 'deleteInvoice')->whereNumber('id');
                 });
 
                 Route::controller(StaffWarehouseController::class)->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {

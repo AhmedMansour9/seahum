@@ -7,11 +7,10 @@ use App\Enums\CashPlace;
 use App\Http\Controllers\Controller;
 use App\Services\CashBoxService;
 use App\Services\ExpenseService;
-use App\Utils\Helpers;
+use App\Traits\RespondsToFinanceRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 /**
@@ -19,9 +18,7 @@ use Illuminate\Validation\Rule;
  */
 class CashBoxController extends Controller
 {
-    private const AMOUNT_RULE = 'required|numeric|min:0.01|max:99999999';
-
-    private const NOTE_RULE = 'nullable|string|max:255';
+    use RespondsToFinanceRequests;
 
     public function __construct(
         private readonly CashBoxService $cashBoxService,
@@ -36,6 +33,7 @@ class CashBoxController extends Controller
         if ($invalidResponse = $this->getInvalidResponse(request: $request, rules: $rules)) {
             return $invalidResponse;
         }
+        $this->cashBoxService->syncOnlinePayments();
         $balances = $this->cashBoxService->getBalances();
 
         return response()->json([
@@ -179,33 +177,5 @@ class CashBoxController extends Controller
         $this->cashBoxService->stopReminders(deliveryManId: (int)$request['delivery_man_id'], day: Carbon::parse($request['day']));
 
         return $this->respondSaved();
-    }
-
-    /**
-     * @return array<int, mixed>
-     */
-    private function getPlaceRule(): array
-    {
-        return ['required', Rule::enum(CashPlace::class)];
-    }
-
-    private function getDayRule(): string
-    {
-        return 'required|date_format:Y-m-d|after:2020-01-01|before_or_equal:' . $this->expenseService->getToday()->toDateString();
-    }
-
-    /**
-     * @param array<string, mixed> $rules
-     */
-    private function getInvalidResponse(Request $request, array $rules): ?JsonResponse
-    {
-        $validator = Validator::make($request->all(), $rules);
-
-        return $validator->fails() ? response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403) : null;
-    }
-
-    private function respondSaved(): JsonResponse
-    {
-        return response()->json(['message' => translate('saved_successfully')]);
     }
 }

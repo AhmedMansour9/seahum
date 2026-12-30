@@ -3255,4 +3255,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"send_test_notification" => "Send test notification",
 	"saved_successfully" => "Saved",
 	"the_amount_is_more_than_what_is_left_with_the_delivery_man" => "The amount is more than what is left with the delivery man for that day",
+	"settle_the_account_of_the_supplier_before_deleting_him" => "Settle the account of the supplier before deleting them",
 ];

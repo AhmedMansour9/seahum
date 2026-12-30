@@ -69,7 +69,7 @@ class CashBoxTest extends TestCase
             $table->string('status');
             $table->timestamps();
         });
-        foreach (['2026_10_29_002728_create_delivery_man_devices_table', '2026_12_29_110000_create_expenses_tables', '2026_12_30_120000_create_cash_movements_table'] as $migration) {
+        foreach (['2026_10_29_002728_create_delivery_man_devices_table', '2026_12_29_110000_create_expenses_tables', '2026_12_30_120000_create_cash_movements_table', '2026_12_30_180000_create_suppliers_tables'] as $migration) {
             (require base_path("database/migrations/$migration.php"))->up();
         }
     }
@@ -215,6 +215,43 @@ class CashBoxTest extends TestCase
         $this->assertSame(['0 0,20-23 * * *', 'Africa/Cairo'], [$event->expression, $event->timezone]);
     }
 
+    public function test_online_payments_come_in_by_themselves_once_and_follow_their_orders(): void
+    {
+        $this->createDeliveredOrder(null, ['order_amount' => 9000, 'payment_status' => 'paid'], day: self::YESTERDAY);
+        $paid = $this->createDeliveredOrder(null, ['order_amount' => 1000.02, 'shipping_cost' => 75, 'order_source' => 'easy_orders', 'payment_status' => 'paid', 'payment_method' => 'cash_on_delivery']);
+        $unconfirmed = $this->createDeliveredOrder(null, ['order_amount' => 500, 'payment_method' => 'offline_payment']);
+        $this->createDeliveredOrder(null, ['order_amount' => 300, 'payment_method' => 'cash_on_delivery']);
+
+        $this->getCashBox();
+        $cashBox = $this->getCashBox();
+        $this->assertEquals([0, 0, 1575], array_column($cashBox['balances'], 'amount'));
+        $this->assertEquals([[$unconfirmed, true, 500], [$paid, false, 1075]], array_map(fn (array $movement): array => [$movement['order_id'], $movement['is_unconfirmed'], $movement['amount']], $cashBox['movements']));
+
+        DB::table('orders')->where('id', $paid)->update(['order_amount' => 1200]);
+        DB::table('orders')->where('id', $unconfirmed)->update(['order_status' => 'returned']);
+        $this->assertEquals(1275, $this->getCashBox()['total']);
+
+        DB::table('orders')->where('id', $unconfirmed)->update(['order_status' => 'delivered']);
+        $this->assertEquals(1775, $this->getCashBox()['total']);
+    }
+
+    public function test_an_online_payment_that_never_arrived_stays_deleted(): void
+    {
+        $this->createDeliveredOrder(null, ['order_amount' => 500, 'payment_method' => 'offline_payment']);
+        $this->sendAs('DELETE', 'cash-box/movements/' . $this->getCashBox()['movements'][0]['id'])->assertOk();
+
+        $this->assertEquals(0, $this->getCashBox()['total']);
+    }
+
+    public function test_a_count_includes_the_online_payments_nobody_saw_yet(): void
+    {
+        $this->createDeliveredOrder(null, ['order_amount' => 500, 'payment_status' => 'paid']);
+
+        $this->sendAs('POST', 'cash-box/counts', ['place' => 'instapay', 'counted_amount' => 450])->assertJsonPath('difference', -50);
+
+        $this->assertEquals(450, $this->getCashBox()['total']);
+    }
+
     #[TestWith([['kind' => 'handover']])]
     #[TestWith([['place' => 'pocket']])]
     #[TestWith([['amount' => -5]])]
@@ -255,10 +292,12 @@ class CashBoxTest extends TestCase
         return DB::table('delivery_men')->insertGetId(['f_name' => $name]);
     }
 
-    private function createDeliveredOrder(?int $deliveryManId, array $data, string $day = self::TODAY): void
+    private function createDeliveredOrder(?int $deliveryManId, array $data, string $day = self::TODAY): int
     {
         $orderId = DB::table('orders')->insertGetId(['delivery_man_id' => $deliveryManId, 'updated_at' => self::TODAY . ' 19:00:00', ...$data]);
         DB::table('order_status_histories')->insert(['order_id' => $orderId, 'status' => 'delivered', 'created_at' => "$day 15:00:00"]);
+
+        return $orderId;
     }
 
     private function addMovement(string $kind, string $place, float $amount): void

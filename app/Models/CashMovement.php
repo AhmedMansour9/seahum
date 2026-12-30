@@ -22,6 +22,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $collected_for Day of the delivered orders a handover pays for.
  * @property string|null $transfer_key Shared by the two sides of a transfer.
  * @property float|null $counted_amount What was really there at a count; the amount is then the difference.
+ * @property int|null $supplier_id Whom the money was paid to.
+ * @property int|null $order_id Order paid online; a deleted payment stays deleted.
  * @property int|null $created_by Delivery app account that recorded it.
  */
 class CashMovement extends Model
@@ -38,6 +40,8 @@ class CashMovement extends Model
         'collected_for',
         'transfer_key',
         'counted_amount',
+        'supplier_id',
+        'order_id',
         'created_by',
     ];
 
@@ -49,6 +53,8 @@ class CashMovement extends Model
         'delivery_man_id' => 'integer',
         'collected_for' => 'date:Y-m-d',
         'counted_amount' => 'float',
+        'supplier_id' => 'integer',
+        'order_id' => 'integer',
         'created_by' => 'integer',
     ];
 

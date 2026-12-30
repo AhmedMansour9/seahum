@@ -52,6 +52,7 @@ class NetProfitTest extends TestCase
         (require base_path('database/migrations/2026_10_29_002728_create_delivery_man_devices_table.php'))->up();
         (require base_path('database/migrations/2026_12_29_110000_create_expenses_tables.php'))->up();
         (require base_path('database/migrations/2026_12_30_120000_create_cash_movements_table.php'))->up();
+        (require base_path('database/migrations/2026_12_30_180000_create_suppliers_tables.php'))->up();
         config(['meta_ads' => ['access_token' => 'read-token', 'account_id' => '123', 'api_base_url' => 'https://graph.facebook.com/v25.0']]);
         Http::preventStrayRequests();
     }

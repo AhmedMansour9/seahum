@@ -9,4 +9,6 @@ enum CashMovementKind: string
     case Handover = 'handover';
     case Transfer = 'transfer';
     case Count = 'count';
+    case SupplierPayment = 'supplier_payment';
+    case OnlinePayment = 'online_payment';
 }

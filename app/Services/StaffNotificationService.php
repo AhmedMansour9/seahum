@@ -35,6 +35,7 @@ class StaffNotificationService
     public const FOLLOW_UP_SUMMARY_TYPE = 'admin_follow_up_summary';
     public const ADS_BALANCE_TYPE = 'staff_ads_balance';
     public const CASH_REMINDER_TYPE = 'staff_cash_reminder';
+    public const SUPPLIER_PAYMENTS_TYPE = 'staff_supplier_payments';
 
     /** Channel the delivery app creates to pop up over the screen with a sound, also while the app is closed. */
     public const POP_UP_CHANNEL_ID = 'seahum_delivery';
@@ -341,6 +342,29 @@ class StaffNotificationService
             'image' => '',
             'order_id' => 0,
             'type' => self::CASH_REMINDER_TYPE,
+            'android_channel_id' => self::POP_UP_CHANNEL_ID,
+        ]);
+    }
+
+    /**
+     * @param Collection<int, array{name: string, amount: float, due_on: string}> $payments
+     */
+    public function notifySupplierPaymentsDue(Collection $payments, Carbon $today): void
+    {
+        $total = $this->formatMoney(amount: $payments->sum('amount'));
+        $who = $payments->count() === 1 ? $payments->first()['name'] : $payments->count() . ' موردين';
+        $getDay = fn (string $dueOn): string => match (true) {
+            $dueOn < $today->toDateString() => 'متأخر من ' . Carbon::parse($dueOn)->format('d/m'),
+            $dueOn === $today->toDateString() => 'النهارده',
+            default => 'بكرة',
+        };
+
+        $this->sendToAccounts(accounts: $this->getStaffAccounts(roles: [DeliveryManAppRole::Admin]), data: [
+            'title' => '🧾 ميعاد دفع ' . $total . ' لـ ' . $who,
+            'description' => $this->listFirst(lines: $payments->map(fn (array $payment): string => $payment['name'] . ': ' . $this->formatMoney(amount: $payment['amount']) . ' (' . $getDay($payment['due_on']) . ')')),
+            'image' => '',
+            'order_id' => 0,
+            'type' => self::SUPPLIER_PAYMENTS_TYPE,
             'android_channel_id' => self::POP_UP_CHANNEL_ID,
         ]);
     }
