@@ -59,10 +59,16 @@ class FinanceController extends Controller
         return response()->json([
             ...$this->expenseService->getTotals(dateFrom: $dateFrom, dateTo: $dateTo),
             'currency' => config('order_whatsapp.currency_label'),
-            'expenses' => Expense::spentBetween(dateFrom: $dateFrom, dateTo: $dateTo)
+            'expenses' => Expense::with('receipt')
+                ->spentBetween(dateFrom: $dateFrom, dateTo: $dateTo)
                 ->orderByDesc('spent_on')
                 ->orderByDesc('id')
-                ->get(['id', 'category', 'amount', 'spent_on', 'note', 'recurring_expense_id', 'staff_id', 'paid_from']),
+                ->get()
+                ->map(fn (Expense $expense): array => [
+                    ...$expense->only(['id', 'category', 'amount', 'note', 'recurring_expense_id', 'staff_id', 'paid_from']),
+                    'spent_on' => $expense->spent_on->toDateString(),
+                    'receipt_url' => $expense->receipt?->getUrl(),
+                ]),
             'recurring_expenses' => RecurringExpense::orderBy('next_due_on')->get(['id', 'category', 'amount', 'note', 'next_due_on', 'staff_id', 'paid_from']),
             'people' => $this->expenseService->getPeople(),
         ]);
@@ -70,11 +76,15 @@ class FinanceController extends Controller
 
     public function addExpense(Request $request): JsonResponse
     {
-        if ($invalidResponse = $this->getInvalidResponse(request: $request, rules: [...$this->getExpenseRules(), 'repeats_monthly' => 'boolean'])) {
+        if ($invalidResponse = $this->getInvalidResponse(request: $request, rules: [
+            ...$this->getExpenseRules(),
+            'repeats_monthly' => ['boolean', Rule::prohibitedIf($request->boolean('repeats_monthly') && $request['paid_from'] === CashPlace::Custody->value)],
+            'receipt_id' => ['nullable', 'integer', Rule::exists('expense_receipts', 'id')->whereNull('expense_id')->where('created_by', $request['delivery_man']->id)],
+        ])) {
             return $invalidResponse;
         }
         $this->expenseService->add(
-            data: $request->only(self::EXPENSE_FIELDS),
+            data: $request->only([...self::EXPENSE_FIELDS, 'receipt_id']),
             repeatsMonthly: $request->boolean('repeats_monthly'),
             createdBy: $request['delivery_man']->id,
         );
@@ -94,7 +104,7 @@ class FinanceController extends Controller
 
     public function deleteExpense(int $id): JsonResponse
     {
-        Expense::whereKey($id)->delete();
+        $this->expenseService->delete(expenseId: $id);
 
         return $this->respondSaved();
     }

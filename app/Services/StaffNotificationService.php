@@ -36,6 +36,7 @@ class StaffNotificationService
     public const ADS_BALANCE_TYPE = 'staff_ads_balance';
     public const CASH_REMINDER_TYPE = 'staff_cash_reminder';
     public const SUPPLIER_PAYMENTS_TYPE = 'staff_supplier_payments';
+    public const EXPENSES_QUESTION_TYPE = 'staff_expenses_question';
 
     /** Channel the delivery app creates to pop up over the screen with a sound, also while the app is closed. */
     public const POP_UP_CHANNEL_ID = 'seahum_delivery';
@@ -365,6 +366,28 @@ class StaffNotificationService
             'image' => '',
             'order_id' => 0,
             'type' => self::SUPPLIER_PAYMENTS_TYPE,
+            'android_channel_id' => self::POP_UP_CHANNEL_ID,
+        ]);
+    }
+
+    /**
+     * @param array{account: DeliveryMan, count: int, total: float, custody: float, receipts: int} $spender
+     */
+    public function askAboutExpenses(array $spender): void
+    {
+        $this->sendToAccounts(accounts: collect([$spender['account']]), data: [
+            'title' => $spender['count'] === 0
+                ? '🧾 ما سجّلتش مصاريف النهارده، صرفت حاجة؟'
+                : '🧾 سجّلت النهارده مصاريف بـ ' . $this->formatMoney(amount: $spender['total']) . ' (عددها ' . $spender['count'] . ')، فيه حاجة ناقصة؟',
+            'description' => implode("\n", array_filter([
+                $spender['receipts'] > 0 ? 'إيصالات مستنية تكمّلها: ' . $spender['receipts'] : null,
+                $spender['custody'] > 0 ? 'المفروض فاضل معاك من العهدة ' . $this->formatMoney(amount: $spender['custody']) : null,
+                $spender['custody'] < 0 ? 'صرفت من جيبك ' . $this->formatMoney(amount: -$spender['custody']) . ' زيادة عن العهدة' : null,
+                'اضغط وسجّل اللي ناقص',
+            ])),
+            'image' => '',
+            'order_id' => 0,
+            'type' => self::EXPENSES_QUESTION_TYPE,
             'android_channel_id' => self::POP_UP_CHANNEL_ID,
         ]);
     }

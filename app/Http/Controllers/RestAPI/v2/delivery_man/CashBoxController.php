@@ -4,6 +4,7 @@ namespace App\Http\Controllers\RestAPI\v2\delivery_man;
 
 use App\Enums\CashMovementKind;
 use App\Enums\CashPlace;
+use App\Enums\DeliveryManAppRole;
 use App\Http\Controllers\Controller;
 use App\Services\CashBoxService;
 use App\Services\ExpenseService;
@@ -35,10 +36,12 @@ class CashBoxController extends Controller
         }
         $this->cashBoxService->syncOnlinePayments();
         $balances = $this->cashBoxService->getBalances();
+        $custodies = $this->cashBoxService->getCustodies();
 
         return response()->json([
-            'total' => round(array_sum($balances), 2),
+            'total' => round(array_sum($balances) + $custodies->sum('amount'), 2),
             'balances' => collect($balances)->map(fn (float $amount, string $place): array => ['place' => $place, 'amount' => $amount])->values(),
+            'custodies' => $custodies,
             'movements' => $this->cashBoxService->getStatement(dateFrom: Carbon::parse($request['date_from']), dateTo: Carbon::parse($request['date_to'])),
             'currency' => config('order_whatsapp.currency_label'),
         ]);
@@ -108,6 +111,38 @@ class CashBoxController extends Controller
         )]);
     }
 
+    /**
+     * Money given to an admin to spend from, or what is left of it coming back.
+     */
+    public function moveCustody(Request $request): JsonResponse
+    {
+        $rules = [
+            'account_id' => ['required', 'integer', Rule::exists('delivery_men', 'id')->where('app_role', DeliveryManAppRole::Admin->value)],
+            'direction' => 'required|in:give,return',
+            'place' => $this->getPlaceRule(),
+            'amount' => self::AMOUNT_RULE,
+            'note' => self::NOTE_RULE,
+        ];
+        if ($invalidResponse = $this->getInvalidResponse(request: $request, rules: $rules)) {
+            return $invalidResponse;
+        }
+        $movement = [
+            'accountId' => (int)$request['account_id'],
+            'amount' => (float)$request['amount'],
+            'movedOn' => $this->expenseService->getToday()->toDateString(),
+            'note' => $request['note'],
+            'createdBy' => $request['delivery_man']->id,
+        ];
+        if ($request['direction'] === 'give') {
+            $this->cashBoxService->giveCustody(...$movement, from: CashPlace::from($request['place']));
+            return $this->respondSaved();
+        }
+
+        return $this->cashBoxService->returnCustody(...$movement, to: CashPlace::from($request['place']))
+            ? $this->respondSaved()
+            : response()->json(['errors' => [['code' => 'amount', 'message' => translate('the_amount_is_more_than_what_is_left_of_the_custody')]]], 403);
+    }
+
     public function deleteMovement(int $id): JsonResponse
     {
         $this->cashBoxService->delete(movementId: $id);
@@ -133,7 +168,7 @@ class CashBoxController extends Controller
             'delivery_man_id' => 'required|integer|exists:delivery_men,id',
             'day' => $this->getDayRule(),
             'amount' => self::AMOUNT_RULE,
-            'place' => $this->getPlaceRule(),
+            'place' => ['required', Rule::enum(CashPlace::class)],
             'note' => self::NOTE_RULE,
         ];
         if ($invalidResponse = $this->getInvalidResponse(request: $request, rules: $rules)) {

@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property float|null $counted_amount What was really there at a count; the amount is then the difference.
  * @property int|null $supplier_id Whom the money was paid to.
  * @property int|null $order_id Order paid online; a deleted payment stays deleted.
+ * @property int|null $custody_of Who holds the money, when its place is a custody.
  * @property int|null $created_by Delivery app account that recorded it.
  */
 class CashMovement extends Model
@@ -42,6 +43,7 @@ class CashMovement extends Model
         'counted_amount',
         'supplier_id',
         'order_id',
+        'custody_of',
         'created_by',
     ];
 
@@ -55,6 +57,7 @@ class CashMovement extends Model
         'counted_amount' => 'float',
         'supplier_id' => 'integer',
         'order_id' => 'integer',
+        'custody_of' => 'integer',
         'created_by' => 'integer',
     ];
 

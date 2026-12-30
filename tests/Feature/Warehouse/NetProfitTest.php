@@ -53,6 +53,7 @@ class NetProfitTest extends TestCase
         (require base_path('database/migrations/2026_12_29_110000_create_expenses_tables.php'))->up();
         (require base_path('database/migrations/2026_12_30_120000_create_cash_movements_table.php'))->up();
         (require base_path('database/migrations/2026_12_30_180000_create_suppliers_tables.php'))->up();
+        (require base_path('database/migrations/2026_12_30_210000_add_custody_and_expense_receipts.php'))->up();
         config(['meta_ads' => ['access_token' => 'read-token', 'account_id' => '123', 'api_base_url' => 'https://graph.facebook.com/v25.0']]);
         Http::preventStrayRequests();
     }
@@ -138,7 +139,7 @@ class NetProfitTest extends TestCase
 
         $list = $this->sendAs('GET', 'expenses?date_from=' . self::TODAY . '&date_to=' . self::TODAY)->assertOk()->json();
         $this->assertEquals(75.5, $list['total']);
-        $this->assertEquals(['id' => $id, 'category' => 'transport', 'amount' => 75.5, 'spent_on' => self::TODAY, 'note' => null, 'recurring_expense_id' => null, 'staff_id' => null, 'paid_from' => null], $list['expenses'][0]);
+        $this->assertEquals(['id' => $id, 'category' => 'transport', 'amount' => 75.5, 'spent_on' => self::TODAY, 'note' => null, 'recurring_expense_id' => null, 'staff_id' => null, 'paid_from' => null, 'receipt_url' => null], $list['expenses'][0]);
 
         $this->sendAs('DELETE', "expenses/$id")->assertOk();
         $this->assertSame(0, Expense::count());

@@ -65,7 +65,7 @@ class SupplierTest extends TestCase
             $table->string('status');
             $table->timestamps();
         });
-        foreach (['2026_10_29_002728_create_delivery_man_devices_table', '2026_12_29_110000_create_expenses_tables', '2026_12_30_120000_create_cash_movements_table', '2026_12_30_180000_create_suppliers_tables'] as $migration) {
+        foreach (['2026_10_29_002728_create_delivery_man_devices_table', '2026_12_29_110000_create_expenses_tables', '2026_12_30_120000_create_cash_movements_table', '2026_12_30_180000_create_suppliers_tables', '2026_12_30_210000_add_custody_and_expense_receipts'] as $migration) {
             (require base_path("database/migrations/$migration.php"))->up();
         }
     }

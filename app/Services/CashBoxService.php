@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\CashMovementKind;
 use App\Enums\CashPlace;
+use App\Enums\DeliveryManAppRole;
 use App\Enums\OrderSource;
 use App\Models\CashMovement;
 use App\Models\DeliveryMan;
@@ -35,9 +36,66 @@ class CashBoxService
         $movements = CashMovement::toBase()->selectRaw('place, sum(amount) as total')->groupBy('place')->pluck('total', 'place');
         $expenses = Expense::whereNotNull('paid_from')->toBase()->selectRaw('paid_from, sum(amount) as total')->groupBy('paid_from')->pluck('total', 'paid_from');
 
-        return collect(CashPlace::cases())
+        return collect(CashPlace::shared())
             ->mapWithKeys(fn (CashPlace $place): array => [$place->value => round((float)($movements[$place->value] ?? 0) - (float)($expenses[$place->value] ?? 0), 2)])
             ->all();
+    }
+
+    /**
+     * What each account holds to spend from; negative when he paid more than he was given.
+     *
+     * @return array<int, float> Keyed by account.
+     */
+    public function getCustodyBalances(): array
+    {
+        $given = CashMovement::where('place', CashPlace::Custody)->toBase()->selectRaw('custody_of, sum(amount) as total')->groupBy('custody_of')->pluck('total', 'custody_of');
+        $spent = Expense::where('paid_from', CashPlace::Custody)->whereNotNull('created_by')->toBase()->selectRaw('created_by, sum(amount) as total')->groupBy('created_by')->pluck('total', 'created_by');
+
+        return $given->keys()->merge($spent->keys())->unique()
+            ->mapWithKeys(fn (int $accountId): array => [$accountId => round((float)($given[$accountId] ?? 0) - (float)($spent[$accountId] ?? 0), 2)])
+            ->all();
+    }
+
+    /**
+     * The admins, who can hold a custody, and anyone else who still holds one.
+     *
+     * @return Collection<int, array{id: int, name: string, amount: float}>
+     */
+    public function getCustodies(): Collection
+    {
+        $balances = $this->getCustodyBalances();
+
+        return DeliveryMan::where(fn (Builder $query) => $query->where(['seller_id' => 0, 'is_active' => 1, 'app_role' => DeliveryManAppRole::Admin->value])->orWhereIn('id', array_keys(array_filter($balances))))
+            ->orderBy('id')
+            ->get()
+            ->toBase()
+            ->map(fn (DeliveryMan $account): array => ['id' => $account->id, 'name' => $this->getName($account), 'amount' => $balances[$account->id] ?? 0.0]);
+    }
+
+    /**
+     * Gives an admin money from the cash box to spend from.
+     */
+    public function giveCustody(int $accountId, CashPlace $from, float $amount, string $movedOn, ?string $note, ?int $createdBy): void
+    {
+        $this->transfer(from: $from, to: CashPlace::Custody, amount: $amount, movedOn: $movedOn, note: $note, createdBy: $createdBy, custodyOf: $accountId);
+    }
+
+    /**
+     * Puts what is left of a custody back in the cash box.
+     *
+     * @return bool False when it is more than the account still holds.
+     */
+    public function returnCustody(int $accountId, CashPlace $to, float $amount, string $movedOn, ?string $note, ?int $createdBy): bool
+    {
+        return DB::transaction(function () use ($accountId, $to, $amount, $movedOn, $note, $createdBy): bool {
+            DeliveryMan::whereKey($accountId)->lockForUpdate()->firstOrFail();
+            if ($amount > ($this->getCustodyBalances()[$accountId] ?? 0)) {
+                return false;
+            }
+            $this->transfer(from: CashPlace::Custody, to: $to, amount: $amount, movedOn: $movedOn, note: $note, createdBy: $createdBy, custodyOf: $accountId);
+
+            return true;
+        });
     }
 
     /**
@@ -51,7 +109,7 @@ class CashBoxService
         $expenses = Expense::spentBetween(dateFrom: $dateFrom, dateTo: $dateTo)->whereNotNull('paid_from')->get();
         $supplierNames = Supplier::withTrashed()->whereIn('id', $movements->pluck('supplier_id')->filter())->pluck('name', 'id');
         $unconfirmedOrderIds = Order::whereIn('id', $movements->pluck('order_id')->filter())->where('payment_status', '<>', 'paid')->pluck('id')->all();
-        $names = $this->getNames(ids: [...$movements->pluck('delivery_man_id'), ...$movements->pluck('created_by'), ...$expenses->pluck('staff_id'), ...$expenses->pluck('created_by')]);
+        $names = $this->getNames(ids: [...$movements->pluck('delivery_man_id'), ...$movements->pluck('created_by'), ...$movements->pluck('custody_of'), ...$expenses->pluck('staff_id'), ...$expenses->pluck('created_by')]);
 
         return $movements->toBase()->map(fn (CashMovement $movement): array => [
             'id' => $movement->id,
@@ -62,6 +120,7 @@ class CashBoxService
             'date' => $movement->moved_on->toDateString(),
             'note' => $movement->note,
             'person' => $names[$movement->delivery_man_id] ?? $supplierNames[$movement->supplier_id] ?? null,
+            'custody_of' => $names[$movement->custody_of] ?? null,
             'order_id' => $movement->order_id,
             'is_unconfirmed' => in_array($movement->order_id, $unconfirmedOrderIds, true),
             'collected_for' => $movement->collected_for?->toDateString(),
@@ -77,6 +136,7 @@ class CashBoxService
             'date' => $expense->spent_on->toDateString(),
             'note' => $expense->note,
             'person' => $names[$expense->staff_id] ?? null,
+            'custody_of' => $expense->paid_from === CashPlace::Custody ? $names[$expense->created_by] ?? null : null,
             'order_id' => null,
             'is_unconfirmed' => false,
             'collected_for' => null,
@@ -98,10 +158,10 @@ class CashBoxService
         ]);
     }
 
-    public function transfer(CashPlace $from, CashPlace $to, float $amount, string $movedOn, ?string $note, ?int $createdBy): void
+    public function transfer(CashPlace $from, CashPlace $to, float $amount, string $movedOn, ?string $note, ?int $createdBy, ?int $custodyOf = null): void
     {
         $transferKey = (string)Str::uuid();
-        DB::transaction(function () use ($from, $to, $amount, $movedOn, $note, $createdBy, $transferKey): void {
+        DB::transaction(function () use ($from, $to, $amount, $movedOn, $note, $createdBy, $custodyOf, $transferKey): void {
             foreach ([[$from, -$amount], [$to, $amount]] as [$place, $signedAmount]) {
                 CashMovement::create([
                     'kind' => CashMovementKind::Transfer,
@@ -110,6 +170,7 @@ class CashBoxService
                     'moved_on' => $movedOn,
                     'note' => $note,
                     'transfer_key' => $transferKey,
+                    'custody_of' => $place === CashPlace::Custody ? $custodyOf : null,
                     'created_by' => $createdBy,
                 ]);
             }
@@ -245,7 +306,7 @@ class CashBoxService
     }
 
     /**
-     * The delivery man's row is locked, so the same money is not received twice when two admins press together.
+     * A custody is the one of whoever receives the money. The delivery man's row is locked, so the same money is not received twice when two admins press together.
      *
      * @return bool False when it is more than he still holds of that day.
      */
@@ -266,6 +327,7 @@ class CashBoxService
                 'note' => $note,
                 'delivery_man_id' => $deliveryManId,
                 'collected_for' => $day->toDateString(),
+                'custody_of' => $place === CashPlace::Custody ? $createdBy : null,
                 'created_by' => $createdBy,
             ]);
 

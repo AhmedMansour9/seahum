@@ -7,6 +7,7 @@ use App\Http\Controllers\RestAPI\v2\delivery_man\ChatController as DeliveryChatC
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManOrderActionController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\CashBoxController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\QuickExpenseController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\SupplierController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\FinanceController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\OrderNotesFeedController;
@@ -232,10 +233,17 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::delete('movements/{id}', 'deleteMovement')->whereNumber('id');
                     Route::post('transfers', 'addTransfer');
                     Route::post('counts', 'addCount');
+                    Route::post('custody', 'moveCustody');
                     Route::get('handovers', 'getHandovers');
                     Route::post('handovers', 'receiveHandover');
                     Route::get('reminder', 'getReminder');
                     Route::post('reminder/stop', 'stopReminder');
+                });
+
+                Route::controller(QuickExpenseController::class)->prefix('finance')->middleware('delivery_man_role:admin')->group(function () {
+                    Route::get('quick-expense', 'getOverview');
+                    Route::post('expense-receipts', 'addReceipt');
+                    Route::delete('expense-receipts/{id}', 'deleteReceipt')->whereNumber('id');
                 });
 
                 Route::controller(SupplierController::class)->prefix('finance')->middleware('delivery_man_role:admin')->group(function () {

@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Enums\ExpenseCategory;
 use App\Models\DeliveryMan;
 use App\Models\Expense;
+use App\Models\ExpenseReceipt;
 use App\Models\RecurringExpense;
+use App\Utils\ImageManager;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 class ExpenseService
 {
     /**
-     * @param array{category: string, amount: float|string, spent_on: string, note?: string|null, staff_id?: int|null, paid_from?: string|null} $data
+     * @param array{category: string, amount: float|string, spent_on: string, note?: string|null, staff_id?: int|null, paid_from?: string|null, receipt_id?: int|null} $data
      */
     public function add(array $data, bool $repeatsMonthly, ?int $createdBy): void
     {
@@ -26,7 +28,10 @@ class ExpenseService
             'created_by' => $createdBy,
         ];
         if (!$repeatsMonthly) {
-            Expense::create([...$expense, 'spent_on' => $data['spent_on']]);
+            DB::transaction(function () use ($expense, $data): void {
+                $savedExpense = Expense::create([...$expense, 'spent_on' => $data['spent_on']]);
+                ExpenseReceipt::whereKey($data['receipt_id'] ?? null)->whereNull('expense_id')->update(['expense_id' => $savedExpense->id]);
+            });
             return;
         }
 
@@ -36,6 +41,18 @@ class ExpenseService
             'next_due_on' => $data['spent_on'],
         ]);
         $this->recordDueMonths(recurringExpenseId: $recurringExpense->id);
+    }
+
+    public function delete(int $expenseId): void
+    {
+        $receipt = ExpenseReceipt::where('expense_id', $expenseId)->first();
+        DB::transaction(function () use ($expenseId, $receipt): void {
+            Expense::whereKey($expenseId)->delete();
+            $receipt?->delete();
+        });
+        if ($receipt) {
+            ImageManager::delete(ExpenseReceipt::IMAGE_DIRECTORY . '/' . $receipt->image);
+        }
     }
 
     /**

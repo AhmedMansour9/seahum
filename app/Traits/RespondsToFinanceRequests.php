@@ -24,7 +24,7 @@ trait RespondsToFinanceRequests
      */
     private function getPlaceRule(): array
     {
-        return ['required', Rule::enum(CashPlace::class)];
+        return ['required', Rule::enum(CashPlace::class)->only(CashPlace::shared())];
     }
 
     private function getDayRule(): string
