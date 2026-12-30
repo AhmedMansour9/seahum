@@ -15,10 +15,6 @@ use Illuminate\Support\Collection;
  */
 class QuickExpenseService
 {
-    private const SHORTCUTS_FROM_LAST_DAYS = 60;
-
-    private const MAX_SHORTCUTS = 8;
-
     private const ASKED_WHEN_SPENT_IN_LAST_DAYS = 14;
 
     public function __construct(
@@ -34,7 +30,7 @@ class QuickExpenseService
     public function getOverview(int $accountId): array
     {
         return [
-            'shortcuts' => $this->getShortcuts(),
+            'people' => $this->expenseService->getPeople(),
             'custody' => $this->cashBoxService->getCustodyBalances()[$accountId] ?? 0,
             'today' => $this->getToday(accountId: $accountId),
             'receipts' => ExpenseReceipt::waitingFor($accountId)->oldest('id')->get()->map(fn (ExpenseReceipt $receipt): array => [
@@ -82,30 +78,6 @@ class QuickExpenseService
                 'receipts' => ExpenseReceipt::waitingFor($account->id)->count(),
             ])
             ->filter(fn (array $spender): bool => $spender['custody'] != 0 || $spender['receipts'] > 0 || in_array($spender['account']->id, $recentSpenderIds, true))
-            ->values();
-    }
-
-    /**
-     * The expenses written most often, so one tap fills them again.
-     *
-     * @return Collection<int, array{category: string, note: string, amount: float}>
-     */
-    private function getShortcuts(): Collection
-    {
-        return Expense::whereNull('recurring_expense_id')
-            ->whereNotNull('note')
-            ->whereDate('spent_on', '>=', $this->expenseService->getToday()->subDays(self::SHORTCUTS_FROM_LAST_DAYS)->toDateString())
-            ->latest('id')
-            ->get()
-            ->toBase()
-            ->groupBy(fn (Expense $expense): string => $expense->category->value . '|' . mb_strtolower(trim($expense->note)))
-            ->sortByDesc(fn (Collection $expenses): int => $expenses->count())
-            ->take(self::MAX_SHORTCUTS)
-            ->map(fn (Collection $expenses): array => [
-                'category' => $expenses->first()->category->value,
-                'note' => trim($expenses->first()->note),
-                'amount' => $expenses->first()->amount,
-            ])
             ->values();
     }
 

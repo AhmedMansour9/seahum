@@ -127,18 +127,18 @@ class QuickExpenseTest extends TestCase
         $this->assertSame([0, 0], [CashMovement::count(), Expense::count()]);
     }
 
-    public function test_the_quick_sheet_offers_the_usual_expenses_and_what_was_spent_today(): void
+    public function test_the_quick_sheet_tells_who_an_expense_can_be_for_and_what_was_spent_today(): void
     {
         [$moursy, $ahmed] = [$this->createAdmin('Moursy'), $this->createAdmin('Ahmed')];
         $this->moveCustody($moursy, 'give', 1000);
         $this->spend($moursy, ['note' => 'Ice', 'amount' => 50, 'spent_on' => '2026-12-29']);
-        $this->spend($moursy, ['note' => 'Bags', 'amount' => 300]);
+        $this->spend($moursy, ['note' => 'Bags', 'amount' => 300, 'staff_id' => $ahmed]);
         $this->spend($ahmed, ['note' => 'ice ', 'amount' => 70, 'paid_from' => 'cash']);
         $this->spend($moursy, ['note' => 'Old', 'amount' => 5, 'spent_on' => '2026-10-01', 'paid_from' => 'cash']);
 
         $overview = $this->sendAs($moursy, 'GET', 'quick-expense')->assertOk()->json();
 
-        $this->assertEquals([['category' => 'transport', 'note' => 'ice', 'amount' => 70], ['category' => 'transport', 'note' => 'Bags', 'amount' => 300]], $overview['shortcuts']);
+        $this->assertSame(['Moursy', 'Ahmed'], array_column($overview['people'], 'name'));
         $this->assertEquals([650, ['count' => 1, 'total' => 300]], [$overview['custody'], $overview['today']]);
     }
 
@@ -190,7 +190,7 @@ class QuickExpenseTest extends TestCase
     {
         $account = $this->createAdmin('Other', role: $role);
         foreach ([['GET', 'quick-expense'], ['POST', 'expense-receipts'], ['DELETE', 'expense-receipts/1'], ['POST', 'cash-box/custody']] as [$method, $path]) {
-            $this->sendAs($account, $method, $path)->assertForbidden()->assertJsonMissingPath('shortcuts');
+            $this->sendAs($account, $method, $path)->assertForbidden()->assertJsonMissingPath('people');
         }
     }
 
