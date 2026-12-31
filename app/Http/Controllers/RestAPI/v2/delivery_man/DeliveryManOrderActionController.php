@@ -31,6 +31,7 @@ class DeliveryManOrderActionController extends Controller
         $today = now(config('order_regions.timezone'));
 
         return $this->runOnOpenOrder(
+            name: 'postpone',
             request: $request,
             rules: [
                 'scheduled_for' => [
@@ -52,6 +53,7 @@ class DeliveryManOrderActionController extends Controller
     public function cancel(Request $request): JsonResponse
     {
         return $this->runOnOpenOrder(
+            name: 'cancel',
             request: $request,
             rules: [
                 'reason' => 'required|string|max:150',
@@ -68,6 +70,7 @@ class DeliveryManOrderActionController extends Controller
     public function addNote(Request $request): JsonResponse
     {
         return $this->runOnOpenOrder(
+            name: 'note',
             request: $request,
             rules: ['note' => 'required|string|max:500'],
             action: function (Order $order) use ($request): array {
@@ -82,8 +85,12 @@ class DeliveryManOrderActionController extends Controller
      * @param array<string, mixed> $rules
      * @param Closure(Order): array{status: int, message: string} $action
      */
-    private function runOnOpenOrder(Request $request, array $rules, Closure $action): JsonResponse
+    private function runOnOpenOrder(string $name, Request $request, array $rules, Closure $action): JsonResponse
     {
+        if (!$this->deliveryManOrderActionService->isAllowed(action: $name, account: $request['delivery_man'])) {
+            return response()->json(['errors' => [['code' => 'action', 'message' => translate('only_the_office_postpones_and_cancels_orders')]]], 403);
+        }
+
         $validator = Validator::make($request->all(), ['order_id' => 'required|integer'] + $rules);
         if ($validator->fails()) {
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);

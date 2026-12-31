@@ -36,6 +36,7 @@ class DeliveryManOrderActionsTest extends TestCase
         parent::setUp();
 
         $this->createTables();
+        config(['order_contact.delivery_man.actions' => ['postpone', 'note', 'cancel']]);
         $this->withoutMiddleware(ActivationCheckMiddleware::class);
         Event::fake([OrderStatusEvent::class]);
         Carbon::setTestNow(Carbon::parse('2026-12-23 12:00:00', 'Africa/Cairo'));
@@ -152,6 +153,28 @@ class DeliveryManOrderActionsTest extends TestCase
             'cancel without a reason' => ['PUT', 'cancel-order', []],
             'empty note' => ['POST', 'order-note', ['note' => '  ']],
         ];
+    }
+
+    public function test_a_delivery_man_only_writes_notes_while_postponing_and_canceling_are_left_to_the_office(): void
+    {
+        $this->assertSame(['note'], (require config_path('order_contact.php'))['delivery_man']['actions']);
+        config(['order_contact.delivery_man.actions' => ['note']]);
+        $orderId = $this->createOrder();
+        $message = 'التأجيل والإلغاء من الإدارة بس. اكتب ملاحظة على الأوردر وكلّم الإدارة';
+        $refusedRequests = [
+            'postpone-order' => ['scheduled_for' => '2026-12-24', 'reason' => 'مش في البيت'],
+            'cancel-order' => ['reason' => 'العميل غيّر رأيه'],
+            'update-order-status' => ['status' => 'canceled'],
+            'update-expected-delivery' => ['expected_delivery_date' => '2026-12-24'],
+        ];
+
+        foreach ($refusedRequests as $action => $data) {
+            $this->send('PUT', $action, ['order_id' => $orderId] + $data, ['lang' => 'eg'])->assertForbidden()->assertJsonPath('errors.0.message', $message);
+        }
+        $this->send('POST', 'order-note', ['order_id' => $orderId, 'note' => 'عايزه بكرة'])->assertOk();
+
+        $order = Order::findOrFail($orderId);
+        $this->assertSame(['out_for_delivery', null], [$order->order_status, $order->scheduled_for]);
     }
 
     public function test_another_delivery_mans_order_cannot_be_touched(): void

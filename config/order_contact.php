@@ -67,6 +67,8 @@ return [
      * meet at the door, so the stats count them together.
      */
     'delivery_man' => [
+        // What he may do himself: add 'postpone' and 'cancel' to give them back, no app version needed.
+        'actions' => ['note'],
         'postpone_reasons' => [
             'مش في البيت',
             'مردش عليا',

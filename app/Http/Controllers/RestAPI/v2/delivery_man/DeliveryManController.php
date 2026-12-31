@@ -24,6 +24,7 @@ use App\Models\Review;
 use App\Models\User;
 use App\Services\DeliveryAppStaffService;
 use App\Services\DeliveryManLocationService;
+use App\Services\DeliveryManOrderActionService;
 use App\Services\DeliveryManOrderDisplayService;
 use App\Services\EasyOrdersWebhookService;
 use App\Services\OrderContactService;
@@ -57,6 +58,7 @@ class DeliveryManController extends Controller
         private OrderContactService $orderContactService,
         private DeliveryManLocationService $deliveryManLocationService,
         private DeliveryAppStaffService $deliveryAppStaffService,
+        private DeliveryManOrderActionService $deliveryManOrderActionService,
     ) {}
 
     public function info(Request $request): JsonResponse
@@ -213,6 +215,9 @@ class DeliveryManController extends Controller
         }
 
         $deliveryMan = $request['delivery_man'];
+        if ($request['status'] == 'canceled' && !$this->deliveryManOrderActionService->isAllowed(action: 'cancel', account: $deliveryMan)) {
+            return $this->respondOnlyTheOfficeMay();
+        }
         $cause = null;
         if ($request['status'] == 'canceled') {
             $cause = $request['cause'];
@@ -316,6 +321,9 @@ class DeliveryManController extends Controller
         }
 
         $d_man = $request['delivery_man'];
+        if (!$this->deliveryManOrderActionService->isAllowed(action: 'postpone', account: $d_man)) {
+            return $this->respondOnlyTheOfficeMay();
+        }
         $order = Order::with(['deliveryMan'])->where(['delivery_man_id' => $d_man['id'], 'id' => $request['order_id']])->first();
 
         if ($order->order_status == 'delivered') {
@@ -330,6 +338,11 @@ class DeliveryManController extends Controller
         OrderStatusEvent::dispatch('order_rescheduled_message', 'delivery_man', $order);
 
         return response()->json(['message' => 'Order status updated successfully!'], 200);
+    }
+
+    private function respondOnlyTheOfficeMay(): JsonResponse
+    {
+        return response()->json(['errors' => [['code' => 'action', 'message' => translate('only_the_office_postpones_and_cancels_orders')]]], 403);
     }
 
     public function order_update_is_pause(Request $request): JsonResponse

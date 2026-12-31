@@ -3257,4 +3257,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"the_amount_is_more_than_what_is_left_with_the_delivery_man" => "The amount is more than what is left with the delivery man for that day",
 	"the_amount_is_more_than_what_is_left_of_the_custody" => "The amount is more than what is left of the custody",
 	"settle_the_account_of_the_supplier_before_deleting_him" => "Settle the account of the supplier before deleting them",
+	"only_the_office_postpones_and_cancels_orders" => "Only the office can postpone or cancel orders. Write a note on the order and call the office",
 ];

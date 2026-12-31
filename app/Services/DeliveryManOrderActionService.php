@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\DeliveryManAppRole;
+use App\Models\DeliveryMan;
 use App\Models\Order;
 
 /**
@@ -17,6 +19,14 @@ class DeliveryManOrderActionService
         private readonly OrderContactService           $orderContactService,
     )
     {
+    }
+
+    /**
+     * Staff accounts are not limited; they postpone and cancel from their own screens.
+     */
+    public function isAllowed(string $action, DeliveryMan $account): bool
+    {
+        return $account->app_role !== DeliveryManAppRole::DeliveryMan || in_array($action, config('order_contact.delivery_man.actions'), true);
     }
 
     public function findAssignedOrder(int $orderId, int $deliveryManId): ?Order
