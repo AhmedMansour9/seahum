@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Category;
 use App\Models\Coupon;
 use Carbon\CarbonImmutable;
 
@@ -58,7 +59,7 @@ class AppPromoService
     public function getNewYearOffer(): ?array
     {
         return once(function (): ?array {
-            if (!$this->appFreeDeliveryOfferService->isRunning() || !$this->deliveryZoneService->isEnabled()) {
+            if (!$this->isAppDeliveryFree()) {
                 return null;
             }
 
@@ -73,6 +74,29 @@ class AppPromoService
                 'saved_amount' => $this->formatMoney(amount: $this->deliveryZoneService->getGreaterCairoPrice()),
             ];
         });
+    }
+
+    /**
+     * What a printed receipt tells the customer about the app: the free delivery while it runs, and the shown categories with products on sale.
+     *
+     * @return array{is_delivery_free: bool, category_names: array<int, string>}
+     */
+    public function getReceiptPromotion(): array
+    {
+        return [
+            'is_delivery_free' => $this->isAppDeliveryFree(),
+            'category_names' => Category::where(['position' => 0, 'home_status' => 1])
+                ->whereHas('product', fn ($query) => $query->where('status', 1))
+                ->priority()
+                ->get()
+                ->map(fn (Category $category): string => (string)$category->default_name)
+                ->all(),
+        ];
+    }
+
+    private function isAppDeliveryFree(): bool
+    {
+        return $this->appFreeDeliveryOfferService->isRunning() && $this->deliveryZoneService->isEnabled();
     }
 
     private function formatMoney(float $amount): string

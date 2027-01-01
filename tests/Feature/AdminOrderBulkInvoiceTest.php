@@ -6,6 +6,8 @@ use App\Contracts\Repositories\OrderRepositoryInterface;
 use App\Http\Middleware\ActivationCheckMiddleware;
 use App\Models\Admin;
 use App\Models\Order;
+use App\Services\AppFreeDeliveryOfferService;
+use App\Services\DeliveryZoneService;
 use App\Services\OrderInvoicePdfService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -80,6 +82,19 @@ class AdminOrderBulkInvoiceTest extends TestCase
             Schema::table('orders', fn (Blueprint $table) => $table->decimal($column)->default(0));
         }
         Schema::create('delivery_men', fn (Blueprint $table) => $table->id());
+        Schema::create('categories', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->unsignedTinyInteger('position')->default(0);
+            $table->boolean('home_status')->default(1);
+            $table->integer('priority')->default(0);
+        });
+        Schema::create('products', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('category_id');
+            $table->boolean('status')->default(1);
+        });
+        $this->setAppFreeDelivery(isRunning: false);
         Schema::create('currencies', function (Blueprint $table) {
             $table->id();
             $table->string('name');
@@ -97,6 +112,12 @@ class AdminOrderBulkInvoiceTest extends TestCase
             $table->json('name_translations')->nullable();
             $table->unsignedBigInteger('order_id')->nullable();
         });
+    }
+
+    private function setAppFreeDelivery(bool $isRunning): void
+    {
+        $this->mock(AppFreeDeliveryOfferService::class, fn ($mock) => $mock->shouldReceive('isRunning')->andReturn($isRunning));
+        $this->mock(DeliveryZoneService::class, fn ($mock) => $mock->shouldReceive('isEnabled')->andReturn(true));
     }
 
     private function createAdmin(): Admin
@@ -173,6 +194,26 @@ class AdminOrderBulkInvoiceTest extends TestCase
         $this->assertSame(2, substr_count($response->getContent(), 'assets/back-end/img/seahum-app-qr.svg'), 'Every receipt carries the code that opens the app page.');
         $this->assertFileExists(public_path('assets/back-end/img/seahum-app-qr.svg'));
         $this->assertSame(1, substr_count($response->getContent(), '50g Smoked Salmon'), 'Only the order holding the lucky wheel gift prints it.');
+    }
+
+    public function test_the_receipt_advertises_the_running_app_offer_and_the_shown_categories_with_products(): void
+    {
+        $this->prepareTablesForPrinting();
+        $orderId = $this->createOrder();
+        foreach ([['Shrimp', 1, 1, 2], ['Salmon', 1, 1, 1], ['Hidden sauces', 0, 1, 3], ['Empty wholesale', 1, null, 4], ['Stopped tools', 1, 0, 5]] as [$name, $homeStatus, $productStatus, $priority]) {
+            $categoryId = DB::table('categories')->insertGetId(['name' => $name, 'home_status' => $homeStatus, 'priority' => $priority]);
+            if (!is_null($productStatus)) {
+                DB::table('products')->insert(['category_id' => $categoryId, 'status' => $productStatus]);
+            }
+        }
+        $this->withoutMiddleware(ActivationCheckMiddleware::class)->actingAs($this->createAdmin(), 'admin');
+
+        $this->get(route('admin.orders.print-receipt', [$orderId]))->assertOk()
+            ->assertSeeInOrder(['Salmon', 'Shrimp'])
+            ->assertDontSee(['Hidden sauces', 'Empty wholesale', 'Stopped tools', translate('receipt_free_delivery_terms')]);
+
+        $this->setAppFreeDelivery(isRunning: true);
+        $this->get(route('admin.orders.print-receipt', [$orderId]))->assertOk()->assertSee(translate('receipt_free_delivery_terms'));
     }
 
     public function test_the_customers_invoice_lists_the_lucky_wheel_gift_of_the_order(): void

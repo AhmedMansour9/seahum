@@ -3262,4 +3262,8 @@ ____________________________________________________on_search_engines_and_see_th
 	"receipt_scan_code" => "Scan the code with your phone camera",
 	"receipt_android" => "Android",
 	"receipt_iphone" => "iPhone",
+	"receipt_free_delivery" => "Free delivery",
+	"receipt_free_delivery_when_ordering_from_app" => "When you order from the app",
+	"receipt_free_delivery_terms" => "Cairo and Giza · Limited time",
+	"receipt_what_we_have" => "Everything we have for you",
 ];

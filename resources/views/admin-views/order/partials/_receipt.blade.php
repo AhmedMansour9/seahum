@@ -73,4 +73,21 @@
             <div class="app-systems"><span>{{ translate('receipt_android') }}</span><span>{{ translate('receipt_iphone') }}</span></div>
         </div>
     </div>
+    @if($appPromotion['is_delivery_free'])
+        <div class="app-offer center">
+            <div class="app-offer-title">{{ translate('receipt_free_delivery') }}</div>
+            <div class="big">{{ translate('receipt_free_delivery_when_ordering_from_app') }}</div>
+            <div class="muted">{{ translate('receipt_free_delivery_terms') }}</div>
+        </div>
+    @endif
+    @if($appPromotion['category_names'])
+        <div class="center app-categories">
+            <div class="big">{{ translate('receipt_what_we_have') }}</div>
+            <div>
+                @foreach($appPromotion['category_names'] as $categoryName)
+                    <span>{{ $categoryName }}</span>
+                @endforeach
+            </div>
+        </div>
+    @endif
 </div>

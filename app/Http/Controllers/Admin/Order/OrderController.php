@@ -21,6 +21,7 @@ use App\Services\EasyOrdersOrderEditService;
 use App\Services\CustomerWalletService;
 use App\Services\OrderEditReturnAmountService;
 use App\Services\OrderEditService;
+use App\Services\AppPromoService;
 use App\Services\OrderInvoicePdfService;
 use App\Services\OrderDeliveryPeriodService;
 use App\Services\OrderStatusUpdateService;
@@ -720,6 +721,7 @@ class OrderController extends BaseController
             ])->all(),
             'companyName' => getWebConfig(name: 'company_name'),
             'companyPhone' => getWebConfig(name: 'company_phone'),
+            'appPromotion' => app(AppPromoService::class)->getReceiptPromotion(),
         ]);
     }
 

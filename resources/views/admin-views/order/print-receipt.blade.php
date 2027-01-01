@@ -28,6 +28,11 @@
         .app-download > div { flex: 1; }
         .app-systems { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
         .app-systems span { border: 1.5px solid #000; border-radius: 4px; padding: 1px 7px; font-size: 13px; font-weight: 700; }
+        .app-offer { margin-top: 6px; padding: 5px 4px; border: 3px double #000; border-radius: 8px; break-inside: avoid; }
+        .app-offer-title { font-size: 22px; font-weight: 700; line-height: 1.3; }
+        .app-categories { margin-top: 8px; break-inside: avoid; }
+        .app-categories > div:last-child { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 4px; }
+        .app-categories span { border: 1px solid #000; border-radius: 10px; padding: 0 7px; font-weight: 700; }
         .no-print { text-align: center; margin: 8px 0; }
         .receipt + .receipt { break-before: page; padding-top: 4mm; }
         @media print { .no-print { display: none; } }
