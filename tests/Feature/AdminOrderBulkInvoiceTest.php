@@ -170,6 +170,8 @@ class AdminOrderBulkInvoiceTest extends TestCase
         $response->assertOk()->assertViewIs('admin-views.order.print-receipt')->assertSee('Mona Ali');
         $this->assertSame([$firstId, $secondId], collect($response->viewData('receipts'))->pluck('order.id')->all());
         $this->assertSame(2, substr_count($response->getContent(), 'class="receipt"'));
+        $this->assertSame(2, substr_count($response->getContent(), 'assets/back-end/img/seahum-app-qr.svg'), 'Every receipt carries the code that opens the app page.');
+        $this->assertFileExists(public_path('assets/back-end/img/seahum-app-qr.svg'));
         $this->assertSame(1, substr_count($response->getContent(), '50g Smoked Salmon'), 'Only the order holding the lucky wheel gift prints it.');
     }
 

@@ -23,6 +23,8 @@
         .item { margin-bottom: 5px; }
         .item-name { font-weight: 700; word-break: break-word; overflow-wrap: anywhere; }
         .total { font-size: 16px; font-weight: 700; }
+        .app-download { break-inside: avoid; }
+        .app-download img { display: block; width: 32mm; height: 32mm; margin: 0 auto; }
         .no-print { text-align: center; margin: 8px 0; }
         .receipt + .receipt { break-before: page; padding-top: 4mm; }
         @media print { .no-print { display: none; } }

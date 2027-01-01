@@ -64,4 +64,10 @@
         <div class="block"><b>{{ translate('receipt_note') }}:</b> {{ $order['order_note'] }}</div>
     @endif
 
+    <div class="divider"></div>
+    <div class="center app-download">
+        <img src="{{ dynamicAsset(path: 'public/assets/back-end/img/seahum-app-qr.svg') }}" alt="">
+        <div class="big">{{ translate('receipt_download_app') }}</div>
+        <div class="muted">{{ translate('receipt_scan_code') }}</div>
+    </div>
 </div>

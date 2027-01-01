@@ -2972,7 +2972,7 @@ ____________________________________________________on_search_engines_and_see_th
 	"your_order_is_being_prepared_now" => "Your order is being prepared",
 	"follow_your_order_step_by_step_from_the_app" => "Follow your order step by step in the app",
 	"know_when_it_is_prepared_when_it_leaves_with_the_courier_and_when_it_is_close" => "See when it is being prepared, when it leaves with the courier and when it is almost at your door.",
-	"download_the_sea_hum_app" => "Download the Sea Hum app",
+	"download_the_sea_hum_app" => "Download our app and order from it",
 	"log_in_with_the_same_phone_number" => "Log in with the same phone number",
 	"sign_up_with_the_same_phone_number_you_ordered_with" => "Sign up with the same phone number you ordered with",
 	"you_will_find_your_order_waiting_in_my_orders" => "Your order will be waiting for you in \"My orders\"",
@@ -3258,4 +3258,6 @@ ____________________________________________________on_search_engines_and_see_th
 	"the_amount_is_more_than_what_is_left_of_the_custody" => "The amount is more than what is left of the custody",
 	"settle_the_account_of_the_supplier_before_deleting_him" => "Settle the account of the supplier before deleting them",
 	"only_the_office_postpones_and_cancels_orders" => "Only the office can postpone or cancel orders. Write a note on the order and call the office",
+	"receipt_download_app" => "Download our app and order from it",
+	"receipt_scan_code" => "Scan the code with your phone camera",
 ];
