@@ -200,7 +200,8 @@ class AdminOrderBulkInvoiceTest extends TestCase
     {
         $this->prepareTablesForPrinting();
         $orderId = $this->createOrder();
-        foreach ([['Shrimp', 1, 1, 2], ['Salmon', 1, 1, 1], ['Hidden sauces', 0, 1, 3], ['Empty wholesale', 1, null, 4], ['Stopped tools', 1, 0, 5]] as [$name, $homeStatus, $productStatus, $priority]) {
+        config(['receipt.first_category_ids' => [4], 'receipt.last_category_ids' => [1], 'receipt.hidden_category_ids' => [5]]);
+        foreach ([['Caviar', 1, 1, 1], ['Shrimp', 1, 1, 3], ['Fresh fish', 1, 1, 2], ['Salmon', 1, 1, 4], ['Boxes', 1, 1, 5], ['Hidden sauces', 0, 1, 3], ['Empty wholesale', 1, null, 4], ['Stopped tools', 1, 0, 5]] as [$name, $homeStatus, $productStatus, $priority]) {
             $categoryId = DB::table('categories')->insertGetId(['name' => $name, 'home_status' => $homeStatus, 'priority' => $priority]);
             if (!is_null($productStatus)) {
                 DB::table('products')->insert(['category_id' => $categoryId, 'status' => $productStatus]);
@@ -209,8 +210,8 @@ class AdminOrderBulkInvoiceTest extends TestCase
         $this->withoutMiddleware(ActivationCheckMiddleware::class)->actingAs($this->createAdmin(), 'admin');
 
         $this->get(route('admin.orders.print-receipt', [$orderId]))->assertOk()
-            ->assertSeeInOrder(['Salmon', 'Shrimp'])
-            ->assertDontSee(['Hidden sauces', 'Empty wholesale', 'Stopped tools', translate('receipt_free_delivery_terms')]);
+            ->assertSeeInOrder(['Salmon', 'Fresh fish', 'Shrimp', 'Caviar'])
+            ->assertDontSee(['Boxes', 'Hidden sauces', 'Empty wholesale', 'Stopped tools', translate('receipt_free_delivery_terms')]);
 
         $this->setAppFreeDelivery(isRunning: true);
         $this->get(route('admin.orders.print-receipt', [$orderId]))->assertOk()->assertSee(translate('receipt_free_delivery_terms'));

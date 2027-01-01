@@ -86,10 +86,17 @@ class AppPromoService
         return [
             'is_delivery_free' => $this->isAppDeliveryFree(),
             'category_names' => Category::where(['position' => 0, 'home_status' => 1])
+                ->whereNotIn('id', config('receipt.hidden_category_ids'))
                 ->whereHas('product', fn ($query) => $query->where('status', 1))
                 ->priority()
                 ->get()
+                ->sortBy(fn (Category $category): int => match (true) {
+                    in_array($category->id, config('receipt.first_category_ids'), true) => 0,
+                    in_array($category->id, config('receipt.last_category_ids'), true) => 2,
+                    default => 1,
+                })
                 ->map(fn (Category $category): string => (string)$category->default_name)
+                ->values()
                 ->all(),
         ];
     }
