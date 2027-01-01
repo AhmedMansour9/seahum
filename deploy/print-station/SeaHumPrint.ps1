@@ -242,7 +242,7 @@ function Install-Station {
 
     Stop-RunningCopies
     New-Item -ItemType Directory $InstallFolder -Force | Out-Null
-    Copy-Item (Join-Path $PSScriptRoot '*') $InstallFolder -Recurse -Force
+    if ($PSScriptRoot -ne $InstallFolder) { Copy-Item (Join-Path $PSScriptRoot '*') $InstallFolder -Recurse -Force }
     @{
         server = $ServerUrl
         signal = $connection.signal_url
