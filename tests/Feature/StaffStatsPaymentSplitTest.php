@@ -93,6 +93,23 @@ class StaffStatsPaymentSplitTest extends TestCase
         $this->assertEquals(500, $summary['prepaid_amount']);
     }
 
+    public function test_orders_paid_online_are_never_cash_in_his_day_or_in_the_stats(): void
+    {
+        $deliveredOn = '2026-12-31 18:00:00';
+        foreach ([['cash_on_delivery', 'unpaid', 800], ['cash_on_delivery', 'paid', 1500], ['offline_payment', 'unpaid', 1300]] as [$paymentMethod, $paymentStatus, $amount]) {
+            $orderId = DB::table('orders')->insertGetId(['order_status' => 'delivered', 'payment_method' => $paymentMethod, 'payment_status' => $paymentStatus, 'order_amount' => $amount, 'delivery_man_id' => 7, 'updated_at' => $deliveredOn]);
+            DB::table('order_status_histories')->insert(['order_id' => $orderId, 'status' => 'delivered', 'created_at' => $deliveredOn]);
+        }
+        $day = Carbon::parse('2026-12-31');
+
+        $summary = app(DeliveryAppStaffService::class)->getDeliveryManDaySummary(deliveryManId: 7, day: $day);
+        $stats = app(DeliveryAppStaffService::class)->getStats(dateFrom: $day, dateTo: $day);
+
+        $this->assertEquals([1, 800, 2, 2800], [$summary['cash_count'], $summary['cash_amount'], $summary['prepaid_count'], $summary['prepaid_amount']]);
+        $this->assertEquals([1, 800, 2, 2800], [$stats['offline_orders_count'], $stats['offline_amount'], $stats['online_paid_orders_count'], $stats['online_paid_amount']]);
+        $this->assertEquals([800, 2800], [$stats['delivery_men_cash'][0]['cash_amount'], $stats['delivery_men_cash'][0]['online_amount']]);
+    }
+
     public function test_a_delivery_man_day_counts_orders_assigned_to_him_that_day(): void
     {
         DB::table('orders')->insert([

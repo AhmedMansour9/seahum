@@ -81,6 +81,9 @@ class Order extends Model
 {
     use DemoMaskingTrait;
 
+    /** Cash the delivery man holds: neither marked paid nor ordered with an online payment method. */
+    public const IS_COLLECTED_IN_CASH_SQL = "payment_status <> 'paid' and coalesce(payment_method, '') in ('', 'cash_on_delivery')";
+
     public const OPEN_ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'out_for_delivery'];
 
     /** Filter values next to the ready delivery times: orders with none yet, and any other time, such as a picked hour. */

@@ -411,7 +411,7 @@ class DeliveryAppStaffService
 
     /**
      * One delivery man's [$day]: orders assigned to him that day, and his delivered orders split into
-     * cash he collected (cash on delivery, or no payment method) and prepaid.
+     * cash he collected and prepaid, which includes the orders marked paid online at the door.
      *
      * @return array{assigned_count: int, delivered_count: int, cash_count: int, cash_amount: float, prepaid_count: int, prepaid_amount: float}
      */
@@ -419,8 +419,8 @@ class DeliveryAppStaffService
     {
         $byPayment = $this->getDeliveredOrdersQuery(dateFrom: $day, dateTo: $day)
             ->where('delivery_man_id', $deliveryManId)
-            ->selectRaw("coalesce(payment_method, '') in ('', 'cash_on_delivery') as is_cash, count(*) as orders_count, sum(" . self::ORDER_TOTAL_EXPRESSION . ') as amount', [OrderSource::EasyOrders->value])
-            ->groupByRaw("coalesce(payment_method, '') in ('', 'cash_on_delivery')")
+            ->selectRaw('(' . Order::IS_COLLECTED_IN_CASH_SQL . ") as is_cash, count(*) as orders_count, sum(" . self::ORDER_TOTAL_EXPRESSION . ') as amount', [OrderSource::EasyOrders->value])
+            ->groupByRaw('(' . Order::IS_COLLECTED_IN_CASH_SQL . ')')
             ->get()
             ->keyBy(fn ($row) => (int)$row->is_cash);
         $cash = $byPayment->get(1);
@@ -457,7 +457,7 @@ class DeliveryAppStaffService
 
     /**
      * Sales are the orders delivered inside the period, with shipping, which EasyOrders orders keep outside order_amount.
-     * They split into paid online (payment marked paid) and offline (still unpaid, collected in cash).
+     * They split into paid online and offline (collected in cash), the same way the cash box does.
      *
      * @return array<string, mixed>
      */
@@ -472,8 +472,8 @@ class DeliveryAppStaffService
         $deliveredOrders = $this->getDeliveredOrdersQuery(dateFrom: $dateFrom, dateTo: $dateTo);
 
         $deliveredByPayment = (clone $deliveredOrders)
-            ->selectRaw("payment_status = 'paid' as is_paid, count(*) as orders_count, sum({$orderTotalExpression}) as amount", [OrderSource::EasyOrders->value])
-            ->groupByRaw("payment_status = 'paid'")
+            ->selectRaw('not (' . Order::IS_COLLECTED_IN_CASH_SQL . ") as is_paid, count(*) as orders_count, sum({$orderTotalExpression}) as amount", [OrderSource::EasyOrders->value])
+            ->groupByRaw('not (' . Order::IS_COLLECTED_IN_CASH_SQL . ')')
             ->get()
             ->keyBy(fn ($row) => (int)$row->is_paid);
         $onlinePaid = $deliveredByPayment->get(1);
@@ -500,7 +500,7 @@ class DeliveryAppStaffService
     }
 
     /**
-     * What each delivery man delivered, split like the sales: cash he collected (still unpaid) and paid online; most cash first.
+     * What each delivery man delivered, split like the sales: cash he collected and paid online; most cash first.
      * Orders delivered with no delivery man come as one row with a null id and name, so the rows add up to the sales.
      *
      * @param  Builder<Order>  $deliveredOrders
@@ -509,8 +509,8 @@ class DeliveryAppStaffService
     private function getDeliveryMenCash(Builder $deliveredOrders): array
     {
         $totals = $deliveredOrders
-            ->selectRaw("delivery_man_id, payment_status = 'paid' as is_paid, count(*) as orders_count, sum(" . self::ORDER_TOTAL_EXPRESSION . ') as amount', [OrderSource::EasyOrders->value])
-            ->groupByRaw("delivery_man_id, payment_status = 'paid'")
+            ->selectRaw('delivery_man_id, not (' . Order::IS_COLLECTED_IN_CASH_SQL . ") as is_paid, count(*) as orders_count, sum(" . self::ORDER_TOTAL_EXPRESSION . ') as amount', [OrderSource::EasyOrders->value])
+            ->groupByRaw('delivery_man_id, not (' . Order::IS_COLLECTED_IN_CASH_SQL . ')')
             ->toBase()
             ->get();
         $deliveryMen = DeliveryMan::whereIn('id', $totals->pluck('delivery_man_id')->filter())->get()->keyBy('id');

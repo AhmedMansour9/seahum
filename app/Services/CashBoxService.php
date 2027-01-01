@@ -26,8 +26,6 @@ class CashBoxService
 {
     private const REMINDER_DAY_ENDS_AT_HOUR = 5;
 
-    private const IS_COLLECTED_BY_DELIVERY_MAN = "payment_status <> 'paid' and coalesce(payment_method, '') in ('', 'cash_on_delivery')";
-
     /**
      * @return array<string, float> Balance per place.
      */
@@ -349,7 +347,7 @@ class CashBoxService
     {
         return Order::where('order_type', 'default_type')
             ->deliveredBetween(dateFrom: $dateFrom, dateTo: $dateTo)
-            ->whereRaw(self::IS_COLLECTED_BY_DELIVERY_MAN)
+            ->whereRaw(Order::IS_COLLECTED_IN_CASH_SQL)
             ->selectRaw('coalesce(delivery_man_id, 0) as delivery_man_id, count(*) as orders_count, sum(round(' . DeliveryAppStaffService::ORDER_TOTAL_EXPRESSION . ')) as amount', [OrderSource::EasyOrders->value])
             ->groupByRaw('coalesce(delivery_man_id, 0)')
             ->toBase()
@@ -402,7 +400,7 @@ class CashBoxService
     {
         return Order::where('order_type', 'default_type')
             ->deliveredBetween(dateFrom: $dateFrom, dateTo: $dateTo)
-            ->whereRaw('not (' . self::IS_COLLECTED_BY_DELIVERY_MAN . ')');
+            ->whereRaw('not (' . Order::IS_COLLECTED_IN_CASH_SQL . ')');
     }
 
     /**
