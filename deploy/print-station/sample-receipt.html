@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>إيصال #1</title>
+    <style>
+        @page { size: 80mm auto; margin: 0; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { width: 72mm; margin: 0 auto; padding: 4mm 0; font-family: Tahoma, Arial, sans-serif; font-size: 12px; line-height: 1.5; color: #000; background: #fff; }
+        .center { text-align: center; }
+        .title { font-size: 16px; font-weight: 700; }
+        .big { font-size: 15px; font-weight: 700; }
+        .muted { font-size: 11px; }
+        .divider { border-top: 1px dashed #000; margin: 6px 0; }
+        .row { display: flex; justify-content: space-between; gap: 8px; }
+        .row > span:last-child { text-align: end; white-space: nowrap; }
+        .block { word-break: break-word; overflow-wrap: anywhere; }
+        .item { margin-bottom: 5px; }
+        .item-name { font-weight: 700; word-break: break-word; overflow-wrap: anywhere; }
+        .total { font-size: 16px; font-weight: 700; }
+        .no-print { text-align: center; margin: 8px 0; }
+        .receipt + .receipt { break-before: page; padding-top: 4mm; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body>
+            <div class="receipt">
+    <div class="center">
+        <div class="title"></div>
+            </div>
+    <div class="divider"></div>
+
+    <div class="row"><span class="big">أوردر #1</span><span class="muted">02/01/2027 05:40 AM</span></div>
+        <div class="divider"></div>
+
+    <div class="block">
+        <div class="big">تجربة طباعة</div>
+                    <div dir="ltr" style="text-align: start">01111111111</div>
+                            <div>القاهرة</div>
+                            <div>12 شارع النصر</div>
+            </div>
+    <div class="divider"></div>
+
+            <div class="item">
+            <div class="item-name">جمبري جامبو</div>
+                        <div class="row"><span>2 × جنيه 200</span><span>جنيه 400</span></div>
+        </div>
+                <div class="item">
+            <div class="item-name">سلمون مدخن</div>
+            <div class="row"><span>هدايا عجلة الحظ</span><span>هدية مجانية</span></div>
+        </div>
+        <div class="divider"></div>
+
+    <div class="row"><span>المجموع</span><span>جنيه 400</span></div>
+        <div class="row"><span>الشحن</span><span>جنيه 50</span></div>
+    <div class="divider"></div>
+    <div class="row total"><span>الإجمالي</span><span>جنيه 450</span></div>
+    <div class="row muted"><span>الدفع</span><span>الدفع عند الاستلام - غير مدفوع</span></div>
+
+    
+</div>
+    
+    </body>
+</html>

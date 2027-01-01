@@ -86,6 +86,9 @@ if (!function_exists('removeSpecialCharacters')) {
 if (!function_exists('getDefaultLanguage')) {
     function getDefaultLanguage(): string
     {
+        if ($renderingLanguage = config('app.rendering_language')) {
+            return $renderingLanguage;
+        }
         if (strpos(url()->current(), '/api')) {
             $lang = App::getLocale();
         } elseif (session()->has('local')) {

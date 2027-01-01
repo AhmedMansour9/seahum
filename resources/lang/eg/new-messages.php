@@ -9978,4 +9978,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"the_amount_is_more_than_what_is_left_of_the_custody" => "المبلغ أكبر من الباقي في العهدة",
 	"settle_the_account_of_the_supplier_before_deleting_him" => "سدّد حساب المورد الأول قبل ما تمسحه",
 	"only_the_office_postpones_and_cancels_orders" => "التأجيل والإلغاء من الإدارة بس. اكتب ملاحظة على الأوردر وكلّم الإدارة",
+	"no_computer_is_connected_for_printing" => "مفيش كمبيوتر متوصل للطباعة. وصّله الأول من صفحة الحساب",
 ];

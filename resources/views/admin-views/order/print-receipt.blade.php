@@ -33,7 +33,9 @@
         @include('admin-views.order.partials._receipt', ['order' => $receipt['order'], 'priceSummary' => $receipt['priceSummary']])
     @endforeach
 
+    @if($printsOnOpen ?? true)
     <div class="no-print"><button type="button" onclick="window.print()">{{ translate('receipt_print') }}</button></div>
     <script>window.addEventListener('load', function () { window.print(); });</script>
+    @endif
 </body>
 </html>

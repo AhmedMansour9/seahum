@@ -11,10 +11,12 @@ use App\Http\Controllers\RestAPI\v2\delivery_man\QuickExpenseController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\SupplierController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\FinanceController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\OrderNotesFeedController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\ReceiptPrintController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffOrderController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffWarehouseController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WeeklyBonusController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WithdrawController;
+use App\Http\Controllers\RestAPI\v2\PrintStationController;
 use App\Http\Controllers\RestAPI\v2\seller\auth\ForgotPasswordController;
 use App\Http\Controllers\RestAPI\v2\seller\auth\LoginController;
 use App\Http\Controllers\RestAPI\v2\seller\auth\RegisterController;
@@ -136,6 +138,14 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
 
         Route::group(['prefix' => 'registration', 'namespace' => 'auth'], function () {
             Route::post('/', [RegisterController::class, 'store']);
+        });
+    });
+
+    Route::controller(PrintStationController::class)->prefix('print-station')->group(function () {
+        Route::post('pair', 'pair')->middleware('throttle:5,1,print-station-pair');
+        Route::middleware('print_station_auth')->group(function () {
+            Route::post('jobs/next', 'claimNextJob');
+            Route::post('jobs/{id}/result', 'recordResult')->whereNumber('id');
         });
     });
 
@@ -261,6 +271,14 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::get('shortages', 'getShortages');
                     Route::get('available-stock', 'getAvailableStock');
                     Route::get('missing-goods', 'getMissingGoods');
+                });
+
+                Route::controller(ReceiptPrintController::class)->prefix('receipt-printing')->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {
+                    Route::post('/', 'printReceipts');
+                    Route::get('jobs', 'getJobs');
+                    Route::get('station', 'getStation');
+                    Route::post('pairing-code', 'createPairingCode')->middleware('delivery_man_role:admin');
+                    Route::delete('station', 'disconnectStation')->middleware('delivery_man_role:admin');
                 });
 
                 Route::controller(StaffOrderController::class)->group(function () {
