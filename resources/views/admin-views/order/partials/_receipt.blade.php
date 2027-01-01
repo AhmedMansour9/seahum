@@ -65,9 +65,12 @@
     @endif
 
     <div class="divider"></div>
-    <div class="center app-download">
+    <div class="app-download">
         <img src="{{ dynamicAsset(path: 'public/assets/back-end/img/seahum-app-qr.svg') }}" alt="">
-        <div class="big">{{ translate('receipt_download_app') }}</div>
-        <div class="muted">{{ translate('receipt_scan_code') }}</div>
+        <div class="center">
+            <div class="big">{{ translate('receipt_download_app') }}</div>
+            <div class="muted">{{ translate('receipt_scan_code') }}</div>
+            <div class="app-systems"><span>{{ translate('receipt_android') }}</span><span>{{ translate('receipt_iphone') }}</span></div>
+        </div>
     </div>
 </div>

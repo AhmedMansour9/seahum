@@ -23,8 +23,11 @@
         .item { margin-bottom: 5px; }
         .item-name { font-weight: 700; word-break: break-word; overflow-wrap: anywhere; }
         .total { font-size: 16px; font-weight: 700; }
-        .app-download { break-inside: avoid; }
-        .app-download img { display: block; width: 32mm; height: 32mm; margin: 0 auto; }
+        .app-download { display: flex; align-items: center; gap: 1mm; break-inside: avoid; }
+        .app-download img { flex: none; width: 32mm; height: 32mm; }
+        .app-download > div { flex: 1; }
+        .app-systems { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
+        .app-systems span { border: 1.5px solid #000; border-radius: 4px; padding: 1px 7px; font-size: 13px; font-weight: 700; }
         .no-print { text-align: center; margin: 8px 0; }
         .receipt + .receipt { break-before: page; padding-top: 4mm; }
         @media print { .no-print { display: none; } }
