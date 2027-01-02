@@ -48,6 +48,7 @@ class DeliveryManRouteService
             'locations' => $locations,
             'points' => $points,
             'start' => $start,
+            'is_current_start' => $isCurrentStart,
             'stop_ids' => $stopIds,
             'street_route' => $streetRoute,
         ] = $this->planStops(deliveryManId: $deliveryManId, ignoreArrangement: $ignoreArrangement, requestsStreets: true);
@@ -57,13 +58,13 @@ class DeliveryManRouteService
             start: $start,
             legs: $streetRoute['legs'] ?? [],
         );
-        if ($hidesStart && $stops) {
+        if ($hidesStart && $isCurrentStart && $stops) {
             $stops[0]['path_from_previous'] = null;
         }
 
         return [
             'is_arranged' => $orders->whereNotNull('manual_rank')->isNotEmpty(),
-            'starts_from_current_location' => $start !== null,
+            'starts_from_current_location' => $isCurrentStart,
             'missing_location_count' => count($orders) - count($points),
             'remaining_distance_km' => round(array_sum(array_column($stops, 'distance_from_previous_km')), 1),
             'remaining_minutes' => $streetRoute ? array_sum(array_column($stops, 'minutes_from_previous')) : null,
@@ -97,6 +98,7 @@ class DeliveryManRouteService
      *     locations: array<int, array{status: string, latitude: float|null, longitude: float|null, has_conflict: bool}>,
      *     points: array<int, array{0: float, 1: float}>,
      *     start: array{0: float, 1: float}|null,
+     *     is_current_start: bool,
      *     stop_ids: array<int, int>,
      *     street_route: array{suggested_ids: array<int, int>, legs: array<int, array{meters: int, seconds: int, path: string|null}>}|null
      * }
@@ -117,7 +119,8 @@ class DeliveryManRouteService
             ->map(fn (array $location): array => [$location['latitude'], $location['longitude']])
             ->all();
         $arrangedIds = $ignoreArrangement ? [] : $orders->whereNotNull('manual_rank')->keys()->all();
-        $start = $this->getCurrentPoint(deliveryManId: $deliveryManId);
+        $currentPoint = $this->getCurrentPoint(deliveryManId: $deliveryManId);
+        $start = $currentPoint ?? $this->getLastDeliveredPoint(deliveryManId: $deliveryManId) ?? config('order_regions.route_start');
 
         $stopIds = $this->deliveryRoutePlanner->plan(
             stopIds: $orders->keys()->all(),
@@ -125,7 +128,7 @@ class DeliveryManRouteService
             arrangedIds: $arrangedIds,
             start: $start,
         );
-        $streetRoute = $this->getStreetRoute(deliveryManId: $deliveryManId, stopIds: $stopIds, arrangedIds: $arrangedIds, points: $points, start: $start, requestsStreets: $requestsStreets);
+        $streetRoute = $this->getStreetRoute(deliveryManId: $deliveryManId, stopIds: $stopIds, arrangedIds: $arrangedIds, points: $points, start: $start, isCurrentStart: $currentPoint !== null, requestsStreets: $requestsStreets);
         if ($streetRoute) {
             $suggestedIds = $streetRoute['suggested_ids'];
             $stopIds = [...$arrangedIds, ...$suggestedIds, ...array_diff($stopIds, $arrangedIds, $suggestedIds)];
@@ -136,6 +139,7 @@ class DeliveryManRouteService
             'locations' => $locations,
             'points' => $points,
             'start' => $start,
+            'is_current_start' => $currentPoint !== null,
             'stop_ids' => $stopIds,
             'street_route' => $streetRoute,
         ];
@@ -151,7 +155,7 @@ class DeliveryManRouteService
      * @return array{suggested_ids: array<int, int>, legs: array<int, array{meters: int, seconds: int, path: string|null}>}|null
      *     null unless the streets are known for the whole route
      */
-    private function getStreetRoute(int $deliveryManId, array $stopIds, array $arrangedIds, array $points, ?array $start, bool $requestsStreets): ?array
+    private function getStreetRoute(int $deliveryManId, array $stopIds, array $arrangedIds, array $points, ?array $start, bool $isCurrentStart, bool $requestsStreets): ?array
     {
         $locatedIds = array_values(array_filter($stopIds, fn (int $stopId): bool => isset($points[$stopId])));
         $arrangedIds = array_values(array_intersect($locatedIds, $arrangedIds));
@@ -160,7 +164,7 @@ class DeliveryManRouteService
 
         // A single stop with nowhere to come from has no way to measure.
         if (count($arrangedIds) > ($start === null ? 1 : 0)) {
-            $arrangedRoute = $this->streetRouteService->getRoute(deliveryManId: $deliveryManId, stopIds: $arrangedIds, points: $points, start: $start, keepsOrder: true, requestsUnknown: $requestsStreets);
+            $arrangedRoute = $this->streetRouteService->getRoute(deliveryManId: $deliveryManId, stopIds: $arrangedIds, points: $points, start: $start, keepsOrder: true, isCurrentStart: $isCurrentStart, requestsUnknown: $requestsStreets);
             if (!$arrangedRoute) {
                 return null;
             }
@@ -175,6 +179,7 @@ class DeliveryManRouteService
                 start: $this->deliveryRoutePlanner->getLastPoint(stopIds: $arrangedIds, points: $points) ?? $start,
                 keepsOrder: false,
                 arrangedStopId: end($arrangedIds) ?: null,
+                isCurrentStart: $isCurrentStart,
                 requestsUnknown: $requestsStreets,
             );
             if (!$suggestedRoute) {
@@ -303,5 +308,15 @@ class DeliveryManRouteService
             ->first();
 
         return $location ? [$location->latitude, $location->longitude] : null;
+    }
+
+    /**
+     * @return array{0: float, 1: float}|null where he delivered last today
+     */
+    private function getLastDeliveredPoint(int $deliveryManId): ?array
+    {
+        $stop = collect($this->getCompletedStops(deliveryManId: $deliveryManId))->whereNotNull('latitude')->last();
+
+        return $stop ? [$stop['latitude'], $stop['longitude']] : null;
     }
 }

@@ -24,6 +24,9 @@ return [
         'alexandria' => ['الإسكندرية'],
     ],
 
+    // Latitude and longitude of the warehouse delivery men leave from: their route starts here until their place is known.
+    'route_start' => [30.1333, 31.32253],
+
     // Areas of Greater Cairo, including the nearby cities delivered with it.
     'greater_cairo' => [
         'القاهرة' => [

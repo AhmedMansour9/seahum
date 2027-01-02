@@ -30,6 +30,7 @@ class DeliveryManRouteTest extends TestCase
         $this->withoutMiddleware(ActivationCheckMiddleware::class);
         Http::preventStrayRequests();
         Sleep::fake();
+        config(['order_regions.route_start' => null]);
     }
 
     public function test_the_route_starts_near_the_delivery_man_and_ends_with_orders_that_have_no_location(): void
@@ -89,6 +90,43 @@ class DeliveryManRouteTest extends TestCase
 
         $this->assertEquals([$unpaid => 450, $paid => 0, $paidThenEdited => 75], array_column($response->json('stops'), 'amount_to_collect', 'order_id'));
         $response->assertJsonPath('completed.0.latitude', 30.05)->assertJsonPath('stops.0.is_paused', false);
+    }
+
+    public function test_until_his_place_is_known_the_route_starts_at_the_warehouse_then_at_his_last_delivery(): void
+    {
+        config(['order_regions.route_start' => [30.10, 31.2]]);
+        [$deliveryManId, $token] = $this->createAccount();
+        [$far, $middle, $near] = array_map(fn (float $latitude): int => $this->createOrder(deliveryManId: $deliveryManId, latitude: $latitude), [30.01, 30.05, 30.09]);
+        $getStopIds = fn (): array => $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertOk()->json('stops.*.order_id');
+
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))
+            ->assertJsonPath('starts_from_current_location', false)
+            ->assertJsonPath('stops.0.distance_from_previous_km', 1.1);
+        $this->assertSame([$near, $middle, $far], $getStopIds());
+
+        DB::table('orders')->where('id', $far)->update(['order_status' => 'delivered', 'updated_at' => now()]);
+        $added = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.02);
+        $this->assertSame([$added, $middle, $near], $getStopIds());
+
+        $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.10);
+        $this->assertSame([$near, $middle, $added], $getStopIds());
+    }
+
+    public function test_the_staff_see_the_way_from_the_warehouse_and_it_is_replaced_once_he_is_located(): void
+    {
+        config(['order_regions.route_start' => [30.00, 31.2]]);
+        [$deliveryManId] = $this->createAccount();
+        [, $staffToken] = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $this->turnStreetsOn();
+        $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.01);
+        $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.02);
+        $this->fakeStreets(legs: [[1000, 60], [1000, 60]]);
+        $getPaths = fn (): array => $this->getJson(self::STAFF_ENDPOINT . "?delivery_man_id={$deliveryManId}", $this->authHeader(token: $staffToken))->assertOk()->json('stops.*.path_from_previous');
+
+        $this->assertSame(['path-0', 'path-1'], $getPaths());
+        $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.00);
+        $this->assertSame([null, 'path-1'], $getPaths());
+        Http::assertSentCount(2);
     }
 
     public function test_each_stop_carries_the_note_of_its_order(): void
