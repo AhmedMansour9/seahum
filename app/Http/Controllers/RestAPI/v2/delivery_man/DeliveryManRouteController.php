@@ -48,7 +48,7 @@ class DeliveryManRouteController extends Controller
     public function arrangeStops(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'delivery_man_id' => $this->isStaff(request: $request) ? 'required|integer' : 'nullable',
+            'delivery_man_id' => 'required|integer',
             'order_ids' => 'present|array|max:300',
             'order_ids.*' => 'integer|distinct',
         ]);

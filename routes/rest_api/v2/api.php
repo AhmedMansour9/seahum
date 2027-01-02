@@ -207,10 +207,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                 Route::post('order-note', 'addNote');
             });
 
-            Route::controller(DeliveryManRouteController::class)->prefix('route')->middleware('delivery_man_role:delivery_man')->group(function () {
-                Route::get('/', 'getRoute');
-                Route::put('/', 'arrangeStops');
-            });
+            Route::get('route', [DeliveryManRouteController::class, 'getRoute'])->middleware('delivery_man_role:delivery_man');
 
             Route::get('order-notes', [OrderNotesFeedController::class, 'getNotes']);
             Route::get('weekly-bonus', [WeeklyBonusController::class, 'getLeaderboard'])->middleware('delivery_man_role:delivery_man,admin');

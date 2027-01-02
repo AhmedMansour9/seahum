@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -139,7 +140,7 @@ class DeliveryManRouteTest extends TestCase
         $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertOk()->assertJsonPath('stops.0.order_note', 'Call before you come');
     }
 
-    public function test_the_delivery_man_arranges_his_stops_including_those_without_a_location(): void
+    public function test_the_stops_are_arranged_including_those_without_a_location(): void
     {
         [$deliveryManId, $token] = $this->createAccount();
         $near = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.01);
@@ -147,7 +148,7 @@ class DeliveryManRouteTest extends TestCase
         $withoutLocation = $this->createOrder(deliveryManId: $deliveryManId);
         $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.00);
 
-        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => [$withoutLocation, $far, $near]], $this->authHeader(token: $token))->assertOk();
+        $this->arrange(deliveryManId: $deliveryManId, orderIds: [$withoutLocation, $far, $near])->assertOk();
 
         $arranged = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertJsonPath('is_arranged', true);
         $suggested = $this->getJson(self::ROUTE_ENDPOINT . '?ignore_arrangement=1', $this->authHeader(token: $token));
@@ -155,7 +156,7 @@ class DeliveryManRouteTest extends TestCase
         $this->assertSame([$near, $far, $withoutLocation], $suggested->json('stops.*.order_id'));
         $this->assertSame(1, DB::table('orders')->where('id', $withoutLocation)->value('manual_rank'));
 
-        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => []], $this->authHeader(token: $token))->assertOk();
+        $this->arrange(deliveryManId: $deliveryManId, orderIds: [])->assertOk();
 
         $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertJsonPath('is_arranged', false)->assertJsonPath('stops.0.order_id', $near);
     }
@@ -166,7 +167,7 @@ class DeliveryManRouteTest extends TestCase
         $first = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.04);
         $last = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.01);
         $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.05);
-        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => [$first, $last]], $this->authHeader(token: $token))->assertOk();
+        $this->arrange(deliveryManId: $deliveryManId, orderIds: [$first, $last])->assertOk();
         $added = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.02);
 
         $response = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token));
@@ -183,8 +184,8 @@ class DeliveryManRouteTest extends TestCase
         $ofAnother = $this->createOrder(deliveryManId: $otherDeliveryManId);
         $delivered = $this->createOrder(deliveryManId: $deliveryManId, status: 'delivered');
 
-        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => [$own, $ofAnother]], $this->authHeader(token: $token))->assertForbidden();
-        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => [$own, $delivered]], $this->authHeader(token: $token))->assertForbidden();
+        $this->arrange(deliveryManId: $deliveryManId, orderIds: [$own, $ofAnother])->assertForbidden();
+        $this->arrange(deliveryManId: $deliveryManId, orderIds: [$own, $delivered])->assertForbidden();
 
         $this->assertSame(0, DB::table('orders')->whereNotNull('manual_rank')->count());
     }
@@ -194,9 +195,9 @@ class DeliveryManRouteTest extends TestCase
         [$deliveryManId, $token] = $this->createAccount();
         [$otherDeliveryManId, $otherToken] = $this->createAccount();
         $otherIds = [$this->createOrder(deliveryManId: $otherDeliveryManId), $this->createOrder(deliveryManId: $otherDeliveryManId)];
-        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => array_reverse($otherIds)], $this->authHeader(token: $otherToken))->assertOk();
+        $this->arrange(deliveryManId: $otherDeliveryManId, orderIds: array_reverse($otherIds))->assertOk();
 
-        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => [$this->createOrder(deliveryManId: $deliveryManId)]], $this->authHeader(token: $token))->assertOk();
+        $this->arrange(deliveryManId: $deliveryManId, orderIds: [$this->createOrder(deliveryManId: $deliveryManId)])->assertOk();
 
         $this->assertSame(array_reverse($otherIds), $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $otherToken))->json('stops.*.order_id'));
     }
@@ -223,6 +224,17 @@ class DeliveryManRouteTest extends TestCase
             'customer service' => [DeliveryManAppRole::CustomerService],
             'warehouse supervisor' => [DeliveryManAppRole::WarehouseSupervisor],
         ];
+    }
+
+    public function test_a_delivery_man_cannot_change_the_order_of_his_stops(): void
+    {
+        [$deliveryManId, $token] = $this->createAccount();
+        $orderIds = [$this->createOrder(deliveryManId: $deliveryManId), $this->createOrder(deliveryManId: $deliveryManId)];
+
+        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => $orderIds], $this->authHeader(token: $token))->assertMethodNotAllowed();
+        $this->putJson(self::STAFF_ENDPOINT, ['delivery_man_id' => $deliveryManId, 'order_ids' => $orderIds], $this->authHeader(token: $token))->assertForbidden();
+
+        $this->assertSame(0, DB::table('orders')->whereNotNull('manual_rank')->count());
     }
 
     public function test_a_delivery_man_sees_only_his_own_route(): void
@@ -391,7 +403,7 @@ class DeliveryManRouteTest extends TestCase
         $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.00);
         $ids = array_map(fn (float $latitude): int => $this->createOrder(deliveryManId: $deliveryManId, latitude: $latitude), [30.03, 30.01, 30.02]);
         $this->fakeStreets(legs: [[3000, 300], [2000, 200], [1000, 100]]);
-        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => $ids], $this->authHeader(token: $token))->assertOk();
+        $this->arrange(deliveryManId: $deliveryManId, orderIds: $ids)->assertOk();
 
         $response = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token));
 
@@ -410,7 +422,7 @@ class DeliveryManRouteTest extends TestCase
             'optimizedIntermediateWaypointIndex' => array_keys($request['intermediates']),
             'legs' => array_fill(0, count($request['intermediates']) + 1, ['distanceMeters' => 1000, 'duration' => '120s']),
         ]]])]);
-        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => [$urgent]], $this->authHeader(token: $token))->assertOk();
+        $this->arrange(deliveryManId: $deliveryManId, orderIds: [$urgent])->assertOk();
 
         $response = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token));
 
@@ -545,6 +557,13 @@ class DeliveryManRouteTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+    }
+
+    private function arrange(int $deliveryManId, array $orderIds): TestResponse
+    {
+        [, $staffToken] = $this->createAccount(role: DeliveryManAppRole::Admin);
+
+        return $this->putJson(self::STAFF_ENDPOINT, ['delivery_man_id' => $deliveryManId, 'order_ids' => $orderIds], $this->authHeader(token: $staffToken));
     }
 
     private function saveCurrentLocation(int $deliveryManId, float $latitude): void
