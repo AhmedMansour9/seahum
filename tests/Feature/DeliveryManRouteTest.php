@@ -22,6 +22,7 @@ class DeliveryManRouteTest extends TestCase
 {
     private const ROUTE_ENDPOINT = '/api/v2/delivery-man/route';
     private const STAFF_ENDPOINT = '/api/v2/delivery-man/staff/delivery-man-route';
+    private const PLACES_ENDPOINT = '/api/v2/delivery-man/staff/places';
     private const LOCATION_LINK_ENDPOINT = '/api/v2/delivery-man/staff/update-location-link';
 
     protected function setUp(): void
@@ -290,6 +291,43 @@ class DeliveryManRouteTest extends TestCase
             ->assertJsonPath('stops.0.latitude', 30.0459)
             ->assertJsonPath('stops.0.customer.name', 'Mona Adel')
             ->assertJsonPath('stops.0.customer.address', 'Nasr City');
+    }
+
+    public function test_staff_search_for_a_place_and_give_an_order_its_point(): void
+    {
+        config(['order_regions.route_start' => [30.10, 31.2]]);
+        [$deliveryManId, $token] = $this->createAccount();
+        [, $staffToken] = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $orderId = $this->createOrder(deliveryManId: $deliveryManId);
+        Http::fake([
+            'places.googleapis.com/v1/places:autocomplete' => Http::response(['suggestions' => [['placePrediction' => ['placeId' => 'abc', 'structuredFormat' => ['mainText' => ['text' => 'Cairo Tower']]]]]]),
+            'places.googleapis.com/v1/places/abc' => Http::response(['location' => ['latitude' => 30.0459, 'longitude' => 31.2243]]),
+        ]);
+
+        $this->getJson(self::PLACES_ENDPOINT . '?search=tower', $this->authHeader(token: $token))->assertForbidden();
+        $this->getJson(self::PLACES_ENDPOINT . '?search=tower', $this->authHeader(token: $staffToken))
+            ->assertOk()
+            ->assertExactJson(['places' => [['id' => 'abc', 'name' => 'Cairo Tower', 'address' => null]]]);
+        $this->getJson(self::PLACES_ENDPOINT . '/point?place_id=abc', $this->authHeader(token: $staffToken))
+            ->assertOk()
+            ->assertExactJson(['latitude' => 30.0459, 'longitude' => 31.2243]);
+        Http::assertSent(fn (Request $request): bool => ($request->data()['includedRegionCodes'] ?? null) === ['eg']);
+
+        $this->putJson(self::LOCATION_LINK_ENDPOINT, ['order_id' => $orderId, 'location_link' => 'https://www.google.com/maps?q=30.045900,31.224300'], $this->authHeader(token: $staffToken))->assertOk();
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))
+            ->assertJsonPath('stops.0.location_status', 'ready')
+            ->assertJsonPath('stops.0.latitude', 30.0459);
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_place_search_google_does_not_answer_says_so(): void
+    {
+        [, $staffToken] = $this->createAccount(role: DeliveryManAppRole::Admin);
+        Http::fake(['places.googleapis.com/*' => Http::response([], 500)]);
+
+        $this->getJson(self::PLACES_ENDPOINT . '?search=tower', $this->authHeader(token: $staffToken))
+            ->assertForbidden()
+            ->assertJsonPath('errors.0.code', 'place');
     }
 
     public function test_a_link_google_did_not_answer_for_is_kept_and_a_closed_order_is_left_alone(): void

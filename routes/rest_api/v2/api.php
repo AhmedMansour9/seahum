@@ -14,6 +14,7 @@ use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManRouteController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\OrderNotesFeedController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\ReceiptPrintController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffOrderController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\StaffPlaceController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffWarehouseController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WeeklyBonusController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\WithdrawController;
@@ -273,6 +274,11 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                 Route::controller(DeliveryManRouteController::class)->prefix('delivery-man-route')->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {
                     Route::get('/', 'getRoute');
                     Route::put('/', 'arrangeStops');
+                });
+
+                Route::controller(StaffPlaceController::class)->prefix('places')->middleware(['delivery_man_role:admin,customer_service', 'throttle:60,1'])->group(function () {
+                    Route::get('/', 'search');
+                    Route::get('point', 'getPoint');
                 });
 
                 Route::controller(StaffWarehouseController::class)->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {

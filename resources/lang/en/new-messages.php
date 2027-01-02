@@ -3269,4 +3269,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"no_computer_is_connected_for_printing" => "No computer is connected for printing. Connect it from the account page first",
 	"the_orders_of_the_route_changed_refresh_and_arrange_again" => "The orders of the route changed. Refresh and arrange them again",
 	"this_link_does_not_open_a_location" => "This link does not open a location on the map. Ask the customer to send the location again",
+	"the_place_search_did_not_answer_try_again" => "The place search did not answer. Try again",
 ];

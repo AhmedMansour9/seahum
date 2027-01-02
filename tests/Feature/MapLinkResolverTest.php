@@ -64,14 +64,39 @@ class MapLinkResolverTest extends TestCase
         Http::assertSent(fn ($request): bool => str_contains($request->url(), '/maps/preview/place?authuser=0&q=Great'));
     }
 
-    public function test_a_page_with_only_the_map_centre_has_no_location(): void
+    public function test_the_map_centre_is_never_taken_for_the_place_and_it_is_asked_for_again_later(): void
     {
         Http::fake([
             'www.google.com/maps/preview/place*' => Http::response("[[[55239.3,31.326208,30.081024]],null]"),
             'www.google.com/*' => Http::response('<meta content="staticmap?center=30.081024%2C31.326208"><link href="/maps/preview/place?q=Great">'),
         ]);
 
-        $this->assertSame(MapLinkStatus::NoLocation, app(MapLinkResolver::class)->resolve(link: self::PLACE_URL)['status']);
+        $this->assertSame(MapLinkStatus::Failed, app(MapLinkResolver::class)->resolve(link: self::PLACE_URL)['status']);
+    }
+
+    public function test_an_answer_that_cannot_be_read_is_asked_for_again(): void
+    {
+        Http::fake([
+            'www.google.com/maps/preview/place*' => Http::sequence()->push("\x01\x9d@(")->push('[null,null,29.9792,31.1342]'),
+            'www.google.com/*' => Http::response('<link href="/maps/preview/place?q=Great">'),
+        ]);
+
+        $this->assertSame(MapLinkStatus::Found, app(MapLinkResolver::class)->resolve(link: self::PLACE_URL)['status']);
+    }
+
+    public function test_a_place_behind_the_cookies_page_is_reached_by_the_way_that_page_gives(): void
+    {
+        Http::fake([
+            'maps.app.goo.gl/*' => Http::response('', 302, ['Location' => self::PLACE_URL]),
+            'consent.google.com/*' => Http::response('', 303, ['Location' => self::PLACE_URL . '?ucbcb=1']),
+            'www.google.com/maps/place/*ucbcb=1' => Http::response('<link href="/maps/preview/place?q=Great">'),
+            'www.google.com/maps/place/*' => Http::response('', 302, ['Location' => 'https://consent.google.com/ml?continue=' . urlencode(self::PLACE_URL)]),
+            'www.google.com/maps/preview/place*' => Http::response('[null,null,29.9792,31.1342]'),
+        ]);
+
+        $result = app(MapLinkResolver::class)->resolve(link: self::SHORT_LINK);
+
+        $this->assertSame([29.9792, 31.1342], [$result['latitude'], $result['longitude']]);
     }
 
     #[DataProvider('linksOutsideGoogleMaps')]
@@ -108,7 +133,7 @@ class MapLinkResolverTest extends TestCase
         Http::fake(['maps.app.goo.gl/*' => Http::response('', 302, ['Location' => '/again'])]);
 
         $this->assertSame(MapLinkStatus::NoLocation, app(MapLinkResolver::class)->resolve(link: self::SHORT_LINK)['status']);
-        Http::assertSentCount(5);
+        Http::assertSentCount(7);
     }
 
     public function test_a_point_outside_egypt_is_not_used(): void

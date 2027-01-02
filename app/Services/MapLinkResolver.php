@@ -25,7 +25,8 @@ class MapLinkResolver
         'maps.google.com.eg',
     ];
     private const CONSENT_HOST = 'consent.google.com';
-    private const MAX_STEPS = 5;
+    private const MAX_STEPS = 7;
+    private const MAX_PAGE_READS = 3;
     private const TIMEOUT_SECONDS = 6;
     private const CONNECT_TIMEOUT_SECONDS = 3;
     private const DEGREES_MINUTES_SECONDS = '~/maps/(?:search|place)/(\d{1,2})°(\d{1,2})\'([\d.]+)"N[\s,]+(\d{1,3})°(\d{1,2})\'([\d.]+)"E~u';
@@ -36,16 +37,18 @@ class MapLinkResolver
      */
     public function resolve(string $link): array
     {
-        $url = trim($link);
+        $url = preg_replace('~^http://~i', 'https://', trim($link));
+
+        $pageReads = 0;
 
         try {
             for ($step = 0; $step < self::MAX_STEPS; $step++) {
-                $url = $this->getAddressBehindConsentPage(url: $url);
-                if (!$this->isGoogleMapsAddress(url: $url)) {
+                $address = $this->getAddressBehindConsentPage(url: $url);
+                if (!$this->isGoogleAddress(url: $address, hosts: self::HOSTS) || !$this->isGoogleAddress(url: $url, hosts: [...self::HOSTS, self::CONSENT_HOST])) {
                     return $this->getResult(status: MapLinkStatus::NoLocation);
                 }
 
-                $point = $this->getPointFromUrl(url: $url);
+                $point = $this->getPointFromUrl(url: $address);
                 if ($point) {
                     return $this->getResultForPoint(point: $point);
                 }
@@ -59,9 +62,14 @@ class MapLinkResolver
                     return $this->getResult(status: MapLinkStatus::NoLocation);
                 }
 
-                return $response->successful()
-                    ? $this->getResultFromPage(html: $response->body())
-                    : $this->getResult(status: MapLinkStatus::Failed);
+                if (!$response->successful() || $url !== $address) {
+                    return $this->getResult(status: MapLinkStatus::Failed);
+                }
+
+                $result = $this->getResultFromPage(html: $response->body());
+                if ($result['status'] !== MapLinkStatus::Failed || ++$pageReads === self::MAX_PAGE_READS) {
+                    return $result;
+                }
             }
         } catch (ConnectionException) {
             return $this->getResult(status: MapLinkStatus::Failed);
@@ -78,34 +86,37 @@ class MapLinkResolver
             ->get($url);
     }
 
-    private function isGoogleMapsAddress(string $url): bool
+    /**
+     * @param array<int, string> $hosts
+     */
+    private function isGoogleAddress(string $url, array $hosts): bool
     {
         return strtolower((string)parse_url($url, PHP_URL_SCHEME)) === 'https'
-            && in_array(strtolower((string)parse_url($url, PHP_URL_HOST)), self::HOSTS, true)
+            && in_array(strtolower((string)parse_url($url, PHP_URL_HOST)), $hosts, true)
             && in_array(parse_url($url, PHP_URL_PORT), [null, 443], true)
             && parse_url($url, PHP_URL_USER) === null;
     }
 
     /**
      * Google sends visitors from some countries to a cookies page first, which carries the address they asked for.
+     * That page is followed like any other, since asking for the address again only leads back to it.
      */
     private function getAddressBehindConsentPage(string $url): string
     {
-        $url = preg_replace('~^http://~i', 'https://', $url);
         if (strtolower((string)parse_url($url, PHP_URL_HOST)) !== self::CONSENT_HOST) {
             return $url;
         }
 
         parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
 
-        return is_string($query['continue'] ?? null) ? $query['continue'] : '';
+        return is_string($query['continue'] ?? null) ? preg_replace('~^http://~i', 'https://', $query['continue']) : '';
     }
 
     private function getRedirectTarget(string $from, string $location): string
     {
         return str_starts_with($location, '/') && !str_starts_with($location, '//')
             ? 'https://' . parse_url($from, PHP_URL_HOST) . $location
-            : $location;
+            : preg_replace('~^http://~i', 'https://', $location);
     }
 
     /**
@@ -134,6 +145,7 @@ class MapLinkResolver
 
     /**
      * A link that names only the place: the page asks Google for the place at another address, whose answer has the point.
+     * Some answers cannot be read, so the page is opened again for another one.
      *
      * @return array{status: MapLinkStatus, latitude: float|null, longitude: float|null}
      */
@@ -150,7 +162,7 @@ class MapLinkResolver
 
         return preg_match('/\[null,null,(-?\d+\.\d+),(-?\d+\.\d+)\]/', $response->body(), $point)
             ? $this->getResultForPoint(point: [(float)$point[1], (float)$point[2]])
-            : $this->getResult(status: MapLinkStatus::NoLocation);
+            : $this->getResult(status: MapLinkStatus::Failed);
     }
 
     /**
