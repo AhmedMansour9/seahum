@@ -111,7 +111,7 @@ class DeliveryManRouteTest extends TestCase
         $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertJsonPath('is_arranged', false)->assertJsonPath('stops.0.order_id', $near);
     }
 
-    public function test_an_order_assigned_later_joins_the_arranged_route_without_changing_it(): void
+    public function test_an_order_assigned_later_comes_after_the_arranged_ones(): void
     {
         [$deliveryManId, $token] = $this->createAccount();
         $first = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.04);
@@ -122,8 +122,8 @@ class DeliveryManRouteTest extends TestCase
 
         $response = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token));
 
-        $this->assertSame([$first, $added, $last], $response->json('stops.*.order_id'));
-        $this->assertSame([true, false, true], $response->json('stops.*.is_arranged'));
+        $this->assertSame([$first, $last, $added], $response->json('stops.*.order_id'));
+        $this->assertSame([true, true, false], $response->json('stops.*.is_arranged'));
     }
 
     public function test_orders_of_someone_else_or_already_delivered_cannot_be_arranged(): void
@@ -312,6 +312,33 @@ class DeliveryManRouteTest extends TestCase
         $this->assertSame($ids, $response->json('stops.*.order_id'));
         $this->assertEquals([3, 2, 1], $response->json('stops.*.distance_from_previous_km'));
         Http::assertSent(fn (Request $request): bool => $request['optimizeWaypointOrder'] === false);
+    }
+
+    public function test_an_order_put_first_stays_first_and_the_others_are_suggested_from_it(): void
+    {
+        [$deliveryManId, $token] = $this->createAccount();
+        $this->turnStreetsOn();
+        $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.00);
+        [$near, $middle, $next, $urgent] = array_map(fn (float $latitude): int => $this->createOrder(deliveryManId: $deliveryManId, latitude: $latitude), [30.01, 30.02, 30.03, 30.04]);
+        Http::fake(['routes.googleapis.com/*' => fn (Request $request) => Http::response(['routes' => [[
+            'optimizedIntermediateWaypointIndex' => array_keys($request['intermediates']),
+            'legs' => array_fill(0, count($request['intermediates']) + 1, ['distanceMeters' => 1000, 'duration' => '120s']),
+        ]]])]);
+        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => [$urgent]], $this->authHeader(token: $token))->assertOk();
+
+        $response = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token));
+
+        $this->assertSame([$urgent, $next, $middle, $near], $response->json('stops.*.order_id'));
+        $this->assertSame([true, false, false, false], $response->json('stops.*.is_arranged'));
+        $response->assertJsonPath('uses_streets', true)->assertJsonPath('remaining_minutes', 8);
+        Http::assertSent(fn (Request $request): bool => $request['optimizeWaypointOrder'] === true && $request['origin']['location']['latLng']['latitude'] === 30.04);
+
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token));
+        Http::assertSentCount(2);
+
+        config(['services.google_routes.is_enabled' => false]);
+        $response = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertJsonPath('uses_streets', false);
+        $this->assertSame([$urgent, $next, $middle, $near], $response->json('stops.*.order_id'));
     }
 
     public function test_when_google_fails_the_straight_line_order_stays_and_it_is_not_asked_again_at_once(): void

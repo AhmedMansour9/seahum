@@ -64,15 +64,10 @@ class DeliveryManRouteService
             arrangedIds: $arrangedIds,
             start: $start,
         );
-        $streetRoute = $this->streetRouteService->getRoute(
-            deliveryManId: $deliveryManId,
-            stopIds: array_values(array_filter($stopIds, fn (int $stopId): bool => isset($points[$stopId]))),
-            points: $points,
-            start: $start,
-            keepsOrder: !empty($arrangedIds),
-        );
-        if ($streetRoute && empty($arrangedIds)) {
-            $stopIds = [...$streetRoute['stop_ids'], ...array_diff($stopIds, $streetRoute['stop_ids'])];
+        $streetRoute = $this->getStreetRoute(deliveryManId: $deliveryManId, stopIds: $stopIds, arrangedIds: $arrangedIds, points: $points, start: $start);
+        if ($streetRoute) {
+            $suggestedIds = $streetRoute['suggested_ids'];
+            $stopIds = [...$arrangedIds, ...$suggestedIds, ...array_diff($stopIds, $arrangedIds, $suggestedIds)];
         }
         $stops = $this->formatStops(
             orders: collect($stopIds)->map(fn (int $orderId): Order => $orders->get($orderId)),
@@ -94,6 +89,51 @@ class DeliveryManRouteService
             'completed' => $this->getCompletedStops(deliveryManId: $deliveryManId),
             'stops' => $stops,
         ];
+    }
+
+    /**
+     * The arranged stops are measured as they are, and the others are ordered by streets from the last of them.
+     *
+     * @param array<int, int> $stopIds
+     * @param array<int, int> $arrangedIds
+     * @param array<int, array{0: float, 1: float}> $points
+     * @param array{0: float, 1: float}|null $start
+     * @return array{suggested_ids: array<int, int>, legs: array<int, array{meters: int, seconds: int, path: string|null}>}|null
+     *     null unless the streets are known for the whole route
+     */
+    private function getStreetRoute(int $deliveryManId, array $stopIds, array $arrangedIds, array $points, ?array $start): ?array
+    {
+        $locatedIds = array_values(array_filter($stopIds, fn (int $stopId): bool => isset($points[$stopId])));
+        $arrangedIds = array_values(array_intersect($locatedIds, $arrangedIds));
+        $suggestedIds = array_values(array_diff($locatedIds, $arrangedIds));
+        $legs = [];
+
+        // A single stop with nowhere to come from has no way to measure.
+        if (count($arrangedIds) > ($start === null ? 1 : 0)) {
+            $arrangedRoute = $this->streetRouteService->getRoute(deliveryManId: $deliveryManId, stopIds: $arrangedIds, points: $points, start: $start, keepsOrder: true);
+            if (!$arrangedRoute) {
+                return null;
+            }
+            $legs = $arrangedRoute['legs'];
+        }
+
+        if (!empty($suggestedIds)) {
+            $suggestedRoute = $this->streetRouteService->getRoute(
+                deliveryManId: $deliveryManId,
+                stopIds: $suggestedIds,
+                points: $points,
+                start: $this->deliveryRoutePlanner->getLastPoint(stopIds: $arrangedIds, points: $points) ?? $start,
+                keepsOrder: false,
+                arrangedStopId: end($arrangedIds) ?: null,
+            );
+            if (!$suggestedRoute) {
+                return null;
+            }
+            $suggestedIds = $suggestedRoute['stop_ids'];
+            $legs += $suggestedRoute['legs'];
+        }
+
+        return $legs ? ['suggested_ids' => $suggestedIds, 'legs' => $legs] : null;
     }
 
     /**

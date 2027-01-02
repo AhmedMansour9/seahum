@@ -38,12 +38,14 @@ class DeliveryRoutePlannerTest extends TestCase
         $this->assertSame([1, 2, 9, 8], (new DeliveryRoutePlanner())->plan(stopIds: [9, 2, 8, 1], points: self::STREET, start: [30.0, 31.2]));
     }
 
-    public function test_a_new_stop_goes_into_the_arranged_route_without_changing_its_order(): void
+    public function test_arranged_stops_come_first_and_the_others_follow_from_the_last_of_them(): void
     {
         $planner = new DeliveryRoutePlanner();
 
-        $this->assertSame([4, 3, 1], $planner->plan(stopIds: [1, 3, 4], points: self::STREET, arrangedIds: [4, 1], start: [30.05, 31.2]));
-        $this->assertSame([4, 9, 2, 1, 8], $planner->plan(stopIds: [1, 2, 4, 8, 9], points: self::STREET, arrangedIds: [4, 9, 1], start: [30.05, 31.2]));
+        // 1 and 2 are on the way to 4, yet the one put first stays first.
+        $this->assertSame([4, 3, 2, 1], $planner->plan(stopIds: [1, 2, 3, 4], points: self::STREET, arrangedIds: [4], start: [30.0, 31.2]));
+        $this->assertSame([4, 1, 2, 3], $planner->plan(stopIds: [1, 2, 3, 4], points: self::STREET, arrangedIds: [4, 1], start: [30.0, 31.2]));
+        $this->assertSame([4, 9, 2, 1, 8], $planner->plan(stopIds: [1, 2, 4, 8, 9], points: self::STREET, arrangedIds: [4, 9], start: [30.0, 31.2]));
     }
 
     public function test_a_new_stop_goes_after_arranged_stops_that_have_no_point(): void
