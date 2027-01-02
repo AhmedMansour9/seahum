@@ -71,6 +71,23 @@ class DeliveryManRouteTest extends TestCase
         $response->assertJsonPath('completed.0.customer_name', 'Mona Adel');
     }
 
+    public function test_each_stop_says_how_much_to_collect_and_delivered_ones_keep_their_place_on_the_map(): void
+    {
+        [$deliveryManId, $token] = $this->createAccount();
+        $unpaid = $this->createOrder(deliveryManId: $deliveryManId);
+        $paid = $this->createOrder(deliveryManId: $deliveryManId);
+        $paidThenEdited = $this->createOrder(deliveryManId: $deliveryManId);
+        DB::table('order_details')->insert(['order_id' => $unpaid, 'qty' => 1, 'price' => 450]);
+        DB::table('orders')->whereIn('id', [$paid, $paidThenEdited])->update(['payment_status' => 'paid']);
+        DB::table('orders')->where('id', $paidThenEdited)->update(['edit_due_amount' => 75]);
+        $this->createOrder(deliveryManId: $deliveryManId, status: 'delivered', latitude: 30.05);
+
+        $response = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertOk();
+
+        $this->assertEquals([$unpaid => 450, $paid => 0, $paidThenEdited => 75], array_column($response->json('stops'), 'amount_to_collect', 'order_id'));
+        $response->assertJsonPath('completed.0.latitude', 30.05)->assertJsonPath('stops.0.is_paused', false);
+    }
+
     public function test_the_delivery_man_arranges_his_stops_including_those_without_a_location(): void
     {
         [$deliveryManId, $token] = $this->createAccount();
@@ -309,6 +326,7 @@ class DeliveryManRouteTest extends TestCase
             $table->string('external_order_id')->nullable();
             $table->decimal('order_amount', 40, 20)->default(0);
             $table->decimal('shipping_cost', 40, 20)->default(0);
+            $table->decimal('edit_due_amount', 40, 20)->default(0);
             $table->boolean('is_shipping_free')->default(false);
             $table->decimal('extra_discount', 40, 20)->default(0);
             $table->string('extra_discount_type')->nullable();

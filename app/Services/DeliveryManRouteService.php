@@ -116,9 +116,10 @@ class DeliveryManRouteService
                 'position' => $index + 1,
                 'order_id' => $order['id'],
                 'order_status' => $item['order_status'],
+                'is_paused' => (bool)$order['is_pause'],
                 'customer' => $item['customer'],
                 'total_amount' => $item['total_amount'],
-                'payment_status' => $item['payment_status'],
+                'amount_to_collect' => $item['payment_status'] === 'paid' ? (float)$order['edit_due_amount'] : $item['total_amount'],
                 'delivery_period' => $item['delivery_period'],
                 'is_arranged' => $order['manual_rank'] !== null,
                 'location_status' => $location['status'],
@@ -133,7 +134,7 @@ class DeliveryManRouteService
     /**
      * Counted by the same day as the delivery man's day summary.
      *
-     * @return array<int, array{order_id: int, customer_name: string|null, address: string|null, delivered_at: string|null}>
+     * @return array<int, array{order_id: int, customer_name: string|null, latitude: float|null, longitude: float|null, delivered_at: string|null}>
      */
     private function getCompletedStops(int $deliveryManId): array
     {
@@ -146,16 +147,18 @@ class DeliveryManRouteService
             ->where('status', 'delivered')
             ->orderBy('id')
             ->pluck('created_at', 'order_id');
+        $locations = $this->orderMapLocationService->getLocations(orders: $orders);
 
         return $orders
             ->sortBy(fn (Order $order): int => ($deliveredTimes->get($order['id']) ?? $order['updated_at'])->getTimestamp())
-            ->map(function (Order $order) use ($deliveredTimes): array {
+            ->map(function (Order $order) use ($deliveredTimes, $locations): array {
                 $customer = $this->deliveryAppStaffService->formatOrderListItem(order: $order)['customer'];
 
                 return [
                     'order_id' => $order['id'],
                     'customer_name' => $customer['name'],
-                    'address' => $customer['address'],
+                    'latitude' => $locations[$order['id']]['latitude'],
+                    'longitude' => $locations[$order['id']]['longitude'],
                     'delivered_at' => $this->toBusinessTime(time: $deliveredTimes->get($order['id']) ?? $order['updated_at']),
                 ];
             })
