@@ -66,7 +66,7 @@
 
     <div class="divider"></div>
     <div class="app-download">
-        <img src="{{ dynamicAsset(path: 'public/assets/back-end/img/seahum-app-qr.svg') }}" alt="">
+        {!! $appCode !!}
         <div class="center">
             <div class="big">{{ translate('receipt_download_app') }}</div>
             <div class="muted">{{ translate('receipt_scan_code') }}</div>

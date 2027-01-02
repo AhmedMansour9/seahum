@@ -24,7 +24,7 @@
         .item-name { font-weight: 700; word-break: break-word; overflow-wrap: anywhere; }
         .total { font-size: 16px; font-weight: 700; }
         .app-download { display: flex; align-items: center; gap: 1mm; break-inside: avoid; }
-        .app-download img { flex: none; width: 32mm; height: 32mm; }
+        .app-download svg { flex: none; width: 32mm; height: 32mm; }
         .app-download > div { flex: 1; }
         .app-systems { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
         .app-systems span { border: 1.5px solid #000; border-radius: 4px; padding: 1px 7px; font-size: 13px; font-weight: 700; }
@@ -43,7 +43,9 @@
         @include('admin-views.order.partials._receipt', ['order' => $receipt['order'], 'priceSummary' => $receipt['priceSummary']])
     @endforeach
 
+    @if($printsOnOpen ?? true)
     <div class="no-print"><button type="button" onclick="window.print()">{{ translate('receipt_print') }}</button></div>
     <script>window.addEventListener('load', function () { window.print(); });</script>
+    @endif
 </body>
 </html>

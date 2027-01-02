@@ -21,8 +21,8 @@ use App\Services\EasyOrdersOrderEditService;
 use App\Services\CustomerWalletService;
 use App\Services\OrderEditReturnAmountService;
 use App\Services\OrderEditService;
-use App\Services\AppPromoService;
 use App\Services\OrderInvoicePdfService;
+use App\Services\OrderReceiptService;
 use App\Services\OrderDeliveryPeriodService;
 use App\Services\OrderStatusUpdateService;
 use App\Services\DeliveryManAssignmentService;
@@ -45,7 +45,6 @@ use App\Services\OrderService;
 use App\Events\OrderStatusEvent;
 use App\Traits\FileManagerTrait;
 use Illuminate\Http\JsonResponse;
-use App\Utils\OrderManager;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
@@ -685,7 +684,7 @@ class OrderController extends BaseController
 
     public function printReceipt(string|int $id): View
     {
-        $order = $this->orderRepo->getFirstWhere(params: ['id' => $id], relations: ['deliveryMan', 'customer', 'details.invoiceProductNameTranslation', 'luckyWheelGifts']);
+        $order = $this->orderRepo->getFirstWhere(params: ['id' => $id]);
         abort_if(is_null($order), 404);
 
         return $this->getReceiptsView(orders: new Collection([$order]));
@@ -704,7 +703,6 @@ class OrderController extends BaseController
         $orders = $this->orderRepo->getListWhereIn(
             orderBy: ['id' => 'asc'],
             whereIn: ['id' => $validated['ids']],
-            relations: ['deliveryMan', 'customer', 'details.invoiceProductNameTranslation', 'luckyWheelGifts'],
             dataLimit: 'all'
         );
         abort_if($orders->isEmpty(), 404);
@@ -714,15 +712,7 @@ class OrderController extends BaseController
 
     private function getReceiptsView(Collection $orders): View
     {
-        return view('admin-views.order.print-receipt', [
-            'receipts' => $orders->map(fn ($order) => [
-                'order' => $order,
-                'priceSummary' => OrderManager::getOrderTotalPriceSummary(order: $order),
-            ])->all(),
-            'companyName' => getWebConfig(name: 'company_name'),
-            'companyPhone' => getWebConfig(name: 'company_phone'),
-            'appPromotion' => app(AppPromoService::class)->getReceiptPromotion(),
-        ]);
+        return view('admin-views.order.print-receipt', app(OrderReceiptService::class)->getReceiptsViewData(orders: $orders));
     }
 
     public function updateStatus(Request $request, OrderStatusUpdateService $orderStatusUpdateService, OrderDeliveryPeriodService $orderDeliveryPeriodService): JsonResponse

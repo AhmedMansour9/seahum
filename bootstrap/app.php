@@ -17,6 +17,7 @@ use App\Http\Middleware\Localization;
 use App\Http\Middleware\LogUserBrowsingNavigationMiddleware;
 use App\Http\Middleware\MaintenanceModeMiddleware;
 use App\Http\Middleware\ModulePermissionMiddleware;
+use App\Http\Middleware\PrintStationAuth;
 use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\RedirectLegacyStorefrontHost;
 use App\Http\Middleware\SellerApiAuthMiddleware;
@@ -112,6 +113,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'maintenance_mode' => MaintenanceModeMiddleware::class,
             'delivery_man_auth' => DeliveryManAuth::class,
             'delivery_man_role' => DeliveryManAppRoleMiddleware::class,
+            'print_station_auth' => PrintStationAuth::class,
             'seller_api_auth' => SellerApiAuthMiddleware::class,
             'guestCheck' => GuestMiddleware::class,
             'apiGuestCheck' => APIGuestMiddleware::class,

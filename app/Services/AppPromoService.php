@@ -85,7 +85,9 @@ class AppPromoService
     {
         return [
             'is_delivery_free' => $this->isAppDeliveryFree(),
-            'category_names' => Category::where(['position' => 0, 'home_status' => 1])
+            'category_names' => Category::withoutGlobalScope('translate')
+                ->with(['translations' => fn ($query) => $query->where(['locale' => getDefaultLanguage(), 'key' => 'name'])])
+                ->where(['position' => 0, 'home_status' => 1])
                 ->whereNotIn('id', config('receipt.hidden_category_ids'))
                 ->whereHas('product', fn ($query) => $query->where('status', 1))
                 ->priority()
