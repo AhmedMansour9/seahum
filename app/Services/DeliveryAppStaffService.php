@@ -68,8 +68,8 @@ class DeliveryAppStaffService
             ->with(['customer:id,f_name,l_name,phone', 'deliveryMan:id,f_name,l_name,phone', 'shippingAddress', 'details'])
             ->when(!empty($filters['postponed']), fn ($query) => $query->orderBy('scheduled_for'))
             ->when(!empty($filters['governorates']), fn ($query) => $query->orderBy('governorate'))
-            ->when(!empty($filters['delivery_man_id']), fn ($query) => $query->manuallyRanked())
             ->when(!empty($routeOrderIds), fn ($query) => $query->orderByRaw("case id {$routePlaces} else " . count($routeOrderIds) . ' end', array_values($routeOrderIds)))
+            ->when(!empty($filters['delivery_man_id']), fn ($query) => $query->manuallyRanked(onlyOpen: true))
             ->latest()
             ->orderByDesc('id')
             ->paginate(perPage: $limit, page: $offset);
@@ -344,7 +344,7 @@ class DeliveryAppStaffService
             'order_note' => $order['order_note'],
             'governorate' => $order['governorate'],
             'area' => $order['area'],
-            'manual_rank' => $order['manual_rank'],
+            'manual_rank' => in_array($order['order_status'], self::OPEN_ORDER_STATUSES, true) ? $order['manual_rank'] : null,
             'is_postponed' => $order['scheduled_for'] !== null && in_array($order['order_status'], self::OPEN_ORDER_STATUSES, true),
             'cancel_reason' => $order['order_status'] === 'canceled' ? $order['cause'] : null,
             'created_at' => $order['created_at'],

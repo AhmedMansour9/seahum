@@ -376,9 +376,17 @@ class Order extends Model
      * @param Builder<Order> $query
      * @return Builder<Order>
      */
-    public function scopeManuallyRanked(Builder $query): Builder
+    public function scopeManuallyRanked(Builder $query, bool $onlyOpen = false): Builder
     {
-        return $query->orderByRaw('manual_rank is null')->orderBy('manual_rank');
+        if (!$onlyOpen) {
+            return $query->orderByRaw('manual_rank is null')->orderBy('manual_rank');
+        }
+
+        // Finished orders keep the rank they had, which no longer says anything.
+        $openStatuses = implode(', ', array_fill(0, count(self::OPEN_ORDER_STATUSES), '?'));
+        $openRank = "case when order_status in ({$openStatuses}) then manual_rank end";
+
+        return $query->orderByRaw("{$openRank} is null", self::OPEN_ORDER_STATUSES)->orderByRaw($openRank, self::OPEN_ORDER_STATUSES);
     }
 
     /**
