@@ -58,14 +58,18 @@ class DeliveryAppStaffService
 
     /**
      * @param array{status?: string|null, search?: string|null, order_source?: string|null, date_type?: string|null, delivery_man_id?: string|int|null, date_from?: string|null, date_to?: string|null} $filters
+     * @param array<int, int> $routeOrderIds one delivery man's open orders in the order to visit them, listed before his others
      */
-    public function getOrders(array $filters, int $limit, int $offset): LengthAwarePaginator
+    public function getOrders(array $filters, int $limit, int $offset, array $routeOrderIds = []): LengthAwarePaginator
     {
+        $routePlaces = implode(' ', array_map(fn (int $place): string => "when ? then {$place}", array_keys($routeOrderIds)));
+
         return $this->getOrdersQuery(filters: $filters)
             ->with(['customer:id,f_name,l_name,phone', 'deliveryMan:id,f_name,l_name,phone', 'shippingAddress', 'details'])
             ->when(!empty($filters['postponed']), fn ($query) => $query->orderBy('scheduled_for'))
             ->when(!empty($filters['governorates']), fn ($query) => $query->orderBy('governorate'))
             ->when(!empty($filters['delivery_man_id']), fn ($query) => $query->manuallyRanked())
+            ->when(!empty($routeOrderIds), fn ($query) => $query->orderByRaw("case id {$routePlaces} else " . count($routeOrderIds) . ' end', array_values($routeOrderIds)))
             ->latest()
             ->orderByDesc('id')
             ->paginate(perPage: $limit, page: $offset);

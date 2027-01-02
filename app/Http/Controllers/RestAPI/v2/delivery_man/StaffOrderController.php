@@ -14,6 +14,7 @@ use App\Services\DeliveryAppStaffOrderEditService;
 use App\Services\DeliveryAppStaffService;
 use App\Services\DeliveryManAssignmentService;
 use App\Services\DeliveryManLocationService;
+use App\Services\DeliveryManRouteService;
 use App\Services\EasyOrdersOrderEditService;
 use App\Services\EasyOrdersWebhookService;
 use App\Services\OrderContactService;
@@ -45,6 +46,7 @@ class StaffOrderController extends Controller
         private readonly OrderContactService $orderContactService,
         private readonly OrderDeliveryPeriodService $orderDeliveryPeriodService,
         private readonly DeliveryManLocationService $deliveryManLocationService,
+        private readonly DeliveryManRouteService $deliveryManRouteService,
     ) {}
 
     /**
@@ -101,7 +103,10 @@ class StaffOrderController extends Controller
         $limit = (int) ($request['limit'] ?? 20);
         $offset = (int) ($request['offset'] ?? 1);
         $filters = $request->only(['status', 'search', 'order_source', 'date_type', 'delivery_man_id', 'date_from', 'date_to', 'postponed', 'governorates', 'governorate', 'area', 'packing_warehouse', 'delivery_period']);
-        $orders = $this->deliveryAppStaffService->getOrders(filters: $filters, limit: $limit, offset: $offset);
+        $routeOrderIds = empty($filters['delivery_man_id'])
+            ? []
+            : $this->deliveryManRouteService->getStopIds(deliveryManId: (int) $filters['delivery_man_id'], isFirstPage: $offset === 1);
+        $orders = $this->deliveryAppStaffService->getOrders(filters: $filters, limit: $limit, offset: $offset, routeOrderIds: $routeOrderIds);
 
         return response()->json([
             'total_size' => $orders->total(),

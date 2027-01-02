@@ -33,10 +33,11 @@ class StreetRouteService
      * @param array{0: float, 1: float}|null $start
      * @param bool $keepsOrder measures the stops as they are, for the ones arranged by hand
      * @param int|null $arrangedStopId the arranged stop the others start from, as another one gives them another route
+     * @param bool $requestsUnknown false answers only from what is already known, without waiting for Google
      * @return array{stop_ids: array<int, int>, legs: array<int, array{meters: int, seconds: int, path: string|null}>}|null
      *     legs by the stop they lead to, null when the streets are not known
      */
-    public function getRoute(int $deliveryManId, array $stopIds, array $points, ?array $start, bool $keepsOrder, ?int $arrangedStopId = null): ?array
+    public function getRoute(int $deliveryManId, array $stopIds, array $points, ?array $start, bool $keepsOrder, ?int $arrangedStopId = null, bool $requestsUnknown = true): ?array
     {
         $stopIds = array_slice($stopIds, 0, self::MAX_STOPS);
         if (!config('services.google_routes.is_enabled') || count($stopIds) + ($start !== null ? 1 : 0) < 2) {
@@ -45,7 +46,7 @@ class StreetRouteService
 
         $cacheKey = "street-route:{$deliveryManId}:" . ($keepsOrder ? 'arranged' : 'suggested') . ($arrangedStopId ? ":{$arrangedStopId}" : '');
         $knownRoute = $this->getRemainingRoute(route: Cache::get($cacheKey), stopIds: $stopIds, points: $points, keepsOrder: $keepsOrder);
-        if ($knownRoute) {
+        if ($knownRoute || !$requestsUnknown) {
             return $knownRoute;
         }
 

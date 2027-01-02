@@ -130,6 +130,27 @@ class DeliveryAppStaffApiTest extends TestCase
         $response->assertJsonPath('status_counts.out_for_delivery', 1);
     }
 
+    public function test_the_open_orders_of_a_delivery_man_are_listed_like_his_route_on_every_page(): void
+    {
+        $token = $this->createAccount(role: DeliveryManAppRole::Admin);
+        $deliveryManId = $this->createDeliveryMan(phone: '500000002');
+        DB::table('delivery_man_locations')->insert(['delivery_man_id' => $deliveryManId, 'latitude' => 30.00, 'longitude' => 31.2, 'recorded_at' => now()]);
+        [$middleId, $urgentId, $nearPinnedId] = array_map(function (float $latitude) use ($deliveryManId): int {
+            $orderId = $this->createOrder(deliveryManId: $deliveryManId, status: 'out_for_delivery');
+            DB::table('orders')->where('id', $orderId)->update(['shipping_address_data->latitude' => $latitude, 'shipping_address_data->longitude' => 31.2]);
+
+            return $orderId;
+        }, [30.02, 30.09, 30.08]);
+        $deliveredId = $this->createOrder(deliveryManId: $deliveryManId, status: 'delivered');
+        DB::table('orders')->where('id', $urgentId)->update(['manual_rank' => 1]);
+        $getPage = fn (int $page): array => $this->getJson(self::STAFF_ENDPOINT . "orders?delivery_man_id={$deliveryManId}&limit=2&offset={$page}", $this->authHeader($token))->assertOk()->json('orders.*.id');
+
+        $firstPage = $getPage(1);
+        DB::table('orders')->where('id', $middleId)->update(['shipping_address_data->latitude' => 30.089]);
+
+        $this->assertSame([$urgentId, $nearPinnedId, $middleId, $deliveredId], [...$firstPage, ...$getPage(2)]);
+    }
+
     public function test_date_filters_follow_the_last_update_not_the_creation_date(): void
     {
         $token = $this->createAccount(role: DeliveryManAppRole::CustomerService);
@@ -1054,6 +1075,8 @@ class DeliveryAppStaffApiTest extends TestCase
             '2026_11_08_100000_add_app_role_to_delivery_men_table.php',
             '2026_11_28_065306_create_order_activity_logs_table.php',
             '2026_12_24_100000_create_order_exchanges_tables.php',
+            '2026_12_16_002853_create_delivery_man_locations_table.php',
+            '2027_01_02_120000_create_map_link_locations_table.php',
         ] as $migration) {
             (require base_path('database/migrations/' . $migration))->up();
         }

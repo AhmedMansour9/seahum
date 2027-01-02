@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * One delivery man's day as a timeline: what he delivered, then the stops left in the order to visit them.
@@ -15,6 +16,7 @@ use Illuminate\Support\Collection;
 class DeliveryManRouteService
 {
     private const START_LOCATION_MAX_AGE_MINUTES = 60;
+    private const LIST_ORDER_MAX_AGE_MINUTES = 30;
 
     public function __construct(
         private readonly DeliveryAppStaffService $deliveryAppStaffService,
@@ -41,6 +43,66 @@ class DeliveryManRouteService
      */
     public function getRoute(int $deliveryManId, bool $ignoreArrangement = false, bool $hidesStart = false): array
     {
+        [
+            'orders' => $orders,
+            'locations' => $locations,
+            'points' => $points,
+            'start' => $start,
+            'stop_ids' => $stopIds,
+            'street_route' => $streetRoute,
+        ] = $this->planStops(deliveryManId: $deliveryManId, ignoreArrangement: $ignoreArrangement, requestsStreets: true);
+        $stops = $this->formatStops(
+            orders: collect($stopIds)->map(fn (int $orderId): Order => $orders->get($orderId)),
+            locations: $locations,
+            start: $start,
+            legs: $streetRoute['legs'] ?? [],
+        );
+        if ($hidesStart && $stops) {
+            $stops[0]['path_from_previous'] = null;
+        }
+
+        return [
+            'is_arranged' => $orders->whereNotNull('manual_rank')->isNotEmpty(),
+            'starts_from_current_location' => $start !== null,
+            'missing_location_count' => count($orders) - count($points),
+            'remaining_distance_km' => round(array_sum(array_column($stops, 'distance_from_previous_km')), 1),
+            'remaining_minutes' => $streetRoute ? array_sum(array_column($stops, 'minutes_from_previous')) : null,
+            'uses_streets' => $streetRoute !== null,
+            'completed' => $this->getCompletedStops(deliveryManId: $deliveryManId),
+            'stops' => $stops,
+        ];
+    }
+
+    /**
+     * The stops left in the order to visit them, for sorting his orders in a list. Streets are used only when already known,
+     * so a list never waits for Google, and the next pages keep the order of the first one.
+     *
+     * @return array<int, int>
+     */
+    public function getStopIds(int $deliveryManId, bool $isFirstPage = true): array
+    {
+        $cacheKey = "route-list-order:{$deliveryManId}";
+        $stopIds = $isFirstPage ? null : Cache::get($cacheKey);
+        if ($stopIds === null) {
+            $stopIds = $this->planStops(deliveryManId: $deliveryManId, ignoreArrangement: false, requestsStreets: false)['stop_ids'];
+            Cache::put($cacheKey, $stopIds, now()->addMinutes(self::LIST_ORDER_MAX_AGE_MINUTES));
+        }
+
+        return $stopIds;
+    }
+
+    /**
+     * @return array{
+     *     orders: Collection<int, Order>,
+     *     locations: array<int, array{status: string, latitude: float|null, longitude: float|null, has_conflict: bool}>,
+     *     points: array<int, array{0: float, 1: float}>,
+     *     start: array{0: float, 1: float}|null,
+     *     stop_ids: array<int, int>,
+     *     street_route: array{suggested_ids: array<int, int>, legs: array<int, array{meters: int, seconds: int, path: string|null}>}|null
+     * }
+     */
+    private function planStops(int $deliveryManId, bool $ignoreArrangement, bool $requestsStreets): array
+    {
         $orders = Order::with(['customer:id,f_name,l_name,phone', 'deliveryMan:id,f_name,l_name,phone', 'shippingAddress', 'details'])
             ->where(['delivery_man_id' => $deliveryManId, 'order_type' => 'default_type'])
             ->whereIn('order_status', Order::OPEN_ORDER_STATUSES)
@@ -54,8 +116,7 @@ class DeliveryManRouteService
             ->filter(fn (array $location): bool => $location['status'] === OrderMapLocationService::READY)
             ->map(fn (array $location): array => [$location['latitude'], $location['longitude']])
             ->all();
-        $savedIds = $orders->whereNotNull('manual_rank')->keys()->all();
-        $arrangedIds = $ignoreArrangement ? [] : $savedIds;
+        $arrangedIds = $ignoreArrangement ? [] : $orders->whereNotNull('manual_rank')->keys()->all();
         $start = $this->getCurrentPoint(deliveryManId: $deliveryManId);
 
         $stopIds = $this->deliveryRoutePlanner->plan(
@@ -64,30 +125,19 @@ class DeliveryManRouteService
             arrangedIds: $arrangedIds,
             start: $start,
         );
-        $streetRoute = $this->getStreetRoute(deliveryManId: $deliveryManId, stopIds: $stopIds, arrangedIds: $arrangedIds, points: $points, start: $start);
+        $streetRoute = $this->getStreetRoute(deliveryManId: $deliveryManId, stopIds: $stopIds, arrangedIds: $arrangedIds, points: $points, start: $start, requestsStreets: $requestsStreets);
         if ($streetRoute) {
             $suggestedIds = $streetRoute['suggested_ids'];
             $stopIds = [...$arrangedIds, ...$suggestedIds, ...array_diff($stopIds, $arrangedIds, $suggestedIds)];
         }
-        $stops = $this->formatStops(
-            orders: collect($stopIds)->map(fn (int $orderId): Order => $orders->get($orderId)),
-            locations: $locations,
-            start: $start,
-            legs: $streetRoute['legs'] ?? [],
-        );
-        if ($hidesStart && $stops) {
-            $stops[0]['path_from_previous'] = null;
-        }
 
         return [
-            'is_arranged' => !empty($savedIds),
-            'starts_from_current_location' => $start !== null,
-            'missing_location_count' => count($orders) - count($points),
-            'remaining_distance_km' => round(array_sum(array_column($stops, 'distance_from_previous_km')), 1),
-            'remaining_minutes' => $streetRoute ? array_sum(array_column($stops, 'minutes_from_previous')) : null,
-            'uses_streets' => $streetRoute !== null,
-            'completed' => $this->getCompletedStops(deliveryManId: $deliveryManId),
-            'stops' => $stops,
+            'orders' => $orders,
+            'locations' => $locations,
+            'points' => $points,
+            'start' => $start,
+            'stop_ids' => $stopIds,
+            'street_route' => $streetRoute,
         ];
     }
 
@@ -101,7 +151,7 @@ class DeliveryManRouteService
      * @return array{suggested_ids: array<int, int>, legs: array<int, array{meters: int, seconds: int, path: string|null}>}|null
      *     null unless the streets are known for the whole route
      */
-    private function getStreetRoute(int $deliveryManId, array $stopIds, array $arrangedIds, array $points, ?array $start): ?array
+    private function getStreetRoute(int $deliveryManId, array $stopIds, array $arrangedIds, array $points, ?array $start, bool $requestsStreets): ?array
     {
         $locatedIds = array_values(array_filter($stopIds, fn (int $stopId): bool => isset($points[$stopId])));
         $arrangedIds = array_values(array_intersect($locatedIds, $arrangedIds));
@@ -110,7 +160,7 @@ class DeliveryManRouteService
 
         // A single stop with nowhere to come from has no way to measure.
         if (count($arrangedIds) > ($start === null ? 1 : 0)) {
-            $arrangedRoute = $this->streetRouteService->getRoute(deliveryManId: $deliveryManId, stopIds: $arrangedIds, points: $points, start: $start, keepsOrder: true);
+            $arrangedRoute = $this->streetRouteService->getRoute(deliveryManId: $deliveryManId, stopIds: $arrangedIds, points: $points, start: $start, keepsOrder: true, requestsUnknown: $requestsStreets);
             if (!$arrangedRoute) {
                 return null;
             }
@@ -125,6 +175,7 @@ class DeliveryManRouteService
                 start: $this->deliveryRoutePlanner->getLastPoint(stopIds: $arrangedIds, points: $points) ?? $start,
                 keepsOrder: false,
                 arrangedStopId: end($arrangedIds) ?: null,
+                requestsUnknown: $requestsStreets,
             );
             if (!$suggestedRoute) {
                 return null;

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\DeliveryManAppRole;
 use App\Http\Middleware\ActivationCheckMiddleware;
 use App\Models\MapLinkLocation;
+use App\Services\DeliveryManRouteService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -339,6 +340,23 @@ class DeliveryManRouteTest extends TestCase
         config(['services.google_routes.is_enabled' => false]);
         $response = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertJsonPath('uses_streets', false);
         $this->assertSame([$urgent, $next, $middle, $near], $response->json('stops.*.order_id'));
+    }
+
+    public function test_a_list_follows_the_known_streets_but_never_asks_for_them(): void
+    {
+        [$deliveryManId, $token] = $this->createAccount();
+        $this->turnStreetsOn();
+        $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.00);
+        [$first, $second, $last] = array_map(fn (float $latitude): int => $this->createOrder(deliveryManId: $deliveryManId, latitude: $latitude), [30.01, 30.02, 30.03]);
+        $this->fakeStreets(legs: [[1000, 60], [1000, 60], [1000, 60]], order: [1, 0]);
+        $routeService = app(DeliveryManRouteService::class);
+
+        $this->assertSame([$first, $second, $last], $routeService->getStopIds(deliveryManId: $deliveryManId));
+        Http::assertNothingSent();
+
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertOk();
+        $this->assertSame([$second, $first, $last], $routeService->getStopIds(deliveryManId: $deliveryManId));
+        Http::assertSentCount(1);
     }
 
     public function test_when_google_fails_the_straight_line_order_stays_and_it_is_not_asked_again_at_once(): void
