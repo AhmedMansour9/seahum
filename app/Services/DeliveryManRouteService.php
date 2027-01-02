@@ -239,6 +239,7 @@ class DeliveryManRouteService
                 'total_amount' => $item['total_amount'],
                 'amount_to_collect' => $item['payment_status'] === 'paid' ? (float)$order['edit_due_amount'] : $item['total_amount'],
                 'delivery_period' => $item['delivery_period'],
+                'order_note' => $item['order_note'],
                 'is_arranged' => $order['manual_rank'] !== null,
                 'location_status' => $location['status'],
                 'latitude' => $location['latitude'],

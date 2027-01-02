@@ -142,13 +142,14 @@ class DeliveryAppStaffApiTest extends TestCase
             return $orderId;
         }, [30.02, 30.09, 30.08]);
         $deliveredId = $this->createOrder(deliveryManId: $deliveryManId, status: 'delivered');
-        DB::table('orders')->where('id', $urgentId)->update(['manual_rank' => 1]);
+        DB::table('orders')->where('id', $urgentId)->update(['manual_rank' => 1, 'order_note' => 'Call before you come']);
         $getPage = fn (int $page): array => $this->getJson(self::STAFF_ENDPOINT . "orders?delivery_man_id={$deliveryManId}&limit=2&offset={$page}", $this->authHeader($token))->assertOk()->json('orders.*.id');
 
         $firstPage = $getPage(1);
         DB::table('orders')->where('id', $middleId)->update(['shipping_address_data->latitude' => 30.089]);
 
         $this->assertSame([$urgentId, $nearPinnedId, $middleId, $deliveredId], [...$firstPage, ...$getPage(2)]);
+        $this->getJson(self::STAFF_ENDPOINT . "orders?delivery_man_id={$deliveryManId}", $this->authHeader($token))->assertJsonPath('orders.0.order_note', 'Call before you come');
     }
 
     public function test_date_filters_follow_the_last_update_not_the_creation_date(): void

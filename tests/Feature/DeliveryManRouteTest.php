@@ -91,6 +91,15 @@ class DeliveryManRouteTest extends TestCase
         $response->assertJsonPath('completed.0.latitude', 30.05)->assertJsonPath('stops.0.is_paused', false);
     }
 
+    public function test_each_stop_carries_the_note_of_its_order(): void
+    {
+        [$deliveryManId, $token] = $this->createAccount();
+        $orderId = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.01);
+        DB::table('orders')->where('id', $orderId)->update(['order_note' => 'Call before you come']);
+
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertOk()->assertJsonPath('stops.0.order_note', 'Call before you come');
+    }
+
     public function test_the_delivery_man_arranges_his_stops_including_those_without_a_location(): void
     {
         [$deliveryManId, $token] = $this->createAccount();
@@ -519,6 +528,7 @@ class DeliveryManRouteTest extends TestCase
             $table->unsignedInteger('manual_rank')->nullable();
             $table->unsignedBigInteger('shipping_address')->nullable();
             $table->text('shipping_address_data')->nullable();
+            $table->text('order_note')->nullable();
             $table->string('order_type')->default('default_type');
             $table->timestamps();
         });
