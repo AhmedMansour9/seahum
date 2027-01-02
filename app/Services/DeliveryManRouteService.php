@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\DeliveryManLocation;
+use App\Models\Order;
+use App\Models\OrderStatusHistory;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * One delivery man's day as a timeline: what he delivered, then the stops left in the order to visit them.
+ * The order is only a suggestion until someone arranges the stops by hand; that arrangement is the orders' manual rank.
+ */
+class DeliveryManRouteService
+{
+    private const START_LOCATION_MAX_AGE_MINUTES = 60;
+
+    public function __construct(
+        private readonly DeliveryAppStaffService $deliveryAppStaffService,
+        private readonly OrderMapLocationService $orderMapLocationService,
+        private readonly DeliveryRoutePlanner    $deliveryRoutePlanner,
+    )
+    {
+    }
+
+    /**
+     * @param bool $ignoreArrangement suggests the whole route again without changing the saved arrangement
+     * @return array{
+     *     is_arranged: bool,
+     *     starts_from_current_location: bool,
+     *     missing_location_count: int,
+     *     remaining_distance_km: float,
+     *     completed: array<int, array<string, mixed>>,
+     *     stops: array<int, array<string, mixed>>
+     * }
+     */
+    public function getRoute(int $deliveryManId, bool $ignoreArrangement = false): array
+    {
+        $orders = Order::with(['customer:id,f_name,l_name,phone', 'deliveryMan:id,f_name,l_name,phone', 'shippingAddress', 'details'])
+            ->where(['delivery_man_id' => $deliveryManId, 'order_type' => 'default_type'])
+            ->whereIn('order_status', Order::OPEN_ORDER_STATUSES)
+            ->withoutPostponed()
+            ->manuallyRanked()
+            ->orderBy('id')
+            ->get()
+            ->keyBy('id');
+        $locations = $this->orderMapLocationService->getLocations(orders: $orders);
+        $points = collect($locations)
+            ->filter(fn (array $location): bool => $location['status'] === OrderMapLocationService::READY)
+            ->map(fn (array $location): array => [$location['latitude'], $location['longitude']])
+            ->all();
+        $arrangedIds = $orders->whereNotNull('manual_rank')->keys()->all();
+        $start = $this->getCurrentPoint(deliveryManId: $deliveryManId);
+
+        $stopIds = $this->deliveryRoutePlanner->plan(
+            stopIds: $orders->keys()->all(),
+            points: $points,
+            arrangedIds: $ignoreArrangement ? [] : $arrangedIds,
+            start: $start,
+        );
+        $stops = $this->formatStops(orders: collect($stopIds)->map(fn (int $orderId): Order => $orders->get($orderId)), locations: $locations, start: $start);
+
+        return [
+            'is_arranged' => !empty($arrangedIds),
+            'starts_from_current_location' => $start !== null,
+            'missing_location_count' => count($orders) - count($points),
+            'remaining_distance_km' => round(array_sum(array_column($stops, 'distance_from_previous_km')), 1),
+            'completed' => $this->getCompletedStops(deliveryManId: $deliveryManId),
+            'stops' => $stops,
+        ];
+    }
+
+    /**
+     * Saves the stops in the given order; his open orders left out go back to the suggested order, all of them for an empty list.
+     *
+     * @param array<int, int> $orderIds
+     * @return bool false when one of the orders is no longer an open order of this delivery man
+     */
+    public function arrangeStops(int $deliveryManId, array $orderIds): bool
+    {
+        $openOrderIds = Order::where(['delivery_man_id' => $deliveryManId, 'order_type' => 'default_type'])
+            ->whereIn('order_status', Order::OPEN_ORDER_STATUSES)
+            ->pluck('id')
+            ->all();
+        if (array_diff($orderIds, $openOrderIds)) {
+            return false;
+        }
+
+        $this->deliveryAppStaffService->updateManualRanks(
+            orderedIds: $orderIds,
+            removedIds: array_values(array_diff($openOrderIds, $orderIds)),
+        );
+
+        return true;
+    }
+
+    /**
+     * @param Collection<int, Order> $orders
+     * @param array<int, array{status: string, latitude: float|null, longitude: float|null, has_conflict: bool}> $locations
+     * @param array{0: float, 1: float}|null $start
+     * @return array<int, array<string, mixed>>
+     */
+    private function formatStops(Collection $orders, array $locations, ?array $start): array
+    {
+        $previousPoint = $start;
+
+        return $orders->values()->map(function (Order $order, int $index) use ($locations, &$previousPoint): array {
+            $item = $this->deliveryAppStaffService->formatOrderListItem(order: $order);
+            $location = $locations[$order['id']];
+            $point = $location['status'] === OrderMapLocationService::READY ? [$location['latitude'], $location['longitude']] : null;
+            $distance = $point && $previousPoint ? DeliveryRoutePlanner::getDistanceInMeters(from: $previousPoint, to: $point) : null;
+            $previousPoint = $point ?? $previousPoint;
+
+            return [
+                'position' => $index + 1,
+                'order_id' => $order['id'],
+                'order_status' => $item['order_status'],
+                'customer' => $item['customer'],
+                'total_amount' => $item['total_amount'],
+                'payment_status' => $item['payment_status'],
+                'delivery_period' => $item['delivery_period'],
+                'is_arranged' => $order['manual_rank'] !== null,
+                'location_status' => $location['status'],
+                'latitude' => $location['latitude'],
+                'longitude' => $location['longitude'],
+                'has_location_conflict' => $location['has_conflict'],
+                'distance_from_previous_km' => $distance !== null ? round($distance / 1000, 1) : null,
+            ];
+        })->all();
+    }
+
+    /**
+     * Counted by the same day as the delivery man's day summary.
+     *
+     * @return array<int, array{order_id: int, customer_name: string|null, address: string|null, delivered_at: string|null}>
+     */
+    private function getCompletedStops(int $deliveryManId): array
+    {
+        $today = now(config('order_regions.timezone'))->startOfDay();
+        $orders = Order::with(['customer:id,f_name,l_name,phone', 'deliveryMan:id,f_name,l_name,phone', 'shippingAddress', 'details'])
+            ->where(['delivery_man_id' => $deliveryManId, 'order_type' => 'default_type'])
+            ->deliveredBetween(dateFrom: $today, dateTo: $today)
+            ->get();
+        $deliveredTimes = OrderStatusHistory::whereIn('order_id', $orders->pluck('id'))
+            ->where('status', 'delivered')
+            ->orderBy('id')
+            ->pluck('created_at', 'order_id');
+
+        return $orders
+            ->sortBy(fn (Order $order): int => ($deliveredTimes->get($order['id']) ?? $order['updated_at'])->getTimestamp())
+            ->map(function (Order $order) use ($deliveredTimes): array {
+                $customer = $this->deliveryAppStaffService->formatOrderListItem(order: $order)['customer'];
+
+                return [
+                    'order_id' => $order['id'],
+                    'customer_name' => $customer['name'],
+                    'address' => $customer['address'],
+                    'delivered_at' => $this->toBusinessTime(time: $deliveredTimes->get($order['id']) ?? $order['updated_at']),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    private function toBusinessTime(Carbon $time): string
+    {
+        return $time->copy()->setTimezone(config('order_regions.timezone'))->toDateTimeString();
+    }
+
+    /**
+     * @return array{0: float, 1: float}|null null when his phone sent no recent location
+     */
+    private function getCurrentPoint(int $deliveryManId): ?array
+    {
+        $location = DeliveryManLocation::where('delivery_man_id', $deliveryManId)
+            ->where('recorded_at', '>=', now()->subMinutes(self::START_LOCATION_MAX_AGE_MINUTES))
+            ->latest('recorded_at')
+            ->first();
+
+        return $location ? [$location->latitude, $location->longitude] : null;
+    }
+}

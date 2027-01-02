@@ -10,6 +10,7 @@ use App\Http\Controllers\RestAPI\v2\delivery_man\CashBoxController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\QuickExpenseController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\SupplierController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\FinanceController;
+use App\Http\Controllers\RestAPI\v2\delivery_man\DeliveryManRouteController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\OrderNotesFeedController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\ReceiptPrintController;
 use App\Http\Controllers\RestAPI\v2\delivery_man\StaffOrderController;
@@ -206,6 +207,11 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                 Route::post('order-note', 'addNote');
             });
 
+            Route::controller(DeliveryManRouteController::class)->prefix('route')->middleware('delivery_man_role:delivery_man')->group(function () {
+                Route::get('/', 'getRoute');
+                Route::put('/', 'arrangeStops');
+            });
+
             Route::get('order-notes', [OrderNotesFeedController::class, 'getNotes']);
             Route::get('weekly-bonus', [WeeklyBonusController::class, 'getLeaderboard'])->middleware('delivery_man_role:delivery_man,admin');
 
@@ -265,6 +271,11 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                     Route::post('suppliers/{id}/invoices', 'addInvoice')->whereNumber('id');
                     Route::post('suppliers/{id}/payments', 'addPayment')->whereNumber('id');
                     Route::delete('supplier-invoices/{id}', 'deleteInvoice')->whereNumber('id');
+                });
+
+                Route::controller(DeliveryManRouteController::class)->prefix('delivery-man-route')->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {
+                    Route::get('/', 'getRoute');
+                    Route::put('/', 'arrangeStops');
                 });
 
                 Route::controller(StaffWarehouseController::class)->middleware('delivery_man_role:admin,customer_service,warehouse_supervisor')->group(function () {

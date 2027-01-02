@@ -136,6 +136,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('orders:return-without-delivery-man-to-packing')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
         $schedule->command('orders:notify-admins-late-orders')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
         $schedule->command('orders:notify-admins-late-orders --summary')->dailyAt('23:30')->timezone('Africa/Cairo')->onOneServer();
+        $schedule->command('orders:resolve-map-links')->everyTwoMinutes()->withoutOverlapping(expiresAt: 10)->onOneServer();
         $schedule->command('orders:send-follow-up-reminders')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
         $schedule->command('orders:send-follow-up-reminders --summary')->dailyAt('22:00')->timezone('Africa/Cairo')->onOneServer();
         $schedule->command('app-promotion:refresh-customers')->hourly()->withoutOverlapping()->onOneServer();

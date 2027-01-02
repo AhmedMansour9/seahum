@@ -9987,4 +9987,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"receipt_free_delivery_terms" => "القاهرة والجيزة · لفترة محدودة",
 	"receipt_what_we_have" => "كل اللي نفسك فيه عندنا",
 	"no_computer_is_connected_for_printing" => "مفيش كمبيوتر متوصل للطباعة. وصّله الأول من صفحة الحساب",
+	"the_orders_of_the_route_changed_refresh_and_arrange_again" => "أوردرات خط السير اتغيرت. حدّث الصفحة ورتبها تاني",
 ];
