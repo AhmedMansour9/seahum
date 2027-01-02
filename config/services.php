@@ -48,6 +48,12 @@ return [
         'redirect' => env('TWITTER_SERVICE_CALLBACK'),
     ],
 
+    // Orders delivery stops by streets and traffic. Google bills each request beyond the free 5,000 a month, so the limit stays under it.
+    'google_routes' => [
+        'is_enabled' => env('GOOGLE_ROUTES_ENABLED', false),
+        'daily_limit' => (int)env('GOOGLE_ROUTES_DAILY_LIMIT', 150),
+    ],
+
     // Bot that posts staff actions to a private Telegram group (e.g. who sent the WhatsApp order confirmation).
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),

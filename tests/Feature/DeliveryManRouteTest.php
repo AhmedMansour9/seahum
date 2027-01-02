@@ -6,6 +6,8 @@ use App\Enums\DeliveryManAppRole;
 use App\Http\Middleware\ActivationCheckMiddleware;
 use App\Models\MapLinkLocation;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -250,6 +252,138 @@ class DeliveryManRouteTest extends TestCase
         $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))
             ->assertJsonPath('stops.0.latitude', 30.01)
             ->assertJsonPath('stops.0.has_location_conflict', true);
+    }
+
+    public function test_streets_and_traffic_decide_the_order_and_later_deliveries_need_no_new_request(): void
+    {
+        [$deliveryManId, $token] = $this->createAccount();
+        $this->turnStreetsOn();
+        $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.00);
+        $first = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.01);
+        $second = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.02);
+        $last = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.03);
+        $withoutLocation = $this->createOrder(deliveryManId: $deliveryManId);
+        $this->fakeStreets(legs: [[4200, 610], [1500, 240], [900, 60]], order: [1, 0]);
+
+        $response = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertOk();
+
+        $this->assertSame([$second, $first, $last, $withoutLocation], $response->json('stops.*.order_id'));
+        $this->assertSame([4.2, 1.5, 0.9, null], $response->json('stops.*.distance_from_previous_km'));
+        $this->assertSame([11, 4, 1, null], $response->json('stops.*.minutes_from_previous'));
+        $response->assertJsonPath('uses_streets', true)->assertJsonPath('remaining_minutes', 16)->assertJsonPath('stops.0.path_from_previous', 'path-0');
+
+        DB::table('orders')->where('id', $second)->update(['order_status' => 'delivered']);
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))
+            ->assertJsonPath('stops.0.order_id', $first)
+            ->assertJsonPath('stops.0.minutes_from_previous', 4);
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request): bool => $request['routingPreference'] === 'TRAFFIC_AWARE' && $request['optimizeWaypointOrder'] === true && count($request['intermediates']) === 2);
+    }
+
+    public function test_a_new_order_or_old_traffic_asks_again(): void
+    {
+        [$deliveryManId, $token] = $this->createAccount();
+        $this->turnStreetsOn();
+        $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.01);
+        $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.02);
+        $this->fakeStreets(legs: [[1000, 60]]);
+
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertJsonPath('stops.0.minutes_from_previous', null);
+        $this->travel(31)->minutes();
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token));
+        Http::assertSentCount(2);
+
+        $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.03);
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token));
+        Http::assertSentCount(3);
+    }
+
+    public function test_an_arranged_route_keeps_its_order_and_is_measured_by_streets(): void
+    {
+        [$deliveryManId, $token] = $this->createAccount();
+        $this->turnStreetsOn();
+        $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.00);
+        $ids = array_map(fn (float $latitude): int => $this->createOrder(deliveryManId: $deliveryManId, latitude: $latitude), [30.03, 30.01, 30.02]);
+        $this->fakeStreets(legs: [[3000, 300], [2000, 200], [1000, 100]]);
+        $this->putJson(self::ROUTE_ENDPOINT, ['order_ids' => $ids], $this->authHeader(token: $token))->assertOk();
+
+        $response = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token));
+
+        $this->assertSame($ids, $response->json('stops.*.order_id'));
+        $this->assertEquals([3, 2, 1], $response->json('stops.*.distance_from_previous_km'));
+        Http::assertSent(fn (Request $request): bool => $request['optimizeWaypointOrder'] === false);
+    }
+
+    public function test_when_google_fails_the_straight_line_order_stays_and_it_is_not_asked_again_at_once(): void
+    {
+        [$deliveryManId, $token] = $this->createAccount();
+        $this->turnStreetsOn();
+        $far = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.03);
+        $near = $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.01);
+        $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.00);
+        $isReachable = true;
+        Http::fake(['routes.googleapis.com/*' => function () use (&$isReachable) {
+            return $isReachable ? Http::response(['error' => []], 403) : throw new ConnectionException('timed out');
+        }]);
+
+        foreach (range(1, 2) as $ignored) {
+            $response = $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertOk()->assertJsonPath('uses_streets', false)->assertJsonPath('remaining_minutes', null);
+            $this->assertSame([$near, $far], $response->json('stops.*.order_id'));
+        }
+        Http::assertSentCount(1);
+
+        $isReachable = false;
+        $this->travel(6)->minutes();
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertOk()->assertJsonPath('uses_streets', false);
+    }
+
+    public function test_the_daily_limit_stops_the_requests(): void
+    {
+        $this->turnStreetsOn();
+        config(['services.google_routes.daily_limit' => 1]);
+        $this->fakeStreets(legs: [[1000, 60]]);
+
+        foreach ([true, false] as $usesStreets) {
+            [$deliveryManId, $token] = $this->createAccount();
+            $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.00);
+            $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.01);
+            $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertJsonPath('uses_streets', $usesStreets);
+        }
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_the_way_from_where_the_delivery_man_is_stays_hidden_from_the_staff(): void
+    {
+        [$deliveryManId] = $this->createAccount();
+        [, $staffToken] = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $this->turnStreetsOn();
+        $this->saveCurrentLocation(deliveryManId: $deliveryManId, latitude: 30.00);
+        $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.01);
+        $this->createOrder(deliveryManId: $deliveryManId, latitude: 30.02);
+        $this->fakeStreets(legs: [[1000, 60], [1000, 60]]);
+
+        $response = $this->getJson(self::STAFF_ENDPOINT . "?delivery_man_id={$deliveryManId}", $this->authHeader(token: $staffToken))->assertOk();
+
+        $this->assertSame([null, 'path-1'], $response->json('stops.*.path_from_previous'));
+    }
+
+    private function turnStreetsOn(): void
+    {
+        config(['services.google_routes.is_enabled' => true]);
+        DB::table('business_settings')->insert(['type' => 'map_api_key_server', 'value' => 'test-key']);
+    }
+
+    /**
+     * @param array<int, array{0: int, 1: int}> $legs meters and seconds
+     * @param array<int, int>|null $order
+     */
+    private function fakeStreets(array $legs, ?array $order = null): void
+    {
+        Http::fake(['routes.googleapis.com/*' => Http::response(['routes' => [array_filter([
+            'optimizedIntermediateWaypointIndex' => $order,
+            'legs' => array_map(fn (array $leg, int $index): array => ['distanceMeters' => $leg[0], 'duration' => "{$leg[1]}s", 'polyline' => ['encodedPolyline' => "path-{$index}"]], $legs, array_keys($legs)),
+        ])]])]);
     }
 
     private function authHeader(string $token): array

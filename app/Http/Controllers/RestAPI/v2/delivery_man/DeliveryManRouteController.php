@@ -37,7 +37,11 @@ class DeliveryManRouteController extends Controller
 
         return response()->json([
             'delivery_man' => ['id' => $deliveryMan['id'], 'name' => trim($deliveryMan['f_name'] . ' ' . $deliveryMan['l_name'])],
-            ...$this->deliveryManRouteService->getRoute(deliveryManId: $deliveryMan['id'], ignoreArrangement: $request->boolean('ignore_arrangement')),
+            ...$this->deliveryManRouteService->getRoute(
+                deliveryManId: $deliveryMan['id'],
+                ignoreArrangement: $request->boolean('ignore_arrangement'),
+                hidesStart: $this->isStaff(request: $request),
+            ),
         ]);
     }
 

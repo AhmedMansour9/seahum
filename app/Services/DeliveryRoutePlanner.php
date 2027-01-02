@@ -3,7 +3,7 @@
 namespace App\Services;
 
 /**
- * Puts delivery stops in a short order by straight-line distance; streets, bridges and traffic are not known here.
+ * Puts delivery stops in a short order by straight-line distance; StreetRouteService improves it by streets and traffic.
  */
 class DeliveryRoutePlanner
 {
