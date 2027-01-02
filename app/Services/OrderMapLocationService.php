@@ -10,7 +10,7 @@ use Illuminate\Support\Sleep;
 
 /**
  * Where an order is delivered on the map: the point saved with the address, or else the one its location link opens.
- * Links are looked up ahead of time by the scheduler, never while a screen waits; the order itself is not changed.
+ * Links are looked up ahead of time by the scheduler, never while a screen waits, except a link staff just gave an order.
  */
 class OrderMapLocationService
 {
@@ -76,6 +76,28 @@ class OrderMapLocationService
                 return $this->lookUp(link: $link)->status === MapLinkStatus::Found;
             })
             ->count();
+    }
+
+    /**
+     * Gives the order the link in place of its old location. A link that opens no location is refused;
+     * one that could not be looked up now is kept for the scheduler.
+     *
+     * @return bool false when the link opens no location
+     */
+    public function saveLink(Order $order, string $link): bool
+    {
+        if ($this->lookUp(link: $link)->status === MapLinkStatus::NoLocation) {
+            return false;
+        }
+
+        $order->update(['shipping_address_data' => [
+            ...json_decode(json_encode($this->getAddress(order: $order->loadMissing('shippingAddress'))), true) ?? [],
+            'location_link' => $link,
+            'latitude' => null,
+            'longitude' => null,
+        ]]);
+
+        return true;
     }
 
     private function lookUp(string $link): MapLinkLocation

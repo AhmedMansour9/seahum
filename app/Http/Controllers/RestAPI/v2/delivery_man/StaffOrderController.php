@@ -21,6 +21,7 @@ use App\Services\OrderContactService;
 use App\Services\OrderDeliveryPeriodService;
 use App\Services\OrderExchangeService;
 use App\Services\OrderInvoicePdfService;
+use App\Services\OrderMapLocationService;
 use App\Services\OrderPaymentProofService;
 use App\Services\OrderStatusUpdateService;
 use App\Utils\Helpers;
@@ -47,6 +48,7 @@ class StaffOrderController extends Controller
         private readonly OrderDeliveryPeriodService $orderDeliveryPeriodService,
         private readonly DeliveryManLocationService $deliveryManLocationService,
         private readonly DeliveryManRouteService $deliveryManRouteService,
+        private readonly OrderMapLocationService $orderMapLocationService,
     ) {}
 
     /**
@@ -210,6 +212,30 @@ class StaffOrderController extends Controller
         }
 
         $this->deliveryAppStaffService->updateScheduledFor(orderId: $request['order_id'], scheduledFor: $request['scheduled_for']);
+
+        return response()->json(['status' => 1, 'message' => translate('successfully_updated')]);
+    }
+
+    public function updateLocationLink(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'order_id' => 'required|integer',
+            'location_link' => 'required|url|max:500',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
+        }
+
+        $order = Order::where(['id' => $request['order_id'], 'order_type' => 'default_type'])
+            ->whereIn('order_status', Order::OPEN_ORDER_STATUSES)
+            ->first();
+        if (! $order) {
+            return $this->orderNotFoundResponse();
+        }
+
+        if (! $this->orderMapLocationService->saveLink(order: $order, link: trim($request['location_link']))) {
+            return response()->json(['errors' => [['code' => 'location_link', 'message' => translate('this_link_does_not_open_a_location')]]], 403);
+        }
 
         return response()->json(['status' => 1, 'message' => translate('successfully_updated')]);
     }

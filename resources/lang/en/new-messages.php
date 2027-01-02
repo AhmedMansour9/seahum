@@ -3268,4 +3268,5 @@ ____________________________________________________on_search_engines_and_see_th
 	"receipt_what_we_have" => "Everything we have for you",
 	"no_computer_is_connected_for_printing" => "No computer is connected for printing. Connect it from the account page first",
 	"the_orders_of_the_route_changed_refresh_and_arrange_again" => "The orders of the route changed. Refresh and arrange them again",
+	"this_link_does_not_open_a_location" => "This link does not open a location on the map. Ask the customer to send the location again",
 ];

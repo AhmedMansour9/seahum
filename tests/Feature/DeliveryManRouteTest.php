@@ -21,6 +21,7 @@ class DeliveryManRouteTest extends TestCase
 {
     private const ROUTE_ENDPOINT = '/api/v2/delivery-man/route';
     private const STAFF_ENDPOINT = '/api/v2/delivery-man/staff/delivery-man-route';
+    private const LOCATION_LINK_ENDPOINT = '/api/v2/delivery-man/staff/update-location-link';
 
     protected function setUp(): void
     {
@@ -254,6 +255,43 @@ class DeliveryManRouteTest extends TestCase
             ->assertJsonPath('stops.0.longitude', 31.2243);
         $this->assertEquals($orderBefore, DB::table('orders')->find($orderId));
         Http::assertSentCount(1);
+    }
+
+    public function test_staff_give_an_order_its_location_by_link_and_the_rest_of_its_address_stays(): void
+    {
+        [$deliveryManId, $token] = $this->createAccount();
+        [, $staffToken] = $this->createAccount(role: DeliveryManAppRole::CustomerService);
+        $orderId = $this->createOrder(deliveryManId: $deliveryManId);
+        Http::fake([
+            'maps.app.goo.gl/tower' => Http::response('', 302, ['Location' => 'https://www.google.com/maps/place/Cairo+Tower/data=!8m2!3d30.0459!4d31.2243']),
+            'maps.app.goo.gl/gone' => Http::response('', 404),
+        ]);
+        $save = fn (string $link, string $accountToken) => $this->putJson(self::LOCATION_LINK_ENDPOINT, ['order_id' => $orderId, 'location_link' => $link], $this->authHeader(token: $accountToken));
+
+        $save('https://maps.app.goo.gl/tower', $token)->assertForbidden();
+        $save('https://maps.app.goo.gl/gone', $staffToken)->assertForbidden()->assertJsonPath('errors.0.code', 'location_link');
+        $this->assertNull(json_decode(DB::table('orders')->value('shipping_address_data'))->location_link);
+
+        $save('https://maps.app.goo.gl/tower', $staffToken)->assertOk();
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))
+            ->assertJsonPath('stops.0.location_status', 'ready')
+            ->assertJsonPath('stops.0.latitude', 30.0459)
+            ->assertJsonPath('stops.0.customer.name', 'Mona Adel')
+            ->assertJsonPath('stops.0.customer.address', 'Nasr City');
+    }
+
+    public function test_a_link_google_did_not_answer_for_is_kept_and_a_closed_order_is_left_alone(): void
+    {
+        [$deliveryManId, $token] = $this->createAccount();
+        [, $staffToken] = $this->createAccount(role: DeliveryManAppRole::Admin);
+        $open = $this->createOrder(deliveryManId: $deliveryManId);
+        $delivered = $this->createOrder(deliveryManId: $deliveryManId, status: 'delivered');
+        Http::fake(fn () => throw new ConnectionException('timeout'));
+        $save = fn (int $orderId) => $this->putJson(self::LOCATION_LINK_ENDPOINT, ['order_id' => $orderId, 'location_link' => 'https://maps.app.goo.gl/slow'], $this->authHeader(token: $staffToken));
+
+        $save($open)->assertOk();
+        $save($delivered)->assertNotFound();
+        $this->getJson(self::ROUTE_ENDPOINT, $this->authHeader(token: $token))->assertJsonPath('stops.0.location_status', 'pending');
     }
 
     public function test_closed_orders_are_not_looked_up_and_each_run_has_a_limit(): void
